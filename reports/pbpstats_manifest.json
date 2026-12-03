@@ -1,14 +1,14 @@
 {
-  "generated_at_utc": "2026-04-13T03:48:03.515744+00:00",
-  "season": "2025-26",
+  "generated_at_utc": "2026-12-03T16:26:46.247820+00:00",
+  "season": "2026-27",
   "season_type": "Regular Season",
-  "raw_dir": "assets/data/raw/2025-26/regular",
+  "raw_dir": "assets/data/raw/2026-27/regular",
   "raw_files": [
     {
       "id": "nba_pbpstats",
-      "path": "assets/data/raw/2025-26/regular/nba_pbpstats.parquet",
-      "rows": 500,
-      "cols": 245,
+      "path": "assets/data/raw/2026-27/regular/nba_pbpstats.parquet",
+      "rows": 488,
+      "cols": 243,
       "ok": true,
       "error": null
     }
