@@ -28,7 +28,7 @@ SEASONS = [
     ("2016-17", "2017"), ("2017-18", "2018"), ("2018-19", "2019"),
     ("2019-20", "2020"), ("2020-21", "2021"), ("2021-22", "2022"),
     ("2022-23", "2023"), ("2023-24", "2024"), ("2024-25", "2025"),
-    ("2025-26", "2026"),
+    ("2025-26", "2026"), ("2026-27", "2027"),
 ]
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
@@ -124,6 +124,25 @@ def run_check(section: str, check_id: str, label: str,
 print("Loading season CSVs...", end=" ", flush=True)
 season_dfs: dict[str, pd.DataFrame] = {s: load_csv(yr) for s, yr in SEASONS}
 print("done.")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SECTION 0 — PIPELINE SCRIPTS
+# ══════════════════════════════════════════════════════════════════════════════
+# 0a. PowerShell scripts must be pure ASCII. Task Scheduler runs them with Windows
+#     PowerShell 5.1, which decodes BOM-less UTF-8 as Windows-1252: an em-dash
+#     (E2 80 94) becomes a stray closing quote and the whole script fails to parse
+#     (exit 1, nothing logged). This silently stopped the daily run 2026-04-13.
+print("\n[Section 0] Pipeline scripts...", flush=True)
+_ps1_dir = os.path.join(REPO_ROOT, "scripts", "local")
+for _name in sorted(os.listdir(_ps1_dir)):
+    if not _name.lower().endswith(".ps1"):
+        continue
+    with open(os.path.join(_ps1_dir, _name), "rb") as _fh:
+        _bad = [i + 1 for i, line in enumerate(_fh.read().splitlines())
+                if any(b > 0x7F for b in line)]
+    run_check("0", "0a", f"scripts/local/{_name} is pure ASCII", len(_bad) == 0,
+              f"non-ASCII bytes on line(s) {_bad[:10]}" if _bad else "")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -683,7 +702,7 @@ if ok:
     master_years = set(master["Year"].unique())
     expected_years = {s for s, _ in SEASONS}
     missing = expected_years - master_years
-    run_check("6", "6c", "All 13 seasons present in master Year column",
+    run_check("6", "6c", f"All {len(SEASONS)} seasons present in master Year column",
               len(missing) == 0,
               f"missing: {sorted(missing)}" if missing else "")
 
@@ -719,11 +738,12 @@ if failed:
 print("Section breakdown:")
 print(f"  {'Section':<12}  {'Pass':>5}  {'Fail':>5}  {'Total':>6}")
 print(f"  {'-'*36}")
-for sec_num in ["1", "2", "3", "4", "5", "6"]:
+for sec_num in ["0", "1", "2", "3", "4", "5", "6"]:
     sec_results = [r for r in _results if r[0] == sec_num]
     sp = sum(1 for r in sec_results if r[3])
     sf = sum(1 for r in sec_results if not r[3])
     label = {
+        "0": "Pipeline scripts",
         "1": "Structural",
         "2": "Identities",
         "3": "Rate consistency",

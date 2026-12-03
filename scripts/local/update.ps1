@@ -1,7 +1,11 @@
 # scripts/local/update.ps1
-# Runs: pull -> ingest -> stage -> validate -> calculate -> test -> master -> commit+push (if changed)
+# Runs: pull -> ingest -> stage -> validate -> calculate -> master -> test -> commit+push (if changed)
 # Uses config from: config\buckets.json
 # Writes logs to: logs\update.log
+#
+# KEEP THIS FILE PURE ASCII. Task Scheduler runs it with Windows PowerShell 5.1, which reads
+# BOM-less UTF-8 as Windows-1252; a single em-dash turns into a stray quote and the script
+# fails to parse (exit 1, nothing logged). tests/test_end_to_end.py check 0a enforces this.
 
 $ErrorActionPreference = "Stop"
 
@@ -20,7 +24,7 @@ function Write-Log($msg) {
 function Send-Ntfy($body) {
   $topic = $env:BUCKETS_NTFY_TOPIC
   if (-not $topic) {
-    Write-Log "WARN: BUCKETS_NTFY_TOPIC not set — skipping push notification."
+    Write-Log "WARN: BUCKETS_NTFY_TOPIC not set - skipping push notification."
     return
   }
   try {
@@ -110,13 +114,15 @@ try {
   & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running end-to-end test suite..."
-  & $VenvPython tests/test_end_to_end.py
-  if ($LASTEXITCODE -ne 0) { throw "End-to-end tests failed (exit code $LASTEXITCODE). Pipeline stopped before commit." }
-
+  # Master is built BEFORE the test gate so the suite validates the master that will be committed
+  # (otherwise the first run after adding a season fails 6b/6c against yesterday's master).
   Write-Log "Building master combined CSV..."
   & $VenvPython scripts/build_master.py
   if ($LASTEXITCODE -ne 0) { throw "build_master failed (exit code $LASTEXITCODE)." }
+
+  Write-Log "Running end-to-end test suite..."
+  & $VenvPython tests/test_end_to_end.py
+  if ($LASTEXITCODE -ne 0) { throw "End-to-end tests failed (exit code $LASTEXITCODE). Pipeline stopped before commit." }
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
@@ -143,7 +149,7 @@ try {
   $masterCsv = Join-Path $RepoRoot "assets\data\league-table-combined.csv"
   $rowCount = (Get-Content $masterCsv).Count - 1
   $dateStr = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-  Send-Ntfy "BUCKETS Pipeline OK — $dateStr CT. $rowCount rows updated."
+  Send-Ntfy "BUCKETS Pipeline OK - $dateStr CT. $rowCount rows updated."
 }
 catch {
   Write-Log "ERROR: $($_.Exception.Message)"
