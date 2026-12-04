@@ -11,3 +11,10 @@ logs/
 __pycache__/
 *.pyc
 .venv/
+
+# Analysis cache: regenerable data and logs. Keep the fit results, recovery
+# test output and run scripts (the docs are regenerated from them).
+scripts/analysis/credit_curve_cache/*
+!scripts/analysis/credit_curve_cache/fit_results_*.pkl
+!scripts/analysis/credit_curve_cache/recovery.txt
+!scripts/analysis/credit_curve_cache/*.sh
