@@ -9,6 +9,15 @@ PADDING_VOLUME      = 400      # Pseudo-observations for padded PPPA
 HC_CLAMP_MAX        = 0.86859  # Upper bound for half-court scoring %
 HC_CLAMP_MIN        = 0.7234   # Lower bound for half-court scoring %
 
+# Shot-quality padding (seasons with NBA.com per-shot xFG; scripts/analysis/xfg_prior_test.py).
+# From XFG_FIRST_SEASON on, padded PPPA uses XFG_PADDING_VOLUME plays at the passer's own
+# shot-quality estimate instead of PADDING_VOLUME plays at the league average.
+XFG_FIRST_SEASON    = "2025-26"
+XFG_PADDING_VOLUME  = 600      # least padding within 0.3% of the best year-over-year RMSE
+XFG_FLOOR           = 0.40     # xFG below this counts as this (a make stands for at most 2.5 attempts)
+XFG_PRIOR_MAKES     = 50       # extra assisted makes at the league's shot quality
+XFG_DRIBBLE_WORDS   = ("pullup", "step back", "driving", "fadeaway", "turnaround", "floating")
+
 # HC playmaking regression coefficients
 HC_REG_INTERCEPT  = -165.3686815
 HC_REG_PLAYMAKING =    0.815899448
@@ -98,6 +107,11 @@ def build_config(ctg_json_path: str) -> dict:
         "PCT_FT_AST_NO_SHOT": PCT_FT_AST_NO_SHOT,
         "LG_AVG_PP_FT_AST":   LG_AVG_PP_FT_AST,
         "PADDING_VOLUME":      PADDING_VOLUME,
+        "XFG_FIRST_SEASON":    XFG_FIRST_SEASON,
+        "XFG_PADDING_VOLUME":  XFG_PADDING_VOLUME,
+        "XFG_FLOOR":           XFG_FLOOR,
+        "XFG_PRIOR_MAKES":     XFG_PRIOR_MAKES,
+        "XFG_DRIBBLE_WORDS":   XFG_DRIBBLE_WORDS,
         "HC_CLAMP_MAX":        HC_CLAMP_MAX,
         "HC_CLAMP_MIN":        HC_CLAMP_MIN,
         "HC_REG_INTERCEPT":    HC_REG_INTERCEPT,

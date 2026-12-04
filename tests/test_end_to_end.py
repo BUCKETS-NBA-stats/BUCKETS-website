@@ -520,6 +520,42 @@ for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscree
     intermediate_identity_check(_cid, f"{_col} PC/g * Games = sum of play-type PC with volume credit",
                                 f"{_col} PC/g", _group_pc(_slugs), _flag)
 
+# 2x–2z. Shot-quality padding for PPPA (seasons from XFG_FIRST_SEASON on). Uses the current season
+# from config/buckets.json, whose raw files the daily run ingests before this suite.
+import scripts.calculate.shot_quality as sq
+with open(os.path.join(REPO_ROOT, "config", "buckets.json"), encoding="utf-8") as _f:
+    _cur = json.load(_f)["current_season"]
+if _cur >= _cfg["XFG_FIRST_SEASON"]:
+    _raw_cur = os.path.join(REPO_ROOT, "assets", "data", "raw", _cur, "regular")
+    _sq_path = os.path.join(_raw_cur, "nba_shot_quality.parquet")
+    _has_sq = os.path.exists(_sq_path)
+    run_check("2", "2x", f"{_cur} raw nba_shot_quality.parquet present", _has_sq, "" if _has_sq else _sq_path)
+    if _has_sq:
+        _cfg_c = build_config(os.path.join(_raw_cur, "ctg_league_averages.json"))
+        with open(os.path.join(_raw_cur, "pct_ast_pts_in_pa.json"), encoding="utf-8") as _f:
+            _cfg_c["PCT_AST_PTS_IN_PA"] = json.load(_f)["values"]["PCT_AST_PTS_IN_PA"]
+        _stg_c = bs.compute_scoring_share_of_tov(pd.read_parquet(os.path.join(
+            REPO_ROOT, "assets", "data", "staging", f"{_cur}__regular.parquet")))
+        _pt1a_c = {pt["slug"]: bs.phase1a_playtype(_stg_c, pt["slug"]) for pt in bs.PLAYTYPES}
+        _pt2_c, _ = bs.phase2_transition(_stg_c, _cfg_c)
+        _sqe = sq.shot_quality_estimate(sq.load_shot_quality(_sq_path), _cfg_c)
+        _p3c, _a3c = bs.phase3a_passing(_stg_c, _pt1a_c, _pt2_c, _cfg_c, shot_quality=_sqe)
+        _p3c = _p3c[_p3c["playmaking_plays_ex_tov"] > 0]
+        _w = _p3c["playmaking_plays_ex_tov"]
+        _tavg = float((_p3c["pppa_target"] * _w).sum() / _w.sum())
+        run_check("2", "2y", f"{_cur} shot-quality target averages LG_AVG_PPPA (weighted by playmaking plays)",
+                  abs(_tavg - _a3c["LG_AVG_PPPA"]) < 1e-9,
+                  f"target avg {_tavg:.6f}, LG_AVG_PPPA {_a3c['LG_AVG_PPPA']:.6f}")
+        _lo = _p3c[["actual_pppa", "pppa_target"]].min(axis=1) - 1e-9
+        _hi = _p3c[["actual_pppa", "pppa_target"]].max(axis=1) + 1e-9
+        _out = int(((_p3c["pppa_padded"] < _lo) | (_p3c["pppa_padded"] > _hi)).sum())
+        _qual_c = _stg_c.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["pbp__OffPoss"]
+        _tsd = float(_p3c.set_index("PLAYER_ID")["pppa_target"][
+            _qual_c.reindex(_p3c["PLAYER_ID"]).fillna(0).to_numpy() >= POSS_MIN].std())
+        run_check("2", "2z", f"{_cur} padded PPPA lies between actual PPPA and the shot-quality target; "
+                  "target spread (SD, Poss >= 600) in [0.005, 0.15]",
+                  _out == 0 and 0.005 <= _tsd <= 0.15, f"outside={_out}, target SD={_tsd:.4f}")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SECTION 3 — RATE CONSISTENCY
@@ -677,9 +713,9 @@ def range_check(col: str, lo: float, hi: float, label: str) -> None:
         details = "; ".join(parts)
     run_check("5", "5_range", label, ok, details)
 
-range_check("Total PC/g (floor raising adj.)",  -5,  10,  "5a Total PC/g (adj.) in [-5, 10]")
+range_check("Total PC/g (floor raising adj.)",  -5,  12,  "5a Total PC/g (adj.) in [-5, 12]")
 range_check("Scoring PC/g",                     -5,   6,  "5b Scoring PC/g in [-5, 6]")
-range_check("Playmaking PC/g",                  -3,   4,  "5c Playmaking PC/g in [-3, 4]")
+range_check("Playmaking PC/g",                  -3,   6,  "5c Playmaking PC/g in [-3, 6]")
 range_check("Floor raising PC/g",             -1.5,   3,  "5d Floor raising PC/g in [-1.5, 3]")
 range_check("Total creation usage",              0,    65, "5f Total creation usage in [0, 65]")
 range_check("% Playmaking",                      0,  1.0, "5g % Playmaking in [0, 1.0]")

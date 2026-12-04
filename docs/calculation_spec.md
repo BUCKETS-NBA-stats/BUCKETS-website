@@ -38,7 +38,12 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | LG_AVG_PP_FT_AST | 1.7 | Average points per FT assist |
 | PCT_AST_PTS_IN_PA | computed per season | Fraction of AST PTS Created from ≤1 dribble shots (computed per season from tracking shot data) |
 | LG_AVG_PPPA | `= SUM(Playmaking Pts) / SUM(Playmaking Plays ex TOV)` | League average points per playmaking action (computed from data) |
-| PADDING_VOLUME | 400 | Pseudo-observations for padded PPPA |
+| PADDING_VOLUME | 400 | Pseudo-observations for padded PPPA (seasons before XFG_FIRST_SEASON) |
+| XFG_FIRST_SEASON | 2025-26 | First season with NBA.com per-shot xFG; from here on padded PPPA uses the shot-quality target |
+| XFG_PADDING_VOLUME | 600 | Pseudo-observations for padded PPPA, shot-quality target |
+| XFG_FLOOR | 0.40 | xFG below this counts as this in the shot-quality estimate |
+| XFG_PRIOR_MAKES | 50 | Extra assisted makes at the league's shot quality in the shot-quality estimate |
+| XFG_DRIBBLE_WORDS | pullup, step back, driving, fadeaway, turnaround, floating | Play-by-play shot descriptors left out of the shot-quality estimate (shots after a dribble move) |
 | HC_CLAMP_MAX | 0.86859 | Upper bound for half-court scoring % |
 | HC_CLAMP_MIN | 0.7234 | Lower bound for half-court scoring % |
 
@@ -137,6 +142,11 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Source:** Basketball-Reference play-by-play page (`scripts/ingest/bbref_positions.py`), one request per season
 **Key columns:** PLAYER_ID, % of minutes at PG / SG / SF / PF / C, position_index = `1*PG% + 2*SG% + 3*SF% + 4*PF% + 5*C%`
 **Provides:** Position index for expected volume (the combined row for traded players). Read from `assets/data/raw/{season}/{type}/bbref_positions.parquet`; build_season fails if the file is missing.
+
+### Shot quality (xFG)
+**Source:** NBA.com, from 2025-26 on (`scripts/ingest/nba_shot_quality.py`): per game, the shot log (`stats.nba.com/stats/shotqualityshotlog`) joined on event number to the live play-by-play (`cdn.nba.com/static/json/liveData/playbyplay/`)
+**Key columns:** one row per field-goal attempt: shooter, xFG, made, 2pt/3pt, assister (`assist_id`, made shots only), play-by-play shot descriptor
+**Provides:** Each passer's shot-quality estimate, the padding target for PPPA. Read from `assets/data/raw/{season}/{type}/nba_shot_quality.parquet`; build_season fails if the file is missing for a season from XFG_FIRST_SEASON on. Each game is cached under `shot_quality_games/` so daily runs fetch only new games.
 
 ### BBI stuff
 **Source:** bball-index (manual paste)
@@ -249,6 +259,18 @@ The most complex phase. Computes playmaking value, decomposes into HC vs Transit
 
 **Note on split execution:** This phase runs in two passes (3a and 3b) because Lg Avg On-ball TOV rate depends on outputs from Phase 3a, and Phase 1b depends on Lg Avg On-ball TOV rate. See computation order below.
 
+**Shot-quality estimate (from XFG_FIRST_SEASON on; `scripts/calculate/shot_quality.py`).** Padded PPPA pulls a passer's actual PPPA toward his own shot-quality estimate instead of the league average. The estimate is the expected points per attempt of the shots his passes created, from NBA.com's xFG on the shots he assisted:
+
+```
+estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 / max(xFG, XFG_FLOOR) + m * v / x)
+```
+
+- Each assisted make with xFG q stands in for 1/q attempts of that quality, so the sum estimates all the attempts his passes led to, misses included, and teammates' shooting luck mostly cancels out. Points count 2 or 3 per make.
+- Makes whose play-by-play descriptor contains one of XFG_DRIBBLE_WORDS are left out, to match the one-dribble rule for potential assists.
+- m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league points ÷ league SUM of 1/xFG, v = league points per assisted make). A passer with no assisted makes gets x.
+- PPPA target rescales the estimate to PPPA units (league average = LG_AVG_PPPA), which absorbs free-throw assists, and-ones and the one-dribble share.
+- Settings and XFG_PADDING_VOLUME were chosen in `scripts/analysis/xfg_prior_test.py`: the least padding whose year-over-year RMSE is within 0.3% of the best, the same rule used for PADDING_VOLUME.
+
 **Calculations (dependency order):**
 
 | Name | Formula | Description | Phase |
@@ -262,7 +284,8 @@ The most complex phase. Computes playmaking value, decomposes into HC vs Transit
 | Playmaking Plays ex TOV | `Potential_AST + FT assist * PCT_FT_AST_NO_SHOT` | Playmaking plays excluding turnovers | 3a |
 | Playmaking Pts | `AST_PTS_Created * PCT_AST_PTS_IN_PA + FT assist * LG_AVG_PP_FT_AST` | Total playmaking points (PCT_AST_PTS_IN_PA corrects for assists on 2+ dribble shots which are excluded from Potential AST) | 3a |
 | Actual PPPA | `Playmaking Pts / Playmaking Plays ex TOV` | Actual points per playmaking action | 3a |
-| PPPA (padded) | `(LG_AVG_PPPA * PADDING_VOLUME + Playmaking Pts) / (Playmaking Plays ex TOV + PADDING_VOLUME)` | Stabilized PPPA estimate | 3a |
+| PPPA target | Before XFG_FIRST_SEASON: `LG_AVG_PPPA`. From XFG_FIRST_SEASON on: the passer's shot-quality estimate (below), rescaled so `SUM(PPPA target * Playmaking Plays ex TOV) / SUM(Playmaking Plays ex TOV) = LG_AVG_PPPA` | What actual PPPA is pulled toward | 3a |
+| PPPA (padded) | `(PPPA target * K + Playmaking Pts) / (Playmaking Plays ex TOV + K)`, K = PADDING_VOLUME before XFG_FIRST_SEASON, XFG_PADDING_VOLUME from it on | Stabilized PPPA estimate | 3a |
 | OBS plays | `SUM(Scoring Plays from ISO + PNRBH + Post-UP)` | On-ball scoring plays | 3a |
 | HC scoring plays | `OBS plays + Spot-Up + Handoffs + Open Rim + Off-Screen + Putbacks + Misc Scoring Plays` | All half-court scoring plays | 3a |
 | Total Scoring Plays | `HC scoring plays + Transition scoring plays` | | 3a |
@@ -282,9 +305,9 @@ The most complex phase. Computes playmaking value, decomposes into HC vs Transit
 | Est. Actual TR PPPA | `Est. Actual HC PPPA * TR_PPP_RATIO` | Actual Transition points per playmaking action | 3b |
 | Est. Transition playmaking points | `est Transition playmaking plays (final) * Est. Actual TR PPPA` | | 3b |
 | Est. HC playmaking points | `est HC playmaking plays (final) * Est. Actual HC PPPA` | | 3b |
-| HC padded PPPA | `(PPPA (padded) * Playmaking Plays ex TOV) / (est Transition playmaking plays (final) * TR_PPP_RATIO + est HC playmaking plays (final))` | Stabilized HC PPPA | 3b |
+| HC padded PPPA | `(PPPA (padded) * Playmaking Plays ex TOV) / (est Transition playmaking plays (final) * TR_PPP_RATIO + est HC playmaking plays (final))` | Stabilized HC points per playmaking play. The denominator includes turnovers, so turnovers count as plays worth nothing | 3b |
 | TR padded PPPA | `HC padded PPPA * TR_PPP_RATIO` | Stabilized Transition PPPA | 3b |
-| HC Playmaking PAB | `HC padded PPPA * (est HC playmaking plays (final) - HC Playmaking TOVs) + (HC Playmaking TOVs * CTG_TOV_PENALTY) - est HC playmaking plays (final) * HC PPP w/ TOV penalty` | HC playmaking points above baseline | 3b |
+| HC Playmaking PAB | `HC padded PPPA * est HC playmaking plays (final) + (HC Playmaking TOVs * CTG_TOV_PENALTY) - est HC playmaking plays (final) * HC PPP w/ TOV penalty` | HC playmaking points above baseline. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty | 3b |
 | HC Playmaking PAB/G | `HC Playmaking PAB / GP` | | 3b |
 
 **Outputs used downstream:** Playmaking Plays ex TOV, Total playmaking plays, est HC playmaking plays (final), est Transition playmaking plays (final), Est. Transition playmaking points, Est. HC playmaking points, HC Playmaking PAB, HC Playmaking PAB/G, On-ball Passing TOVs, est HC playmaking plays (clamped).
@@ -501,6 +524,7 @@ Lg Avg On-ball TOV rate creates a cross-phase dependency: it needs Phase 1 Scori
 
 ```
  0.  bbref_positions.py — Basketball-Reference positions (raw ingest)
+    nba_shot_quality.py — NBA.com per-shot xFG with assisters (raw ingest; seasons from XFG_FIRST_SEASON on)
     compute_pct_ast_pts.py — compute PCT_AST_PTS_IN_PA (runs after staging validation, before build_season.py)
  1.  Load raw data
  2.  Phase 1a:  Standard playtype scoring — partial

@@ -286,7 +286,7 @@ Missing play-type rows are handled as described under "Missing play-type rows" b
   - New checks: shares in [0, 1]; every qualified player has a position index; expected plays add up to actual plays; each off-ball group's PC matches the formula computed independently.
   - The category rORTG range check is widened to ±60, since baselines now rise for players below expected volume.
 
-**Status: done in dev 2026-12-04; not yet merged to prod.**
+**Status: done 2026-12-04.**
 - All 14 seasons (2013-14 to 2026-27) rebuilt in dev from the raw data on disk, without re-ingesting. Tests: 1478/1478 pass.
 - Checked against the step 5 analysis for 2024-25: each player's group PC matches within 0.002 points per season.
 - Before/after report: `docs/volume_credit_before_after.md` (`scripts/analysis/volume_credit_before_after.py`).
@@ -298,17 +298,13 @@ Missing play-type rows are handled as described under "Missing play-type rows" b
 
 ## Step 7 — Playmaking (independent)
 
-- **7a. Leaders and laggards.** List Playmaking PC/75 top 25 and bottom 25 for 2024-25 and 2025-26 (Poss ≥ 600), with playmaking plays, padded PPPA and % playmaking. `scripts/diagnostics/playmaking_trace.py --top` covers part of this. The user marks who looks wrong; that defines what a new approach must fix.
-- **7b. Shot-probability endpoint check.** Inspect what NBA.com Inside the Game xFG% returns:
-  - per-shot rows or aggregates only?
-  - game and event IDs?
-  - passer identity, including on misses?
-  - dribbles after the catch?
-  - which seasons?
-
-  Findings go in `docs/xfg_endpoint_findings.md`. This decides whether a pass-level metric is buildable.
-
-**Effort:** small for each part.
+- **7a. Leaders and laggards.** Playmaking PC/75 top 25 and bottom 25 for 2024-25 and 2025-26 (Poss ≥ 600), with playmaking plays, padded PPPA and % playmaking: `docs/playmaking_leaders.md` (`scripts/analysis/playmaking_leaders.py`).
+  - Half-court Playmaking PC multiplies HC padded PPPA (points per playmaking play, turnovers counted as plays worth nothing) by all half-court playmaking plays. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty. All seasons rebuilt.
+- **7b. Shot-probability endpoint check.** `docs/xfg_endpoint_findings.md`. NBA.com has per-shot xFG with game and event IDs from 2025-26 on. The assister is known on made shots only (play-by-play); there is no per-shot dribble count.
+- **7c. Shot-quality padding.** From 2025-26 on, padded PPPA uses 600 plays at each passer's shot-quality estimate (points on his assisted makes ÷ the sum of 1/xFG) instead of 400 plays at the league average. Earlier seasons keep 400 plays at the league average.
+  - Test: `docs/xfg_prior_test.md` (`scripts/analysis/xfg_prior_test.py`). 600 is the least padding whose year-over-year RMSE is within 0.3% of the best, the same rule used for PADDING_VOLUME. One season pair (2025-26 → 2026-27 to date); rerun at the end of 2026-27.
+  - Lists under both methods: `docs/xfg_playmaking_compare.md`.
+  - Pipeline: `scripts/ingest/nba_shot_quality.py` (daily, cached per game), `scripts/calculate/shot_quality.py`, Phase 3a in `build_season.py`; tests 2x–2z.
 
 ## Step 8 — Later
 

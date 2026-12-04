@@ -10,6 +10,7 @@ if REPO_ROOT not in sys.path:
 
 from scripts.calculate.config import build_config
 import scripts.calculate.volume_baseline as vb
+import scripts.calculate.shot_quality as sq
 
 # ── Playtype definitions ──────────────────────────────────────────────────────
 # 10 non-Transition playtypes processed in Phase 1.
@@ -297,6 +298,7 @@ def phase3a_passing(
     pt1a: dict[str, pd.DataFrame],
     pt2: pd.DataFrame,
     cfg: dict,
+    shot_quality: tuple[pd.Series, float] | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """
     Phase 3a: Passing & Playmaking — through clamped regression and On-ball
@@ -308,6 +310,10 @@ def phase3a_passing(
         pt1a:   Dict of Phase 1a DataFrames keyed by playtype slug.
         pt2:    Phase 2 Transition DataFrame (per player).
         cfg:    Config dict.
+        shot_quality: (estimate by PLAYER_ID, league value) from shot_quality.py for seasons with
+                xFG. Padded PPPA then uses XFG_PADDING_VOLUME plays at the passer's own estimate
+                (rescaled so its league average equals LG_AVG_PPPA). None: PADDING_VOLUME plays
+                at LG_AVG_PPPA.
 
     Returns:
         (player_df, aggregates)
@@ -316,7 +322,7 @@ def phase3a_passing(
             PLAYER_ID, Player,
             playmaking_tovs, hc_playmaking_tovs,
             ft_assist, playmaking_plays_ex_tov, playmaking_pts,
-            actual_pppa, pppa_padded,
+            actual_pppa, pppa_target, pppa_padded,
             obs_plays, hc_scoring_plays, tr_scoring_plays,
             total_scoring_plays, total_playmaking_plays,
             hc_scoring_pct, hc_scoring_pct_clamped,
@@ -443,13 +449,22 @@ def phase3a_passing(
         base["playmaking_pts"] / base["playmaking_plays_ex_tov"]
     ).where(base["playmaking_plays_ex_tov"] > 0, 0.0)
 
+    # Padding target: the league average, or from XFG_FIRST_SEASON on the passer's shot-quality
+    # estimate, rescaled so its play-weighted league average equals LG_AVG_PPPA.
+    plays, pts = base["playmaking_plays_ex_tov"], base["playmaking_pts"]
+    if shot_quality is None:
+        base["pppa_target"] = lg_avg_pppa
+        padding = cfg["PADDING_VOLUME"]
+    else:
+        est, est_lg = shot_quality
+        x = pd.Series(est.reindex(base.index.astype("int64")).fillna(est_lg).to_numpy(), index=base.index)
+        has = plays > 0
+        base["pppa_target"] = x * (lg_avg_pppa * plays[has].sum() / (x[has] * plays[has]).sum())
+        padding = cfg["XFG_PADDING_VOLUME"]
+
     base["pppa_padded"] = (
-        (lg_avg_pppa * cfg["PADDING_VOLUME"] + base["playmaking_pts"])
-        / (base["playmaking_plays_ex_tov"] + cfg["PADDING_VOLUME"])
-    ).where(
-        base["playmaking_plays_ex_tov"] > 0,
-        0.0,
-    )
+        (base["pppa_target"] * padding + pts) / (plays + padding)
+    ).where(plays > 0, 0.0)
 
     # ── Lg Avg On-ball TOV rate ───────────────────────────────────────────────
     obs_scoring_tovs = _sum_scoring_tovs(pt1a, _OBS_SLUGS)
@@ -556,11 +571,14 @@ def phase3b_passing(
     df["tr_padded_pppa"] = df["hc_padded_pppa"] * tr_ppp_ratio
 
     # ── HC Playmaking PAB ─────────────────────────────────────────────────────
+    # HC padded PPPA is points per playmaking play with turnovers counted as plays worth
+    # nothing (its denominator includes them), so it applies to every HC playmaking play.
+    # Turnovers then cost the baseline play they replaced plus the turnover penalty.
     hc_f   = df["est_hc_pm_plays_final"]
     hc_tov = df["hc_playmaking_tovs"]
 
     df["hc_playmaking_pab"] = (
-        df["hc_padded_pppa"] * (hc_f - hc_tov)
+        df["hc_padded_pppa"] * hc_f
         + hc_tov * tov_penalty
         - hc_f * hc_ppp_w_tov
     )
@@ -1185,6 +1203,8 @@ def main() -> int:
                                 season, season_type_slug, "pct_ast_pts_in_pa.json")
     pos_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                             season, season_type_slug, "bbref_positions.parquet")
+    sq_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
+                           season, season_type_slug, "nba_shot_quality.parquet")
 
     if not os.path.exists(staging_path):
         raise FileNotFoundError(f"Missing staging file: {staging_path}. Run build_stage_season.py first.")
@@ -1235,9 +1255,14 @@ def main() -> int:
           f"TR_PPP_RATIO={tr_agg['TR_PPP_RATIO']:.4f}")
     print("[OK] Phase 2 complete.")
 
-    # Phase 3a
+    # Phase 3a (from XFG_FIRST_SEASON on, padded PPPA pulls toward each passer's shot quality)
     print("[INFO] Running Phase 3a (Passing)...")
-    pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg)
+    shot_q = None
+    if season >= cfg["XFG_FIRST_SEASON"]:
+        shot_q = sq.shot_quality_estimate(sq.load_shot_quality(sq_path), cfg)
+        print(f"[OK]   Shot quality estimates for {len(shot_q[0])} passers "
+              f"(padding {cfg['XFG_PADDING_VOLUME']} plays toward each passer's estimate)")
+    pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg, shot_quality=shot_q)
     print(f"[OK]   Phase 3a: {len(pt3a)} players")
     print(f"[OK]   LG_AVG_PPPA            = {agg3a['LG_AVG_PPPA']:.4f}")
     print(f"[OK]   lg_avg_onball_tov_rate = {agg3a['lg_avg_onball_tov_rate']:.4f}")

@@ -1,0 +1,56 @@
+"""
+scripts/calculate/shot_quality.py
+
+Each passer's shot-quality estimate, the padding target for PPPA in seasons with NBA.com
+per-shot xFG (from XFG_FIRST_SEASON on). Used by build_season.py Phase 3a.
+
+The estimate is the expected points per attempt of the shots his passes created:
+
+    estimate = (points on his assisted makes + m·v) / (sum of 1 / xFG over those makes + m·v / x)
+
+    - Each assisted make with xFG q stands in for 1/q attempts of that quality, so the sum of 1/q
+      estimates all the attempts his passes led to, misses included, and points ÷ attempts is
+      expected points per attempt. Teammates' shooting luck mostly cancels out.
+    - xFG is floored at XFG_FLOOR, so a rare make at very low xFG can't count as many attempts.
+    - Shots whose play-by-play descriptor shows a dribble move (XFG_DRIBBLE_WORDS) are left out,
+      to match the one-dribble rule for potential assists.
+    - m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league expected points per
+      attempt, v = league points per assisted make) pull passers with few assisted makes toward
+      the league. A passer with no assisted makes gets the league value.
+
+Phase 3a rescales the estimate so its league average (weighted by playmaking plays) equals
+LG_AVG_PPPA, which absorbs free-throw assists, and-ones and the one-dribble share.
+
+Settings were chosen in scripts/analysis/xfg_prior_test.py.
+"""
+
+import os
+
+import numpy as np
+import pandas as pd
+
+
+def load_shot_quality(path: str) -> pd.DataFrame:
+    """Per-shot xFG with assisters (scripts/ingest/nba_shot_quality.py)."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Missing shot quality file: {path}. Run scripts/ingest/nba_shot_quality.py first.")
+    return pd.read_parquet(path, columns=["xfg", "made", "three", "assist_id", "descriptor"])
+
+
+def shot_quality_estimate(shots: pd.DataFrame, cfg: dict) -> tuple[pd.Series, float]:
+    """
+    Returns (estimate by passer PLAYER_ID, league value for passers with no assisted makes),
+    both in expected points per attempt (before Phase 3a's rescale to PPPA units).
+    """
+    a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
+    desc = a["descriptor"].fillna("").str.lower()
+    a = a[~desc.apply(lambda s: any(w in s for w in cfg["XFG_DRIBBLE_WORDS"]))]
+    a["PLAYER_ID"] = a["assist_id"].astype("int64")
+    a["v"] = np.where(a["three"], 3.0, 2.0)
+    a["w"] = 1.0 / np.maximum(a["xfg"], cfg["XFG_FLOOR"])
+    g = a.groupby("PLAYER_ID").agg(n=("v", "size"), v=("v", "sum"), w=("w", "sum"))
+    x_lg = g["v"].sum() / g["w"].sum()
+    v_lg = g["v"].sum() / g["n"].sum()
+    m = cfg["XFG_PRIOR_MAKES"]
+    est = (g["v"] + m * v_lg) / (g["w"] + m * v_lg / x_lg)
+    return est, float(x_lg)

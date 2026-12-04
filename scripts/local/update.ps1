@@ -102,6 +102,10 @@ try {
   & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
 
+  Write-Log "Running shot quality (xFG) ingest..."
+  & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $SeasonType
+  if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }
+
   Write-Log "Building staging..."
   & $VenvPython scripts/stage/build_stage_season.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Stage build failed (exit code $LASTEXITCODE)." }
