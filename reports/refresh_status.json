@@ -1,17 +1,17 @@
 {
-  "last_refresh_utc": "2026-12-03T16:26:53.280708+00:00",
+  "last_refresh_utc": "2026-12-04T09:00:46.349804+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
-  "rows": 488,
+  "rows": 490,
   "cols": 438,
   "ok": true,
   "carry_forward": {
-    "nba_pass__missing": 0,
+    "nba_pass__missing": 2,
     "nba_pass__carried_forward": 0,
-    "nba_pt__missing": 144,
+    "nba_pt__missing": 146,
     "nba_pt__carried_forward": 0,
-    "pbp__missing": 0,
+    "pbp__missing": 2,
     "pbp__carried_forward": 0
   }
 }
