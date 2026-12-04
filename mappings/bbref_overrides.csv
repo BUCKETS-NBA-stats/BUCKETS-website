@@ -1,0 +1,16 @@
+# Basketball-Reference ID -> NBA.com PLAYER_ID, for players whose names don't match automatically.
+# Used by scripts/ingest/bbref_positions.py (checked before name matching).
+bbref_id,PLAYER_ID,note
+mitchto02,203502,Tony Mitchell (DET 2013-14); two players share the name
+mitchto03,203183,Tony Mitchell (MIL 2013-14); two players share the name
+huntevi01,1626205,Vince Hunter = Vincent Hunter
+creekmi01,1628249,Mitch Creek = Mitchell Creek
+edwarvi01,1629053,Vince Edwards = Vincent Edwards
+nembhrj01,1630612,RJ Nembhard Jr. = Ruben Nembhard Jr.
+scotttr01,1630286,Tre Scott = Trevon Scott
+hurtma01,1630562,Matthew Hurt = Matt Hurt
+hollaro01,1641842,Ron Holland = Ronald Holland II
+cuiyo01,1642385,Cui Yongxi = Cui Cui (NBA.com)
+balad01,1642380,Adama-Alpha Bal = Adama Bal
+asikom01,201600,Ömer Aşık = Omer Asik (dotless ı is dropped by make_key)
+favervi01,203543,Vítor Luiz Faverani = Vitor Faverani

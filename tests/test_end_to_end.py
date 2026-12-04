@@ -466,6 +466,60 @@ intermediate_identity_check(
     "Has data? Transition",
 )
 
+# ── Volume credit (off-ball play types, putbacks, transition) ─────────────────
+import scripts.calculate.volume_baseline as vb
+
+# 2r. Player shares of volume lie in [0, 1]
+_bad = {k: v for k, v in _cfg["VOLUME_SHARE"].items() if not 0.0 <= v <= 1.0}
+run_check("2", "2r", "VOLUME_SHARE values in [0, 1] for all seven play types",
+          len(_bad) == 0 and set(_cfg["VOLUME_SHARE"]) == set(vb.VOLUME_KEYS), str(_bad) if _bad else "")
+
+# 2s. Every qualified player with play-type data has a position index
+_pos = vb.load_positions(os.path.join(REPO_ROOT, "assets", "data", "raw", PRIMARY_SEASON, "regular",
+                                      "bbref_positions.parquet"))
+_vol_plays = {k: _pt1a[k].set_index("PLAYER_ID")["scoring_plays"] for k in vb.OFFBALL_KEYS}
+_vol_plays["transition"] = _tr_sc_plays.add(_pt3b.set_index("PLAYER_ID")["est_tr_pm_plays_final"]
+                                            .reindex(_tr_sc_plays.index).fillna(0.0))
+_vol = vb.expected_plays(_stg, _vol_plays, _pos, _cfg)
+_vp = _vol.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+_poss = _stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+_poss = _poss.set_index(_poss["PLAYER_ID"].astype("int64"))["pbp__OffPoss"]
+_qual = _vp[_poss.reindex(_vp.index).fillna(0) >= POSS_MIN]
+_nopos = _qual[_qual["position_index"].isna()]
+run_check("2", "2s", f"{PRIMARY_SEASON} every qualified player with play-type data has a position index",
+          len(_nopos) == 0, f"missing for {len(_nopos)} of {len(_qual)}" if len(_nopos) else f"n={len(_qual)}")
+
+# 2t. Expected plays add up to actual plays for each play type (volume part sums to zero)
+_sums = _vol.groupby("key")[["plays", "expected"]].sum()
+_err = (_sums["plays"] - _sums["expected"]).abs().max()
+run_check("2", "2t", f"{PRIMARY_SEASON} expected plays sum to actual plays per play type", _err < 1e-6,
+          f"max |sum plays - sum expected| = {_err:.2e}")
+
+# 2u. Group PC/g * Games = sum over its play types of pts + TOV penalty - baseline,
+#     baseline = avg * n - share * (avg - HC) * (n - E); missing rows count as zero plays
+def _group_pc(slugs):
+    tot = pd.Series(dtype=float)
+    for k in slugs:
+        t = _pt1a[k].set_index("PLAYER_ID")
+        t.index = t.index.astype("int64")
+        v = _vol[_vol["key"] == k].set_index("PLAYER_ID")
+        v = v[~v["unknown"]]
+        n = v["plays"]
+        pts = t["pts"].reindex(v.index).fillna(0.0)
+        poss = t["poss"].reindex(v.index).fillna(0.0)
+        tovs = t["scoring_tovs"].reindex(v.index).fillna(0.0)
+        pen = (tovs - poss * _agg3a["lg_avg_onball_tov_rate"]) * _cfg["CTG_TOV_PENALTY"]
+        avg = t["pts"].sum() / t["scoring_plays"].sum()
+        base = avg * n - _cfg["VOLUME_SHARE"][k] * (avg - _cfg["CTG_HC_PPP"]) * (n - v["expected"])
+        tot = tot.add(pts + pen - base, fill_value=0.0)
+    return tot
+
+for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscreen"], "Has data? Off-ball: Space"),
+                                  ("2v", "Off-ball: Partner", ["prrollman", "handoff"], "Has data? Off-ball: Partner"),
+                                  ("2w", "Off-ball: Crash", ["cut", "offrebound"], "Has data? Off-ball: Crash")):
+    intermediate_identity_check(_cid, f"{_col} PC/g * Games = sum of play-type PC with volume credit",
+                                f"{_col} PC/g", _group_pc(_slugs), _flag)
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SECTION 3 — RATE CONSISTENCY
@@ -630,9 +684,11 @@ range_check("Floor raising PC/g",             -1.5,   3,  "5d Floor raising PC/g
 range_check("Total creation usage",              0,    65, "5f Total creation usage in [0, 65]")
 range_check("% Playmaking",                      0,  1.0, "5g % Playmaking in [0, 1.0]")
 
-# 5e. rORTG columns in [-40, 40].
+# 5e. rORTG columns in [-60, 60].
 # For category rORTGs, only check players with >= 1 play/g in that category —
 # players with < 1 play/g produce extreme but mathematically expected values.
+# Off-ball and transition baselines depend on volume (higher below expected volume,
+# lower above it), which widens rORTG for low-volume players.
 for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash",
             "Transition", "Total", "Scoring", "Playmaking"]:
     col = f"{cat} rORTG"
@@ -644,18 +700,18 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
     else:
         sub = dff25
     v = pd.to_numeric(sub[col], errors="coerce").dropna()
-    bad_lo = v[v < -50]
-    bad_hi = v[v > 50]
+    bad_lo = v[v < -60]
+    bad_hi = v[v > 60]
     ok = len(bad_lo) == 0 and len(bad_hi) == 0
     details = ""
     if not ok:
         parts = []
         if len(bad_lo):
-            parts.append(f"{len(bad_lo)} values < -50 (min={v.min():.3f})")
+            parts.append(f"{len(bad_lo)} values < -60 (min={v.min():.3f})")
         if len(bad_hi):
-            parts.append(f"{len(bad_hi)} values > 50 (max={v.max():.3f})")
+            parts.append(f"{len(bad_hi)} values > 60 (max={v.max():.3f})")
         details = "; ".join(parts)
-    run_check("5", "5e", f"5e {col} in [-50, 50] (plays/g >= 1)", ok, details)
+    run_check("5", "5e", f"5e {col} in [-60, 60] (plays/g >= 1)", ok, details)
 
 # 5h. No PRF/g values exceeding 60
 for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash",

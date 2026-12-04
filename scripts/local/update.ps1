@@ -98,6 +98,10 @@ try {
   & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
 
+  Write-Log "Running Basketball-Reference positions ingest..."
+  & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $SeasonType
+  if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
+
   Write-Log "Building staging..."
   & $VenvPython scripts/stage/build_stage_season.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Stage build failed (exit code $LASTEXITCODE)." }

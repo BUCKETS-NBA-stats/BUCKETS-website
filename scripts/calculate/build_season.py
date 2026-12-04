@@ -9,6 +9,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts.calculate.config import build_config
+import scripts.calculate.volume_baseline as vb
 
 # ── Playtype definitions ──────────────────────────────────────────────────────
 # 10 non-Transition playtypes processed in Phase 1.
@@ -119,6 +120,8 @@ def phase1b_playtype(
     lg_avg_onball_tov_rate: float,
     cfg: dict,
     baseline_override: float | None = None,
+    share: float | None = None,
+    expected: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Phase 1b for one non-Transition playtype.
@@ -130,39 +133,56 @@ def phase1b_playtype(
         tab_avg_scoring_ppp = SUM(pts) / SUM(scoring_plays)
 
     Per-player:
-        scoring_ppp_baseline = baseline_override if provided,
-                               else max(CTG_HC_PPP, tab_avg_scoring_ppp)
+        Off-ball play types and putbacks (share and expected given), with n = scoring_plays,
+        avg = tab_avg_scoring_ppp, E = expected plays for his position (volume_baseline.py):
+            baseline_pts         = avg * n - share * (avg - CTG_HC_PPP) * (n - E)
+            scoring_ppp_baseline = baseline_pts / n   (avg when n = 0)
+        On-ball play types:
+            scoring_ppp_baseline = baseline_override if provided,
+                                   else max(CTG_HC_PPP, tab_avg_scoring_ppp)
+            baseline_pts         = scoring_ppp_baseline * scoring_plays
         xTOVs                = poss * lg_avg_onball_tov_rate
         tov_penalty          = (scoring_tovs - xTOVs) * CTG_TOV_PENALTY
-        pab                  = pts + tov_penalty - (scoring_ppp_baseline * scoring_plays)
+        pab                  = pts + tov_penalty - baseline_pts
 
     Args:
         pt1a:                   Phase 1a output for this playtype.
         lg_avg_onball_tov_rate: League average on-ball TOV rate (from Phase 3a).
         cfg:                    Config dict (needs CTG_HC_PPP, CTG_TOV_PENALTY).
-        baseline_override:      If provided, use this value as the scoring PPP
-                                baseline instead of max(CTG_HC_PPP, tab_avg).
-                                Used for Putbacks (offrebound), which uses
-                                CTG_HC_PPP directly.
+        baseline_override:      If provided (and share is not), use this value as
+                                the scoring PPP baseline instead of max(CTG_HC_PPP, tab_avg).
+        share:                  Player's share of volume for this play type (config
+                                VOLUME_SHARE). Given together with expected.
+        expected:               Expected plays by PLAYER_ID (volume_baseline.expected_plays).
 
     Returns:
         pt1a DataFrame with added columns:
-            tab_avg_scoring_ppp, scoring_ppp_baseline, xTOVs, tov_penalty, pab
+            tab_avg_scoring_ppp, scoring_ppp_baseline, xTOVs, tov_penalty, pab,
+            and with share: expected_plays, volume_credit (share * (avg - HC) * (n - E))
     """
     df = pt1a.copy()
 
-    tab_avg_scoring_ppp  = df["pts"].sum() / df["scoring_plays"].sum()
-    scoring_ppp_baseline = (
-        baseline_override
-        if baseline_override is not None
-        else max(cfg["CTG_HC_PPP"], tab_avg_scoring_ppp)
-    )
+    tab_avg_scoring_ppp = df["pts"].sum() / df["scoring_plays"].sum()
+    df["tab_avg_scoring_ppp"] = tab_avg_scoring_ppp
 
-    df["tab_avg_scoring_ppp"]  = tab_avg_scoring_ppp
-    df["scoring_ppp_baseline"] = scoring_ppp_baseline
-    df["xTOVs"]                = df["poss"] * lg_avg_onball_tov_rate
-    df["tov_penalty"]          = (df["scoring_tovs"] - df["xTOVs"]) * cfg["CTG_TOV_PENALTY"]
-    df["pab"]                  = df["pts"] + df["tov_penalty"] - (scoring_ppp_baseline * df["scoring_plays"])
+    if share is not None:
+        n = df["scoring_plays"]
+        df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
+        df["volume_credit"] = share * (tab_avg_scoring_ppp - cfg["CTG_HC_PPP"]) * (n - df["expected_plays"])
+        baseline_pts = tab_avg_scoring_ppp * n - df["volume_credit"]
+        df["scoring_ppp_baseline"] = (baseline_pts / n.where(n > 0)).fillna(tab_avg_scoring_ppp)
+    else:
+        scoring_ppp_baseline = (
+            baseline_override
+            if baseline_override is not None
+            else max(cfg["CTG_HC_PPP"], tab_avg_scoring_ppp)
+        )
+        df["scoring_ppp_baseline"] = scoring_ppp_baseline
+        baseline_pts = scoring_ppp_baseline * df["scoring_plays"]
+
+    df["xTOVs"]       = df["poss"] * lg_avg_onball_tov_rate
+    df["tov_penalty"] = (df["scoring_tovs"] - df["xTOVs"]) * cfg["CTG_TOV_PENALTY"]
+    df["pab"]         = df["pts"] + df["tov_penalty"] - baseline_pts
 
     return df
 
@@ -555,6 +575,8 @@ def phase4_transition(
     pt3b: pd.DataFrame,
     tr_agg: dict,
     cfg: dict,
+    share: float | None = None,
+    expected: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Phase 4: Transition Playmaking — second pass of Transition.
@@ -572,6 +594,16 @@ def phase4_transition(
         tr_agg: Phase 2 aggregates dict.
                 Keys: TR_AVG_PPP, TR_OVERALL_TOV_RATE, TR_AVG_PLAYS.
         cfg:    Config dict (needs CTG_HC_PPP, CTG_TOV_PENALTY).
+        share:  Player's share of transition volume (config VOLUME_SHARE["transition"]).
+                Given together with expected; without them the baseline is the older step
+                at TR_AVG_PLAYS.
+        expected: Expected transition plays (scoring + playmaking) by PLAYER_ID.
+
+    Baseline with share, n = total_plays, avg = TR_AVG_PPP, E = expected plays:
+        baseline_pts = avg * n - share * (avg - CTG_HC_PPP) * (n - E)
+        baseline_ppp = baseline_pts / n   (avg when n = 0)
+    Rows with zero_play = True (no NBA.com row, counted as zero plays) get no playmaking plays,
+    and their deduction sits in the scoring part.
 
     Returns:
         pt2 DataFrame augmented with:
@@ -593,6 +625,8 @@ def phase4_transition(
     df = df.merge(pm, on="PLAYER_ID", how="left")
     df["est_tr_pm_plays_final"] = df["est_tr_pm_plays_final"].fillna(0.0)
     df["est_tr_pm_pts"]         = df["est_tr_pm_pts"].fillna(0.0)
+    if "zero_play" in df.columns:
+        df.loc[df["zero_play"].astype(bool), ["est_tr_pm_plays_final", "est_tr_pm_pts"]] = 0.0
 
     df["playmaking_plays"] = df["est_tr_pm_plays_final"]
     df["playmaking_pts"]   = df["est_tr_pm_pts"]
@@ -616,29 +650,40 @@ def phase4_transition(
     df["tov_penalty_val"] = df["tov_total"] * cfg["CTG_TOV_PENALTY"]
     df["prf_w_tov"]       = df["transition_prf"] + df["tov_penalty_val"]
 
-    # ── Baseline PPP (blended at TR_AVG_PLAYS threshold) ─────────────────────
-    tr_avg_ppp   = tr_agg["TR_AVG_PPP"]
-    tr_avg_plays = tr_agg["TR_AVG_PLAYS"]
-    hc_ppp       = cfg["CTG_HC_PPP"]
+    # ── Baseline ──────────────────────────────────────────────────────────────
+    tr_avg_ppp = tr_agg["TR_AVG_PPP"]
+    hc_ppp     = cfg["CTG_HC_PPP"]
+    n          = df["total_plays"]
 
-    df["plays_up_to_la"] = df["transition_poss_per_100"].clip(upper=tr_avg_plays)
-    df["plays_above_la"] = df["transition_poss_per_100"] - df["plays_up_to_la"]
-    df["baseline_ppp"] = (
-        (df["plays_up_to_la"] * tr_avg_ppp + df["plays_above_la"] * hc_ppp)
-        / df["transition_poss_per_100"]
-    ).where(df["transition_poss_per_100"] > 0, tr_avg_ppp)
+    if share is not None:
+        df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
+        df["volume_credit"]  = share * (tr_avg_ppp - hc_ppp) * (n - df["expected_plays"])
+        df["prf_baseline"]   = tr_avg_ppp * n - df["volume_credit"]
+        df["baseline_ppp"]   = (df["prf_baseline"] / n.where(n > 0)).fillna(tr_avg_ppp)
+    else:
+        # Step at TR_AVG_PLAYS: plays up to it at TR_AVG_PPP, plays above at half court
+        tr_avg_plays = tr_agg["TR_AVG_PLAYS"]
+        df["plays_up_to_la"] = df["transition_poss_per_100"].clip(upper=tr_avg_plays)
+        df["plays_above_la"] = df["transition_poss_per_100"] - df["plays_up_to_la"]
+        df["baseline_ppp"] = (
+            (df["plays_up_to_la"] * tr_avg_ppp + df["plays_above_la"] * hc_ppp)
+            / df["transition_poss_per_100"]
+        ).where(df["transition_poss_per_100"] > 0, tr_avg_ppp)
+        df["prf_baseline"] = df["baseline_ppp"] * n
 
     # ── PRF baseline and Points Created ──────────────────────────────────────
-    df["prf_baseline"]          = df["baseline_ppp"] * df["total_plays"]
     df["baseline_xtov_penalty"] = df["xtov"] * cfg["CTG_TOV_PENALTY"]
     df["prf_baseline_w_xtov"]   = df["prf_baseline"] + df["baseline_xtov_penalty"]
     df["points_created"]        = df["prf_w_tov"] - df["prf_baseline_w_xtov"]
+
+    # Baseline split between scoring and playmaking by their plays (all to scoring when n = 0)
+    sc_share = (df["scoring_plays"] / n.where(n > 0)).fillna(1.0)
 
     # ── Scoring decomposition ─────────────────────────────────────────────────
     df["scoring_prf_w_tov"]          = df["pts"] + cfg["CTG_TOV_PENALTY"] * df["scoring_tovs"]
     df["x_scoring_tovs"]             = df["xtov"] - df["x_playmaking_tovs"]
     df["scoring_prf_baseline_w_xtov"] = (
-        df["baseline_ppp"] * df["scoring_plays"]
+        df["prf_baseline"] * sc_share
         + cfg["CTG_TOV_PENALTY"] * df["x_scoring_tovs"]
     )
     df["scoring_points_created"] = df["scoring_prf_w_tov"] - df["scoring_prf_baseline_w_xtov"]
@@ -646,7 +691,7 @@ def phase4_transition(
     # ── Playmaking decomposition ──────────────────────────────────────────────
     df["playmaking_prf_w_tov"]          = df["playmaking_pts"] + cfg["CTG_TOV_PENALTY"] * df["playmaking_tovs"]
     df["playmaking_prf_baseline_w_xtov"] = (
-        df["baseline_ppp"] * df["playmaking_plays"]
+        df["prf_baseline"] * (1 - sc_share)
         + cfg["CTG_TOV_PENALTY"] * df["x_playmaking_tovs"]
     )
     df["playmaking_points_created"] = df["playmaking_prf_w_tov"] - df["playmaking_prf_baseline_w_xtov"]
@@ -855,7 +900,9 @@ def phase6_assemble(
             out[f"{prefix} PC/{rate}"] = (base[pc_raw] / divisor).where(has_mask)
         return out
 
-    # Has data? flags (player appears in at least one slug of the category)
+    # Has data? flags (player appears in at least one slug of the category). Off-ball categories
+    # and transition include zero-play rows: a missing NBA.com row counts as zero plays and
+    # carries the volume deduction.
     def has_any(slugs: list[str]) -> pd.Series:
         pids = set()
         for s in slugs:
@@ -872,17 +919,26 @@ def phase6_assemble(
     has_any_cat = has_ob | has_pt | has_sp | has_cr | has_tr
     has_all_cat = has_ob & has_pt & has_sp & has_cr & has_tr
 
-    # Individual playtype flags
-    has_iso   = pd.Series(base.index.isin(pt1b.get("iso", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_pnrbh = pd.Series(base.index.isin(pt1b.get("prballhandler", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_post  = pd.Series(base.index.isin(pt1b.get("postup", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_misc  = pd.Series(base.index.isin(pt1b.get("misc", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_rrp   = pd.Series(base.index.isin(pt1b.get("prrollman", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_ho    = pd.Series(base.index.isin(pt1b.get("handoff", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_su    = pd.Series(base.index.isin(pt1b.get("spotup", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_os    = pd.Series(base.index.isin(pt1b.get("offscreen", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_cut   = pd.Series(base.index.isin(pt1b.get("cut", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
-    has_putb  = pd.Series(base.index.isin(pt1b.get("offrebound", pd.DataFrame()).get("PLAYER_ID", pd.Series()).astype(int).tolist()), index=base.index)
+    # Individual playtype flags: an NBA.com row for the play type (zero-play rows added for the
+    # volume deduction don't count)
+    def has_row(slug: str) -> pd.Series:
+        t = pt1b.get(slug)
+        if t is None:
+            return pd.Series(False, index=base.index)
+        if "zero_play" in t.columns:
+            t = t[~t["zero_play"].astype(bool)]
+        return pd.Series(base.index.isin(t["PLAYER_ID"].astype(int).tolist()), index=base.index)
+
+    has_iso   = has_row("iso")
+    has_pnrbh = has_row("prballhandler")
+    has_post  = has_row("postup")
+    has_misc  = has_row("misc")
+    has_rrp   = has_row("prrollman")
+    has_ho    = has_row("handoff")
+    has_su    = has_row("spotup")
+    has_os    = has_row("offscreen")
+    has_cut   = has_row("cut")
+    has_putb  = has_row("offrebound")
     # Passing: anyone with nba_pass data (non-zero playmaking_plays_ex_tov)
     has_pass  = base["total_playmaking_plays"] > 0
 
@@ -1127,6 +1183,8 @@ def main() -> int:
                             season, season_type_slug, "ctg_league_averages.json")
     pct_ast_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                                 season, season_type_slug, "pct_ast_pts_in_pa.json")
+    pos_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
+                            season, season_type_slug, "bbref_positions.parquet")
 
     if not os.path.exists(staging_path):
         raise FileNotFoundError(f"Missing staging file: {staging_path}. Run build_stage_season.py first.")
@@ -1137,6 +1195,8 @@ def main() -> int:
             f"Missing PCT_AST_PTS_IN_PA file: {pct_ast_path}. "
             f"Run scripts/calculate/compute_pct_ast_pts.py first."
         )
+    if not os.path.exists(pos_path):
+        raise FileNotFoundError(f"Missing position file: {pos_path}. Run scripts/ingest/bbref_positions.py first.")
 
     print(f"[INFO] Loading staging: {staging_path}")
     df = pd.read_parquet(staging_path)
@@ -1184,21 +1244,6 @@ def main() -> int:
     print(f"[OK]   HC_PPP_w_tov_penalty   = {agg3a['HC_PPP_w_tov_penalty']:.4f}")
     print("[OK] Phase 3a complete.")
 
-    # Phase 1b — now using the real Lg Avg On-ball TOV rate from Phase 3a
-    # Putbacks (offrebound) use CTG_HC_PPP as the baseline directly instead of
-    # max(CTG_HC_PPP, tab_avg), because second-chance scoring is valued relative
-    # to the half-court average, not the already-elevated putback tab average.
-    print("[INFO] Running Phase 1b...")
-    pt1b: dict[str, pd.DataFrame] = {}
-    for pt in PLAYTYPES:
-        baseline = cfg["CTG_HC_PPP"] if pt["slug"] == "offrebound" else None
-        pt1b[pt["slug"]] = phase1b_playtype(
-            pt1a[pt["slug"]], agg3a["lg_avg_onball_tov_rate"], cfg, baseline
-        )
-        print(f"[OK]   {pt['name']:14s} ({pt['slug']}): PAB range "
-              f"[{pt1b[pt['slug']]['pab'].min():.1f}, {pt1b[pt['slug']]['pab'].max():.1f}]")
-    print("[OK] Phase 1b complete.")
-
     # Phase 3b — HC Playmaking PAB (depends on Phase 3a aggregates)
     print("[INFO] Running Phase 3b (HC Playmaking)...")
     pt3b = phase3b_passing(pt3a, agg3a, tr_agg["TR_PPP_RATIO"], cfg)
@@ -1207,9 +1252,56 @@ def main() -> int:
           f"HC PM PAB range [{pab_range.min():.1f}, {pab_range.max():.1f}]")
     print("[OK] Phase 3b complete.")
 
+    # Expected plays for the off-ball play types, putbacks and transition (volume_baseline.py).
+    # Transition plays = scoring + playmaking plays, the same total Phase 4 applies its baseline to.
+    print("[INFO] Computing expected plays (position + coverage)...")
+    positions = vb.load_positions(pos_path)
+    tr_pm = pt3b.set_index("PLAYER_ID")["est_tr_pm_plays_final"]
+    tr_plays = pt2.set_index("PLAYER_ID")["scoring_plays"]
+    tr_plays = tr_plays + tr_pm.reindex(tr_plays.index).fillna(0.0)
+    vol_plays = {k: pt1a[k].set_index("PLAYER_ID")["scoring_plays"] for k in vb.OFFBALL_KEYS}
+    vol_plays["transition"] = tr_plays
+    vol = vb.expected_plays(df, vol_plays, positions, cfg)
+    vp = vol.drop_duplicates("PLAYER_ID")
+    no_pos = int((vp["position_index"].isna() & (df.set_index("PLAYER_ID")["pbp__OffPoss"]
+                  .reindex(vp["PLAYER_ID"]).to_numpy() >= cfg["COVERAGE_MIN_POSS"])).sum())
+    if no_pos:
+        print(f"[WARN] {no_pos} players with Poss >= {cfg['COVERAGE_MIN_POSS']} have no position index; "
+              f"they get league-average expected volume")
+    print(f"[OK]   {vp.shape[0]} players; {int((vol['added'] & ~vol['unknown']).sum())} missing rows counted as zero plays, "
+          f"{int(vol['unknown'].sum())} treated as unknown")
+    expected = {k: vol[vol["key"] == k].set_index("PLAYER_ID")["expected"] for k in vb.VOLUME_KEYS}
+    names = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+    names = names.set_index(names["PLAYER_ID"].astype("int64"))["Player"]
+
+    # Phase 1b — now using the real Lg Avg On-ball TOV rate from Phase 3a.
+    # Off-ball play types and putbacks: per-player baseline from expected plays, with zero-play
+    # rows for missing NBA.com rows. On-ball play types: max(CTG_HC_PPP, tab_avg).
+    print("[INFO] Running Phase 1b...")
+    pt1b: dict[str, pd.DataFrame] = {}
+    for pt in PLAYTYPES:
+        slug = pt["slug"]
+        rows = pt1a[slug].assign(zero_play=False)
+        if slug in vb.OFFBALL_KEYS:
+            z = vb.zero_play_rows(vol, slug, names).assign(zero_play=True)
+            rows = pd.concat([rows, z], ignore_index=True)
+            pt1b[slug] = phase1b_playtype(rows, agg3a["lg_avg_onball_tov_rate"], cfg,
+                                          share=cfg["VOLUME_SHARE"][slug], expected=expected[slug])
+        else:
+            pt1b[slug] = phase1b_playtype(rows, agg3a["lg_avg_onball_tov_rate"], cfg)
+        print(f"[OK]   {pt['name']:14s} ({slug}): PAB range "
+              f"[{pt1b[slug]['pab'].min():.1f}, {pt1b[slug]['pab'].max():.1f}]")
+    print("[OK] Phase 1b complete.")
+
     # Phase 4 — Transition Playmaking (depends on Phase 2 + Phase 3b)
     print("[INFO] Running Phase 4 (Transition Playmaking)...")
-    pt4 = phase4_transition(pt2, pt3b, tr_agg, cfg)
+    z = vb.zero_play_rows(vol, "transition", names)
+    z["transition_playmaking_tovs"] = 0.0
+    z["poss_played"] = df.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["pbp__OffPoss"].reindex(
+        z["PLAYER_ID"]).to_numpy()
+    pt2_all = pd.concat([pt2.assign(zero_play=False), z.assign(zero_play=True)], ignore_index=True)
+    pt4 = phase4_transition(pt2_all, pt3b, tr_agg, cfg,
+                            share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"])
     pc_range = pt4["points_created"]
     checksum = (pt4["scoring_points_created"] + pt4["playmaking_points_created"] - pt4["points_created"]).abs().max()
     print(f"[OK]   Phase 4: {len(pt4)} players  "

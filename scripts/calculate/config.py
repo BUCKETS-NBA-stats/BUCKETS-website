@@ -27,6 +27,39 @@ FR_LINEAR     =   0.227392
 FR_QUADRATIC  =  -0.003175
 FR_MIN_POSS   = 600           # Minimum possessions for baseline average
 
+# Volume credit for off-ball play types, putbacks and transition
+# (docs/2026-12-03_baseline_refinement_plan.md, steps 3 and 5).
+# PC = n·(p − b), b = avg − s·(avg − HC)·(n − E)/n, E = expected plays for his position.
+#
+# Player's share s of his volume: how much of a play type's volume follows him when he
+# changes teams (scripts/analysis/credit_curve_fit.py, method 2, one share at every volume).
+VOLUME_SHARE = {
+    "spotup":     0.79,
+    "offscreen":  0.65,
+    "handoff":    0.57,
+    "prrollman":  0.53,
+    "cut":        0.75,
+    "offrebound": 0.90,
+    "transition": 0.80,
+}
+# Expected volume by position: cubic in the Basketball-Reference position index (1 = PG, 5 = C),
+# giving volume as a multiple of the league rate. Highest power first (numpy.poly1d order).
+# Fitted on 2013-14 to 2025-26, Poss >= 600, weighted by possessions
+# (scripts/analysis/expected_volume_by_position.py). Transition counts scoring + playmaking plays.
+EXP_VOLUME_COEFS = {
+    "spotup":     (-0.048879,  0.285619, -0.308358,  0.970287),
+    "offscreen":  ( 0.122627, -1.361516,  4.262914, -2.365345),
+    "handoff":    ( 0.096559, -1.008324,  2.728560, -0.452151),
+    "prrollman":  ( 0.055934, -0.139031, -0.042363,  0.220409),
+    "cut":        ( 0.067676, -0.447100,  1.124679, -0.458188),
+    "offrebound": ( 0.073378, -0.438675,  0.997558, -0.415029),
+    "transition": (-0.035677,  0.299962, -0.937901,  2.131304),
+}
+EXP_RATIO_FLOOR      = 0.05   # lowest expected volume, as a multiple of the league rate
+MISSING_MIN_EXPECTED = 20     # a missing row with this many expected plays or more may be a data gap
+COVERAGE_MIN_POSS    = 600    # players used for the season's median play-type coverage
+COVERAGE_MIN_PLAYERS = 50     # below this many, use every player with possessions (early season)
+
 
 def load_ctg_constants(ctg_json_path: str) -> dict:
     """
@@ -79,6 +112,12 @@ def build_config(ctg_json_path: str) -> dict:
         "FR_LINEAR":           FR_LINEAR,
         "FR_QUADRATIC":        FR_QUADRATIC,
         "FR_MIN_POSS":         FR_MIN_POSS,
+        "VOLUME_SHARE":         VOLUME_SHARE,
+        "EXP_VOLUME_COEFS":     EXP_VOLUME_COEFS,
+        "EXP_RATIO_FLOOR":      EXP_RATIO_FLOOR,
+        "MISSING_MIN_EXPECTED": MISSING_MIN_EXPECTED,
+        "COVERAGE_MIN_POSS":    COVERAGE_MIN_POSS,
+        "COVERAGE_MIN_PLAYERS": COVERAGE_MIN_PLAYERS,
         # Season-specific (CTG)
         **load_ctg_constants(ctg_json_path),
     }

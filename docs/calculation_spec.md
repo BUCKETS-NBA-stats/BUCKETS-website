@@ -1,8 +1,17 @@
 # BUCKETS Calculation Spec
 
 **Purpose:** Blueprint for the Python pipeline that transforms raw NBA data into the season CSV for the BUCKETS website.
-**Last updated:** April 2026
+**Last updated:** December 2026
 **Scope:** All calculations are per-season. League averages and sums refer to one season. Regular season only for now; playoffs later.
+
+---
+
+## What the baselines measure
+
+Every possession is judged against what it would otherwise have been worth. That covers two questions:
+
+- **Situation difficulty.** What would a typical team score in this kind of possession? Each play type's league average answers this.
+- **Opportunity cost.** If this player hadn't used the possession, what would his team have done with it instead? On-ball plays answer this with the floor raising curve (Phase 5). Off-ball play types, putbacks and transition answer it with the volume credit (Phases 1 and 4): plays beyond the volume expected for a player's position are partly his own doing, and his share of them is valued against a league half-court possession instead of the play type's average.
 
 ---
 
@@ -55,6 +64,41 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | FR_QUADRATIC | -0.003175 | Coefficient on on-ball plays² |
 | FR_MIN_POSS | 600 | Minimum possessions for baseline average |
 
+### Volume credit (off-ball play types, putbacks, transition)
+
+Source: `docs/2026-12-03_baseline_refinement_plan.md`, steps 3 and 5. Code: `scripts/calculate/volume_baseline.py`.
+
+**Player's share of volume** (VOLUME_SHARE): how much of a play type's volume follows a player when he changes teams. One share per play type, the same at every volume.
+
+| Play type | Share |
+|-----------|-------|
+| Spot-Up | 0.79 |
+| Off-Screen | 0.65 |
+| Handoff | 0.57 |
+| Roll and Pop | 0.53 |
+| Open Rim (cut) | 0.75 |
+| Putbacks | 0.90 |
+| Transition | 0.80 |
+
+**Expected volume by position** (EXP_VOLUME_COEFS): a cubic in the Basketball-Reference position index (1.0 = pure PG, 5.0 = pure C) giving volume as a multiple of the league rate, fitted on 2013-14 to 2025-26 (Poss ≥ 600, weighted by possessions). Coefficients are in `config.py`. Values at each position:
+
+| Play type | PG (1) | SG (2) | SF (3) | PF (4) | C (5) |
+|-----------|--------|--------|--------|--------|-------|
+| Spot-Up | 0.90 | 1.11 | 1.30 | 1.18 | 0.46 |
+| Off-Screen | 0.66 | 1.70 | 1.48 | 0.75 | 0.24 |
+| Handoff | 1.36 | 1.74 | 1.27 | 0.51 | 0.05 |
+| Roll and Pop | 0.09 | 0.05 | 0.35 | 1.41 | 3.52 |
+| Open Rim (cut) | 0.29 | 0.54 | 0.72 | 1.22 | 2.45 |
+| Putbacks | 0.22 | 0.41 | 0.61 | 1.25 | 2.78 |
+| Transition | 1.46 | 1.17 | 1.05 | 0.90 | 0.48 |
+
+| Name | Value | Description |
+|------|-------|-------------|
+| EXP_RATIO_FLOOR | 0.05 | Lowest expected volume, as a multiple of the league rate |
+| MISSING_MIN_EXPECTED | 20 | A missing play-type row with this many expected plays or more may be a data gap (see Phase 1) |
+| COVERAGE_MIN_POSS | 600 | Players used for the season's median play-type coverage |
+| COVERAGE_MIN_PLAYERS | 50 | Below this many such players (early season), the median uses every player with possessions |
+
 ### Computed parameters (derived during pipeline execution)
 
 These depend on the data and are computed at specific points in the pipeline. Listed here for reference; see the computation order for when each becomes available.
@@ -65,7 +109,7 @@ These depend on the data and are computed at specific points in the pipeline. Li
 | HC PPP w/ TOV penalty | `= CTG_HC_PPP + Lg Avg On-ball TOV rate * CTG_TOV_PENALTY` | Phase 3a |
 | TR_AVG_PPP | `= SUM(Transition PTS) / SUM(Transition Poss)` | Phase 2 |
 | TR_OVERALL_TOV_RATE | `= SUM(Transition TOV Total) / SUM(Transition Poss)` | Phase 2 |
-| TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` — average transition scoring plays per 100 team possessions | Phase 2 |
+| TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` — average transition scoring plays per 100 team possessions (printed in the run log; not used in PC) | Phase 2 |
 | TR_PPP_RATIO | `= TR_AVG_PPP / CTG_HC_PPP` | Phase 2 |
 | PCT_AST_PTS_IN_PA | See docs/pct_ast_pts_in_pa_spec.md | Computed after: staging + tracking shots ingest |
 
@@ -88,6 +132,11 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Key columns:** Player, Turnovers, LiveBallTurnovers, DeadBallTurnovers, BadPassTurnovers, BadPassOutOfBoundsTurnovers
 **Computed column:** ScoringShareOfTOV = `(Turnovers - BadPassTurnovers - BadPassOutOfBoundsTurnovers) / Turnovers`
 **Provides:** Playmaking TOVs for Passing (BadPass + BadPassOOB); ScoringShareOfTOV ratio for playtype scoring
+
+### Positions
+**Source:** Basketball-Reference play-by-play page (`scripts/ingest/bbref_positions.py`), one request per season
+**Key columns:** PLAYER_ID, % of minutes at PG / SG / SF / PF / C, position_index = `1*PG% + 2*SG% + 3*SF% + 4*PF% + 5*C%`
+**Provides:** Position index for expected volume (the combined row for traded players). Read from `assets/data/raw/{season}/{type}/bbref_positions.parquet`; build_season fails if the file is missing.
 
 ### BBI stuff
 **Source:** bball-index (manual paste)
@@ -129,11 +178,35 @@ These depend on the data and are computed at specific points in the pipeline. Li
 | Name | Formula | Description |
 |------|---------|-------------|
 | xTOVs | `Poss * Lg Avg On-ball TOV rate` | Expected turnovers |
-| Scoring PPP baseline | `max(CTG_HC_PPP, tab_avg_scoring_ppp)` for most playtypes; `CTG_HC_PPP` for Putbacks (offrebound) | Higher of league avg and tab avg (Putbacks exception: see note) |
+| Expected plays (E) | See "Expected plays" below | Off-ball play types and putbacks only |
+| Volume credit | `share * (tab_avg_scoring_ppp - CTG_HC_PPP) * (Scoring Plays - E)` | Off-ball play types and putbacks only; negative below E |
+| Baseline points | Off-ball and putbacks: `tab_avg_scoring_ppp * Scoring Plays - Volume credit`. On-ball (ISO, PNRBH, Post-Up, Misc): `max(CTG_HC_PPP, tab_avg_scoring_ppp) * Scoring Plays` | |
+| Scoring PPP baseline | `Baseline points / Scoring Plays` (`tab_avg_scoring_ppp` when Scoring Plays = 0) | Reported per player |
 | TOV penalty | `(Scoring TOVs - xTOVs) * CTG_TOV_PENALTY` | Excess scoring TOVs vs expected, penalized |
-| PAB | `PTS + TOV penalty - (Scoring PPP baseline * Scoring Plays)` | Points Above Baseline |
+| PAB | `PTS + TOV penalty - Baseline points` | Points Above Baseline |
 
-**Putbacks baseline exception:** For the `offrebound` playtype (Putbacks), the scoring PPP baseline is `CTG_HC_PPP` rather than `max(CTG_HC_PPP, tab_avg_scoring_ppp)`. Second-chance scoring is valued relative to the general half-court baseline because the team already "used" a possession on the missed shot — the putback opportunity is measured against what any half-court play would produce, not against what putbacks typically produce.
+**Off-ball play types and putbacks.** Written as volume times (efficiency minus baseline efficiency given volume):
+
+```
+PC = n · (p − b),   b = avg − s · (avg − HC) · (n − E) / n
+   = n · (p − avg) + s · (avg − HC) · (n − E)
+```
+
+n = scoring plays, p = (PTS + TOV penalty) / n, avg = `tab_avg_scoring_ppp`, HC = `CTG_HC_PPP`, s = the play type's share (VOLUME_SHARE), E = expected plays. A player at his expected volume is judged against the play type's average. Each play above E earns `s · (avg − HC)`; each play below costs it, so the baseline rises above the average at low volume. With zero plays, PC = `−s · (avg − HC) · E`. Because expected plays add up to actual plays across the league, the volume part sums to zero for each play type.
+
+**Expected plays (E)**, per player and play type (off-ball, putbacks and transition), computed after Phase 3b:
+
+| Step | Formula |
+|------|---------|
+| Ratio | EXP_VOLUME_COEFS cubic at his position index, floored at EXP_RATIO_FLOOR; 1.0 when he has no position index |
+| Used possessions | `FGA + 0.44 * FTA + TOV` (NBA.com box score) |
+| Recorded possessions | Sum of Poss over his 11 play-type rows |
+| Coverage | `(Recorded / Used) / season median(Recorded / Used)`, capped at 1; median over players with Poss ≥ COVERAGE_MIN_POSS. Expected plays only count possessions the play-type data records (mostly matters for traded players with partial rows). |
+| E | `Ratio * Possessions * Coverage`, rescaled per play type so the season's E adds up to its actual plays |
+
+Players covered: everyone with a row in at least one of the seven play types. Transition plays are scoring + playmaking plays (Transition Total Plays).
+
+**Missing rows.** NBA.com drops a player's row for a play type under 10 possessions, so a missing row counts as zero plays and carries the deduction for E (a zero-play row is added). The row is treated as unknown instead, with no expected plays and no deduction, when E ≥ MISSING_MIN_EXPECTED and his unrecorded possessions (Used − Recorded) are at least E: the plays probably happened and NBA.com lost the row (common in 2023-24, and for traded players in later seasons). E is then recomputed without unknown rows so the totals still match.
 
 **Outputs used downstream:** PTS, Scoring Plays, PAB, Scoring TOVs — per player per playtype.
 
@@ -240,10 +313,10 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 | Transition Poss/100 | `100 * Transition Total Plays / Possessions Played` | |
 | TOV penalty | `TOV Total * CTG_TOV_PENALTY` | |
 | PRF w/ TOV penalty | `Transition PRF + TOV penalty` | |
-| Plays up to LA/100 | `MIN(TR_AVG_PLAYS, Transition Poss/100)` | Capped at league avg volume |
-| Plays above LA/100 | `Transition Poss/100 - Plays up to LA/100` | |
-| Baseline PPP | `(Plays up to LA/100 * TR_AVG_PPP + Plays above LA/100 * CTG_HC_PPP) / Transition Poss/100` | Blended baseline |
-| PRF baseline | `Baseline PPP * Transition Total Plays` | Expected points at baseline |
+| Expected plays (E) | See Phase 1, "Expected plays" | On Transition Total Plays |
+| Volume credit | `0.80 * (TR_AVG_PPP - CTG_HC_PPP) * (Transition Total Plays - E)` | Share from VOLUME_SHARE |
+| PRF baseline | `TR_AVG_PPP * Transition Total Plays - Volume credit` | Expected points at baseline |
+| Baseline PPP | `PRF baseline / Transition Total Plays` (`TR_AVG_PPP` when there are no plays) | Same formula as the off-ball play types |
 | baseline xTOV penalty | `xTOV * CTG_TOV_PENALTY` | |
 | PRF baseline w/ xTOV | `PRF baseline + baseline xTOV penalty` | |
 | Points created | `PRF w/ TOV penalty - PRF baseline w/ xTOV` | Value added |
@@ -255,11 +328,11 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 |------|---------|-------------|
 | Scoring PRF w/ TOV penalty | `PTS + CTG_TOV_PENALTY * Scoring TOVs` | |
 | xScoring TOVs | `xTOV - xPlaymaking TOVs` | |
-| Scoring PRF baseline w/ xTOV | `Baseline PPP * Scoring Plays + CTG_TOV_PENALTY * xScoring TOVs` | |
+| Scoring PRF baseline w/ xTOV | `PRF baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs` | All of PRF baseline when Total Plays = 0 |
 | Scoring points created | `Scoring PRF w/ TOV penalty - Scoring PRF baseline w/ xTOV` | → Final output |
 | Scoring PC/g | `Scoring points created / GP` | Checksum input |
 | Playmaking PRF w/ TOV penalty | `Playmaking Points + CTG_TOV_PENALTY * Playmaking TOVs` | |
-| Playmaking PRF baseline w/ xTOV | `Baseline PPP * Playmaking Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
+| Playmaking PRF baseline w/ xTOV | `PRF baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
 | Playmaking points created | `Playmaking PRF w/ TOV penalty - Playmaking PRF baseline w/ xTOV` | → Final output |
 | Playmaking PC/g | `Playmaking points created / GP` | Checksum input |
 | Checksum | `Playmaking PC/g + Scoring PC/g - PC/g` | Should be ≈ 0 |
@@ -275,6 +348,8 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 | `tr_sc_pc + tr_pm_pc` | `tr_pc` | **Transition PC columns; also feeds `tot_pc`** |
 
 `tr_pc` is the true total transition PC (scoring + playmaking), parallel to how `ob_pc` combines on-ball scoring and playmaking.
+
+A player with no Transition row who counts as zero plays (see Phase 1, "Missing rows") gets a zero-play row: no scoring or playmaking plays, and PC = `−0.80 · (TR_AVG_PPP − CTG_HC_PPP) · E`, all in the scoring part.
 
 ---
 
@@ -336,15 +411,15 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Possessions | General PBP → OffPoss |
 | Years experience | BBI stuff |
 
-**Has data? flags** (boolean, from checking player existence in each source):
+**Has data? flags** (boolean, from checking player existence in each source). Individual play-type flags (ISO, Spot-Up, …) are true only for a real NBA.com row. Off-ball categories and Transition also count zero-play rows, so a player with a missing row shows the category with zero plays and the volume deduction.
 
 | Flag | True if player exists in… |
 |------|---------------------------|
 | On-ball | any of ISO, PNRBH, Post-UP, Misc |
-| Off-ball: Partner | any of Roll&Pop, Handoffs |
-| Off-ball: Space | any of Spot-Up, Off-Screen |
-| Off-ball: Crash | any of Open Rim, Putbacks |
-| Transition | Transition |
+| Off-ball: Partner | any of Roll&Pop, Handoffs (including zero-play rows) |
+| Off-ball: Space | any of Spot-Up, Off-Screen (including zero-play rows) |
+| Off-ball: Crash | any of Open Rim, Putbacks (including zero-play rows) |
+| Transition | Transition (including zero-play rows) |
 | Passing | Passing |
 | Any category | OR of all above |
 | All | AND of all above |
@@ -425,7 +500,8 @@ All gated by the corresponding "Has data?" flag — null if no data for that cat
 Lg Avg On-ball TOV rate creates a cross-phase dependency: it needs Phase 1 Scoring TOVs/Plays AND Phase 3's clamped regression outputs. But Phase 1's xTOVs needs Lg Avg On-ball TOV rate. The solution is to split Phases 1 and 3:
 
 ```
- 0.  compute_pct_ast_pts.py — compute PCT_AST_PTS_IN_PA (runs after staging validation, before build_season.py)
+ 0.  bbref_positions.py — Basketball-Reference positions (raw ingest)
+    compute_pct_ast_pts.py — compute PCT_AST_PTS_IN_PA (runs after staging validation, before build_season.py)
  1.  Load raw data
  2.  Phase 1a:  Standard playtype scoring — partial
                (TOV Total, Scoring TOVs, Scoring Plays only; no xTOVs or PAB yet)
@@ -433,11 +509,12 @@ Lg Avg On-ball TOV rate creates a cross-phase dependency: it needs Phase 1 Scori
  4.  Phase 3a:  Passing — through clamped regression + On-ball Passing TOVs + HC Playmaking TOVs
  5.  Compute Lg Avg On-ball TOV rate
  6.  Compute HC PPP w/ TOV penalty
- 7.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, PAB)
- 8.  Phase 3b:  Passing — completion (normalized regression, PPPA estimates, point estimates, HC Playmaking PAB)
- 9.  Phase 4:   Transition playmaking
-10.  Phase 5:   Floor raising
-11.  Phase 6:   Assemble final output
+ 7.  Phase 3b:  Passing — completion (normalized regression, PPPA estimates, point estimates, HC Playmaking PAB)
+ 8.  Expected plays for the off-ball play types, putbacks and transition (needs Phase 3b's transition playmaking plays)
+ 9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB; zero-play rows for missing off-ball rows)
+10.  Phase 4:   Transition playmaking (volume-credit baseline; zero-play rows for missing transition rows)
+11.  Phase 5:   Floor raising
+12.  Phase 6:   Assemble final output
 ```
 
 ## Validation
