@@ -26,7 +26,9 @@ Every play type uses one formula:
 2. Position index source ── 3. Expected ───┴── 4. Range test ── 5. Player share of volume ── 6. Pipeline change
    volume by position
 7. Playmaking (independent)
-8. Later: double counting, Hoops Junkie
+8. Baseline averages and turnover rates ── 9. On-ball volume rebuild ── 10. Double counting
+11. Small fixes (independent)
+12. Later
 ```
 
 Steps 1, 2 and 7 can run in parallel.
@@ -306,13 +308,84 @@ Missing play-type rows are handled as described under "Missing play-type rows" b
   - Lists under both methods: `docs/xfg_playmaking_compare.md`.
   - Pipeline: `scripts/ingest/nba_shot_quality.py` (daily, cached per game), `scripts/calculate/shot_quality.py`, Phase 3a in `build_season.py`; tests 2x–2z.
 
-## Step 8 — Later
+## Step 8 — Baseline averages and turnover rates
 
-- Double counting: sum player PC by team and compare with team points above baseline.
+**Why:** bring the code in line with `docs/methodology_explainer.md` (section 2.2; section 3, items C and D). Every piece moves the league total, so we make them together.
+
+**Changes in `build_season.py`:**
+- **One basis everywhere.** We compute every average and turnover rate per scoring or passing play, with each player's bad passes counted as passing plays (his own PBPStats split), and compare values after the turnover charge.
+- **On-ball baseline.** Every on-ball scoring and passing play gets the league average across all on-ball plays (2024-25: 1.020 points, 11.9% turnovers, 0.983 after the charge). This replaces `max(CTG_HC_PPP, tab_avg)` for scoring and `HC_PPP_w_tov_penalty` for passing.
+- **On-ball expected turnovers.** We use the rate across all on-ball plays (11.9%) for scoring and passing alike. Today's `lg_avg_onball_tov_rate` (8.9%) leaves out misc plays, and for passing it subtracts all of a player's transition turnovers from his bad passes instead of only his transition bad passes (11,136 passing turnovers in the rate against 13,835 charged in 2024-25).
+- **Off-ball and putback expected turnovers.** We use the play type's own league rate per scoring play (spot-up 2.6%), instead of 8.9% of all possessions.
+- **Transition.** We compute the average and the turnover rate over scoring plus passing plays (2024-25: 1.210 points, 8.3% turnovers, 1.184 after the charge), instead of per possession with bad passes left in (1.131, 11.9%), and expect turnovers on both scoring and passing plays. Today transition nets about +2.2 points per team game.
+- **Volume credit** (off-ball, putbacks, transition): share × (play-type average − on-ball average), both after the turnover charge, instead of share × (average before turnovers − `CTG_HC_PPP`). Extra plays due to the player expect turnovers at the on-ball rate.
+- After this, we use `CTG_HC_PPP` only in `TR_PPP_RATIO`, to estimate transition passing quality.
+
+**Also:** update `docs/calculation_spec.md`; add tests that league PC nets to zero for on-ball (before the volume part), each off-ball play type, putbacks and transition; write a before/after report; update the explainer's transition numbers (example and table row) to the new transition average.
+
+**Done when:** each category nets to zero across the league, tests pass, and we've reviewed the before/after report.
+
+**Effort:** medium.
+
+**Status: done 2026-12-06.**
+- `build_season.py`: new `onball_averages` and `hc_playmaking_pab`; `phase3b_passing` no longer computes PAB; `phase1b_playtype` and `phase4_transition` take the on-ball averages; `phase3a_passing` no longer computes `lg_avg_onball_tov_rate` or `HC_PPP_w_tov_penalty`. `scripts/build_regression_data.py` updated to match.
+- All 14 seasons rebuilt from the raw data on disk. Tests: 1482/1482 pass, including new check 2za (each category nets to zero in every season; on-ball within ±0.25 points per team game for padding).
+- Before/after report: `docs/baseline_averages_before_after.md` (`scripts/analysis/baseline_averages_before_after.py`). League Total PC goes from +0.8 to +5.2 points per team game to about zero. Qualified players' Total PC/75 drops 0.77 on average in 2024-25, most for heavy on-ball players (Trae Young −1.72); rank correlation 0.989.
+- Older analysis scripts in `scripts/analysis/` and `scripts/diagnostics/` that call the changed phase functions no longer run as written. The per-phase tests in `tests/test_phase*.py` already failed before this change (they don't set `PCT_AST_PTS_IN_PA`).
+
+---
+
+## Step 9 — On-ball volume rebuild
+
+**Why:** the explainer's on-ball method (section 2.2; section 3, items A, B, E, K, L and M). Today we add a quadratic in on-ball plays per game as its own Floor raising column, centred at the unweighted mean of qualified players, and apply the per-game coefficients to per-36 and per-75 volume as well.
+
+**Analysis:**
+- The value of displaced plays as a function of a player's on-ball plays per 75 possessions, with luck removed from the efficiency ranking.
+- The fraction of on-ball volume above or below the equal share that is due to the player, by comparing players who change teams with players who stay, as in step 5.
+
+**Pipeline:**
+- Expected on-ball plays: the equal share, the league's on-ball plays per 75 player possessions (11.3 in 2024-25).
+- The baseline as the explainer describes it, inside on-ball PC, spread across on-ball scoring and passing plays.
+- The missing-row rule (appendix of the explainer) for on-ball too.
+- Remove phase 5 and the Floor raising columns, on the site as well.
+- In the explainer, replace the illustrative numbers and delete the two notes after the on-ball method bullets (the Floor raising PC note and the note that the numbers are illustrative).
+
+**Depends on:** step 8, which sets the on-ball average.
+
+**Effort:** large.
+
+---
+
+## Step 10 — Double counting
+
+Sum player PC by team and compare with each team's points above baseline (explainer, section 3, item F). After steps 8 and 9, since both move the league totals.
+
+---
+
+## Step 11 — Small fixes (independent)
+
+- **Explainer gaps.** Expected off-ball plays also scale by coverage, the share of his possessions that NBA.com records in play-type data. Expected transition plays include transition passing. Shot-quality padding rescales each passer's estimate so the league average matches, counts xFG below 0.40 as 0.40, and adds 50 assisted makes at league quality.
+- **Status:** the explainer gaps are filled (2026-12-06); the blank columns remain.
+- **Blank columns.** A player with passing plays but no on-ball scoring row shows blank On-ball and Playmaking columns, although his passing PC counts in Total PC (the `has_ob` mask in `phase6_assemble`).
+
+---
+
+## Step 12 — Later
+
+- Shot quality by play type. Goal: judge each shooter against the quality of the shots he receives, the way we already do for passers from 2025-26 on. NBA.com tags each shot with descriptors (pull-up, driving, step-back, cutting, putback, tip, alley-oop) and qualifiers (fast break, second chance), but not a play type.
+  - First pass, 2025-26, 236 players with 300+ play-type shots: player by player, counts built from descriptors correlate 0.81 (catch-and-shoot) to 0.98 (putbacks) with play-type shot counts.
+  - Totals don't match. We tag 77k shots as on-ball against 44k in play-type data, because drives out of spot-ups and handoffs carry the "driving" tag. We tag 18k shots as fast break against 29k transition shots. We have no way yet to pick out roll-man shots.
+  - Next:
+    - refine the mapping;
+    - test, with split halves of the season, whether shot quality received varies between players by more than noise;
+    - rerun once 2026-27 is complete, for a year-to-year check.
+  - Write up in `docs/xfg_playtype_mapping_results.md`.
 - Hoops Junkie: conversation with Glenn on the two hosting models (direction notes, section 3D). Include the position index question from step 2.
+- Off-ball passing (explainer, section 3, item J): revisit if we find a source that tags passes by dribbles or touch time.
 
 ## Settled
 
 - Step 4: no preset cutoff; review results together, weighing absolute PC changes as well as rankings (2026-12-03).
 - Volume unit: per 100 player possessions (`pbp__OffPoss`) (2026-12-03).
 - Minimum possessions for fits: 600, matching floor raising (2026-12-03).
+- `docs/methodology_explainer.md` describes how the system should work; steps 8 to 11 bring the code in line with it (2026-12-06).

@@ -118,71 +118,72 @@ def phase1a_playtype(df: pd.DataFrame, slug: str) -> pd.DataFrame:
 
 def phase1b_playtype(
     pt1a: pd.DataFrame,
-    lg_avg_onball_tov_rate: float,
+    ob: dict,
     cfg: dict,
-    baseline_override: float | None = None,
     share: float | None = None,
     expected: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Phase 1b for one non-Transition playtype.
 
-    Completes per-player scoring columns that depend on Lg Avg On-ball TOV rate
-    (available only after Phase 3a).
+    Completes per-player scoring columns. All averages and turnover rates are per scoring play
+    (bad-pass turnovers count as passing plays), and values are compared after the turnover
+    penalty (CTG_TOV_PENALTY per turnover).
 
-    Per-playtype tab aggregate:
+    Per-playtype tab aggregates:
         tab_avg_scoring_ppp = SUM(pts) / SUM(scoring_plays)
+        tab_tov_rate        = SUM(scoring_tovs) / SUM(scoring_plays)
 
-    Per-player:
-        Off-ball play types and putbacks (share and expected given), with n = scoring_plays,
-        avg = tab_avg_scoring_ppp, E = expected plays for his position (volume_baseline.py):
-            baseline_pts         = avg * n - share * (avg - CTG_HC_PPP) * (n - E)
-            scoring_ppp_baseline = baseline_pts / n   (avg when n = 0)
-        On-ball play types:
-            scoring_ppp_baseline = baseline_override if provided,
-                                   else max(CTG_HC_PPP, tab_avg_scoring_ppp)
-            baseline_pts         = scoring_ppp_baseline * scoring_plays
-        xTOVs                = poss * lg_avg_onball_tov_rate
+    Per-player, with n = scoring_plays:
+        Off-ball play types and putbacks (share and expected given), with E = expected plays for his
+        position (volume_baseline.py) and extra = share * (n - E), the plays above or below E due
+        to him. Each extra play is valued as the on-ball play it displaced:
+            baseline_pts  = (n - extra) * tab_avg_scoring_ppp + extra * OB_AVG_PPP
+            xTOVs         = (n - extra) * tab_tov_rate        + extra * OB_TOV_RATE
+            volume_credit = share * (tab net - OB_NET_PPP) * (n - E),
+                            net = average + CTG_TOV_PENALTY * turnover rate
+        On-ball play types (share not given): the on-ball average for every play:
+            baseline_pts  = n * OB_AVG_PPP
+            xTOVs         = n * OB_TOV_RATE
+        scoring_ppp_baseline = baseline_pts / n   (tab_avg_scoring_ppp when n = 0)
         tov_penalty          = (scoring_tovs - xTOVs) * CTG_TOV_PENALTY
         pab                  = pts + tov_penalty - baseline_pts
 
     Args:
-        pt1a:                   Phase 1a output for this playtype.
-        lg_avg_onball_tov_rate: League average on-ball TOV rate (from Phase 3a).
-        cfg:                    Config dict (needs CTG_HC_PPP, CTG_TOV_PENALTY).
-        baseline_override:      If provided (and share is not), use this value as
-                                the scoring PPP baseline instead of max(CTG_HC_PPP, tab_avg).
-        share:                  Player's share of volume for this play type (config
-                                VOLUME_SHARE). Given together with expected.
-        expected:               Expected plays by PLAYER_ID (volume_baseline.expected_plays).
+        pt1a:     Phase 1a output for this playtype.
+        ob:       On-ball averages (onball_averages): OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
+        cfg:      Config dict (needs CTG_TOV_PENALTY).
+        share:    Player's share of volume for this play type (config VOLUME_SHARE).
+                  Given together with expected.
+        expected: Expected plays by PLAYER_ID (volume_baseline.expected_plays).
 
     Returns:
         pt1a DataFrame with added columns:
-            tab_avg_scoring_ppp, scoring_ppp_baseline, xTOVs, tov_penalty, pab,
-            and with share: expected_plays, volume_credit (share * (avg - HC) * (n - E))
+            tab_avg_scoring_ppp, tab_tov_rate, scoring_ppp_baseline, xTOVs, tov_penalty, pab,
+            and with share: expected_plays, volume_credit
     """
     df = pt1a.copy()
+    pen = cfg["CTG_TOV_PENALTY"]
 
     tab_avg_scoring_ppp = df["pts"].sum() / df["scoring_plays"].sum()
+    tab_tov_rate        = df["scoring_tovs"].sum() / df["scoring_plays"].sum()
     df["tab_avg_scoring_ppp"] = tab_avg_scoring_ppp
+    df["tab_tov_rate"]        = tab_tov_rate
+    n = df["scoring_plays"]
 
     if share is not None:
-        n = df["scoring_plays"]
         df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
-        df["volume_credit"] = share * (tab_avg_scoring_ppp - cfg["CTG_HC_PPP"]) * (n - df["expected_plays"])
-        baseline_pts = tab_avg_scoring_ppp * n - df["volume_credit"]
-        df["scoring_ppp_baseline"] = (baseline_pts / n.where(n > 0)).fillna(tab_avg_scoring_ppp)
+        extra = share * (n - df["expected_plays"])
+        baseline_pts = (n - extra) * tab_avg_scoring_ppp + extra * ob["OB_AVG_PPP"]
+        df["xTOVs"]  = (n - extra) * tab_tov_rate + extra * ob["OB_TOV_RATE"]
+        tab_net = tab_avg_scoring_ppp + pen * tab_tov_rate
+        df["volume_credit"] = extra * (tab_net - ob["OB_NET_PPP"])
     else:
-        scoring_ppp_baseline = (
-            baseline_override
-            if baseline_override is not None
-            else max(cfg["CTG_HC_PPP"], tab_avg_scoring_ppp)
-        )
-        df["scoring_ppp_baseline"] = scoring_ppp_baseline
-        baseline_pts = scoring_ppp_baseline * df["scoring_plays"]
+        baseline_pts = n * ob["OB_AVG_PPP"]
+        df["xTOVs"]  = n * ob["OB_TOV_RATE"]
 
-    df["xTOVs"]       = df["poss"] * lg_avg_onball_tov_rate
-    df["tov_penalty"] = (df["scoring_tovs"] - df["xTOVs"]) * cfg["CTG_TOV_PENALTY"]
+    df["scoring_ppp_baseline"] = (baseline_pts / n.where(n > 0)).fillna(tab_avg_scoring_ppp)
+    df["tov_penalty"] = (df["scoring_tovs"] - df["xTOVs"]) * pen
     df["pab"]         = df["pts"] + df["tov_penalty"] - baseline_pts
 
     return df
@@ -280,19 +281,6 @@ def _sum_scoring_plays(pt1a: dict[str, pd.DataFrame], slugs: list[str]) -> pd.Se
     return combined.sum(axis=1)
 
 
-def _sum_scoring_tovs(pt1a: dict[str, pd.DataFrame], slugs: list[str]) -> pd.Series:
-    """Sum of scoring_tovs across the given slugs, indexed by PLAYER_ID."""
-    frames = [
-        pt1a[s].set_index("PLAYER_ID")["scoring_tovs"].rename(s)
-        for s in slugs
-        if s in pt1a
-    ]
-    if not frames:
-        return pd.Series(dtype=float)
-    combined = pd.concat(frames, axis=1).fillna(0.0)
-    return combined.sum(axis=1)
-
-
 def phase3a_passing(
     df_stg: pd.DataFrame,
     pt1a: dict[str, pd.DataFrame],
@@ -301,9 +289,8 @@ def phase3a_passing(
     shot_quality: tuple[pd.Series, float] | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """
-    Phase 3a: Passing & Playmaking — through clamped regression and On-ball
-    Passing TOVs.  Also computes LG_AVG_PPPA, Lg Avg On-ball TOV rate, and
-    HC PPP w/ TOV penalty (step 4–6 in the computation order).
+    Phase 3a: Passing & Playmaking — through the clamped regression, plus LG_AVG_PPPA and
+    padded PPPA.
 
     Inputs:
         df_stg: Staging DataFrame (with ScoringShareOfTOV already added).
@@ -327,11 +314,10 @@ def phase3a_passing(
             total_scoring_plays, total_playmaking_plays,
             hc_scoring_pct, hc_scoring_pct_clamped,
             est_hc_pm_plays, est_tr_pm_plays,
-            est_hc_pm_plays_clamped, est_tr_pm_plays_clamped,
-            on_ball_passing_tovs
+            est_hc_pm_plays_clamped, est_tr_pm_plays_clamped
 
         aggregates keys:
-            LG_AVG_PPPA, lg_avg_onball_tov_rate, HC_PPP_w_tov_penalty
+            LG_AVG_PPPA
     """
     # ── Base player list from staging ─────────────────────────────────────────
     base = df_stg[["PLAYER_ID", "Player"]].dropna(subset=["PLAYER_ID"]).copy()
@@ -433,11 +419,6 @@ def phase3a_passing(
     base["est_hc_pm_plays_clamped"] = base["est_hc_pm_plays"].clip(lower=0.0, upper=tpm)
     base["est_tr_pm_plays_clamped"] = base["est_tr_pm_plays"].clip(lower=0.0, upper=tpm)
 
-    # ── On-ball Passing TOVs ──────────────────────────────────────────────────
-    base["on_ball_passing_tovs"] = (
-        base["playmaking_tovs"] - base["tr_tov_total"]
-    ).clip(lower=0.0)
-
     # ── LG_AVG_PPPA (league average points per playmaking action) ─────────────
     lg_avg_pppa = (
         base["playmaking_pts"].sum()
@@ -466,26 +447,8 @@ def phase3a_passing(
         (base["pppa_target"] * padding + pts) / (plays + padding)
     ).where(plays > 0, 0.0)
 
-    # ── Lg Avg On-ball TOV rate ───────────────────────────────────────────────
-    obs_scoring_tovs = _sum_scoring_tovs(pt1a, _OBS_SLUGS)
-    obs_scoring_plays = _sum_scoring_plays(pt1a, _OBS_SLUGS)
-
-    num = (
-        obs_scoring_tovs.reindex(base.index).fillna(0.0).sum()
-        + base["on_ball_passing_tovs"].sum()
-    )
-    den = (
-        obs_scoring_plays.reindex(base.index).fillna(0.0).sum()
-        + base["est_hc_pm_plays_clamped"].sum()
-    )
-    lg_avg_onball_tov_rate = num / den if den > 0 else 0.0
-
-    hc_ppp_w_tov_penalty = cfg["CTG_HC_PPP"] + lg_avg_onball_tov_rate * cfg["CTG_TOV_PENALTY"]
-
     aggregates = {
-        "LG_AVG_PPPA":             lg_avg_pppa,
-        "lg_avg_onball_tov_rate":  lg_avg_onball_tov_rate,
-        "HC_PPP_w_tov_penalty":    hc_ppp_w_tov_penalty,
+        "LG_AVG_PPPA": lg_avg_pppa,
     }
 
     player_df = base.reset_index()
@@ -496,44 +459,30 @@ def phase3a_passing(
 
 def phase3b_passing(
     pt3a: pd.DataFrame,
-    agg3a: dict,
     tr_ppp_ratio: float,
     cfg: dict,
 ) -> pd.DataFrame:
     """
-    Phase 3b: Passing & Playmaking — normalized HC/TR split, PPPA point
-    estimates, and HC Playmaking PAB.
-
-    Runs after Phase 1b because it depends on Lg Avg On-ball TOV rate (from
-    Phase 3a) and the per-playtype scoring results from Phase 1b are not needed
-    here.
+    Phase 3b: Passing & Playmaking — normalized HC/TR split and PPPA point estimates.
 
     Inputs (from pt3a columns):
         est_hc_pm_plays_clamped, est_tr_pm_plays_clamped,
         total_playmaking_plays, pppa_padded, playmaking_plays_ex_tov,
-        playmaking_pts, hc_playmaking_tovs
+        playmaking_pts
 
     Args:
-        pt3a:              Phase 3a player DataFrame.
-        agg3a:             Phase 3a aggregates dict
-                           (keys: lg_avg_onball_tov_rate, HC_PPP_w_tov_penalty).
-        tr_ppp_ratio:      TR_PPP_RATIO from Phase 2 aggregates.
-        cfg:               Config dict (needs CTG_TOV_PENALTY).
+        pt3a:         Phase 3a player DataFrame.
+        tr_ppp_ratio: TR_PPP_RATIO from Phase 2 aggregates.
+        cfg:          Config dict.
 
     Returns:
         pt3a DataFrame with added columns:
             est_hc_pm_plays_final, est_tr_pm_plays_final,
-            xtov,
             est_actual_hc_pppa, est_actual_tr_pppa,
             est_tr_pm_pts, est_hc_pm_pts,
-            hc_padded_pppa, tr_padded_pppa,
-            hc_playmaking_pab
+            hc_padded_pppa, tr_padded_pppa
     """
     df = pt3a.copy()
-
-    lg_avg_tov    = agg3a["lg_avg_onball_tov_rate"]
-    hc_ppp_w_tov  = agg3a["HC_PPP_w_tov_penalty"]
-    tov_penalty   = cfg["CTG_TOV_PENALTY"]
 
     # ── Normalize HC / TR estimated plays so they sum to total ────────────────
     denom_norm = df["est_hc_pm_plays_clamped"] + df["est_tr_pm_plays_clamped"]
@@ -546,9 +495,6 @@ def phase3b_passing(
     no_plays = df["total_playmaking_plays"] == 0
     df.loc[no_plays, "est_hc_pm_plays_final"] = 0.0
     df.loc[no_plays, "est_tr_pm_plays_final"] = 0.0
-
-    # ── xTOV ─────────────────────────────────────────────────────────────────
-    df["xtov"] = df["est_hc_pm_plays_final"] * lg_avg_tov
 
     # ── Actual PPPA estimates (HC and TR) ─────────────────────────────────────
     # Denominator: TR plays converted to HC-equivalent using TR_PPP_RATIO
@@ -570,19 +516,64 @@ def phase3b_passing(
     ).where(pppa_denom > 0, 0.0)
     df["tr_padded_pppa"] = df["hc_padded_pppa"] * tr_ppp_ratio
 
-    # ── HC Playmaking PAB ─────────────────────────────────────────────────────
-    # HC padded PPPA is points per playmaking play with turnovers counted as plays worth
-    # nothing (its denominator includes them), so it applies to every HC playmaking play.
-    # Turnovers then cost the baseline play they replaced plus the turnover penalty.
-    hc_f   = df["est_hc_pm_plays_final"]
-    hc_tov = df["hc_playmaking_tovs"]
+    return df
 
+
+# ── On-ball averages ─────────────────────────────────────────────────────────
+
+_ON_BALL_SCORING_SLUGS = ["iso", "prballhandler", "postup", "misc"]
+
+
+def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict) -> dict:
+    """
+    League averages across all on-ball plays: scoring plays in ISO, PNRBH, Post-Up and Misc,
+    plus half-court playmaking plays. Every on-ball play, and every off-ball or transition play
+    above or below expected volume, is judged against these.
+
+        OB_AVG_PPP  = (on-ball scoring pts + HC playmaking pts) / (scoring plays + HC playmaking plays)
+        OB_TOV_RATE = (on-ball scoring TOVs + HC playmaking TOVs) / (same plays)
+        OB_NET_PPP  = OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE
+
+    Playmaking points are actual (est_hc_pm_pts), not padded.
+    """
+    pts   = sum(pt1a[s]["pts"].sum()           for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
+    plays = sum(pt1a[s]["scoring_plays"].sum() for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
+    tovs  = sum(pt1a[s]["scoring_tovs"].sum()  for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
+    pts   += pt3b["est_hc_pm_pts"].sum()
+    plays += pt3b["est_hc_pm_plays_final"].sum()
+    tovs  += pt3b["hc_playmaking_tovs"].sum()
+    avg  = pts / plays
+    rate = tovs / plays
+    return {
+        "OB_AVG_PPP":  avg,
+        "OB_TOV_RATE": rate,
+        "OB_NET_PPP":  avg + cfg["CTG_TOV_PENALTY"] * rate,
+    }
+
+
+def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
+    """
+    Half-court Playmaking PAB, judged against the on-ball average.
+
+    HC padded PPPA is points per playmaking play with turnovers counted as plays worth nothing
+    (its denominator includes them), so it applies to every HC playmaking play.
+
+        xtov              = est_hc_pm_plays_final * OB_TOV_RATE
+        hc_playmaking_pab = hc_padded_pppa * plays + CTG_TOV_PENALTY * hc_playmaking_tovs
+                            - plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov
+
+    Returns pt3b with added columns xtov, hc_playmaking_pab.
+    """
+    df = pt3b.copy()
+    pen = cfg["CTG_TOV_PENALTY"]
+    hc_f = df["est_hc_pm_plays_final"]
+    df["xtov"] = hc_f * ob["OB_TOV_RATE"]
     df["hc_playmaking_pab"] = (
         df["hc_padded_pppa"] * hc_f
-        + hc_tov * tov_penalty
-        - hc_f * hc_ppp_w_tov
+        + pen * df["hc_playmaking_tovs"]
+        - hc_f * ob["OB_AVG_PPP"]
+        - pen * df["xtov"]
     )
-
     return df
 
 
@@ -591,10 +582,10 @@ def phase3b_passing(
 def phase4_transition(
     pt2: pd.DataFrame,
     pt3b: pd.DataFrame,
-    tr_agg: dict,
+    ob: dict,
     cfg: dict,
-    share: float | None = None,
-    expected: pd.Series | None = None,
+    share: float,
+    expected: pd.Series,
 ) -> pd.DataFrame:
     """
     Phase 4: Transition Playmaking — second pass of Transition.
@@ -603,32 +594,38 @@ def phase4_transition(
     HC/TR split from Phase 3b, then computes Points Created with a
     scoring/playmaking decomposition.
 
-    Args:
-        pt2:    Phase 2 per-player Transition DataFrame.
-                Required columns: PLAYER_ID, poss, pts, poss_played,
-                tov_total, scoring_tovs, transition_playmaking_tovs, scoring_plays.
-        pt3b:   Phase 3b output DataFrame.
-                Required columns: PLAYER_ID, est_tr_pm_plays_final, est_tr_pm_pts.
-        tr_agg: Phase 2 aggregates dict.
-                Keys: TR_AVG_PPP, TR_OVERALL_TOV_RATE, TR_AVG_PLAYS.
-        cfg:    Config dict (needs CTG_HC_PPP, CTG_TOV_PENALTY).
-        share:  Player's share of transition volume (config VOLUME_SHARE["transition"]).
-                Given together with expected; without them the baseline is the older step
-                at TR_AVG_PLAYS.
-        expected: Expected transition plays (scoring + playmaking) by PLAYER_ID.
+    Transition plays are scoring plays + playmaking plays. The league transition average and
+    turnover rate are over those plays (rows with an NBA.com transition row):
+        lg_tr_avg_ppp  = SUM(pts + playmaking_pts) / SUM(total_plays)
+        lg_tr_tov_rate = SUM(tov_total) / SUM(total_plays)
+    (tov_total = scoring TOVs + transition bad passes, NBA.com transition TOVs.)
 
-    Baseline with share, n = total_plays, avg = TR_AVG_PPP, E = expected plays:
-        baseline_pts = avg * n - share * (avg - CTG_HC_PPP) * (n - E)
-        baseline_ppp = baseline_pts / n   (avg when n = 0)
+    Baseline, with n = total_plays, E = expected plays, extra = share * (n - E), and each extra
+    play valued as the on-ball play it displaced:
+        prf_baseline = (n - extra) * lg_tr_avg_ppp  + extra * OB_AVG_PPP
+        xtov         = (n - extra) * lg_tr_tov_rate + extra * OB_TOV_RATE
+    Baseline points and expected TOVs are split between scoring and playmaking by their plays.
     Rows with zero_play = True (no NBA.com row, counted as zero plays) get no playmaking plays,
     and their deduction sits in the scoring part.
+
+    Args:
+        pt2:      Phase 2 per-player Transition DataFrame (with zero_play rows).
+                  Required columns: PLAYER_ID, poss, pts, poss_played,
+                  tov_total, scoring_tovs, transition_playmaking_tovs, scoring_plays.
+        pt3b:     Phase 3b output DataFrame.
+                  Required columns: PLAYER_ID, est_tr_pm_plays_final, est_tr_pm_pts.
+        ob:       On-ball averages (onball_averages).
+        cfg:      Config dict (needs CTG_TOV_PENALTY).
+        share:    Player's share of transition volume (config VOLUME_SHARE["transition"]).
+        expected: Expected transition plays (scoring + playmaking) by PLAYER_ID.
 
     Returns:
         pt2 DataFrame augmented with:
             playmaking_plays, playmaking_pts, playmaking_tovs,
-            xtov, x_playmaking_tovs, transition_prf, total_plays,
-            transition_poss_per_100, tov_penalty_val, prf_w_tov,
-            plays_up_to_la, plays_above_la, baseline_ppp,
+            transition_prf, total_plays, transition_poss_per_100,
+            tov_penalty_val, prf_w_tov,
+            lg_tr_avg_ppp, lg_tr_tov_rate, expected_plays, volume_credit,
+            xtov, x_playmaking_tovs, baseline_ppp,
             prf_baseline, baseline_xtov_penalty, prf_baseline_w_xtov,
             points_created,
             scoring_prf_w_tov, x_scoring_tovs, scoring_prf_baseline_w_xtov,
@@ -637,6 +634,7 @@ def phase4_transition(
             playmaking_points_created
     """
     df = pt2.copy()
+    pen = cfg["CTG_TOV_PENALTY"]
 
     # ── Join Phase 3b playmaking inputs ──────────────────────────────────────
     pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts"]].copy()
@@ -650,11 +648,6 @@ def phase4_transition(
     df["playmaking_pts"]   = df["est_tr_pm_pts"]
     df["playmaking_tovs"]  = df["transition_playmaking_tovs"]
 
-    # ── xTOV ─────────────────────────────────────────────────────────────────
-    tov_rate = tr_agg["TR_OVERALL_TOV_RATE"]
-    df["xtov"]             = df["poss"] * tov_rate
-    df["x_playmaking_tovs"] = df["playmaking_plays"] * tov_rate
-
     # ── PRF and Total Plays ───────────────────────────────────────────────────
     df["transition_prf"] = df["playmaking_pts"] + df["pts"]
     df["total_plays"]    = df["scoring_plays"] + df["playmaking_plays"]
@@ -665,53 +658,45 @@ def phase4_transition(
     ).where(df["poss_played"] > 0, 0.0)
 
     # ── TOV penalty and PRF w/ TOV ────────────────────────────────────────────
-    df["tov_penalty_val"] = df["tov_total"] * cfg["CTG_TOV_PENALTY"]
+    df["tov_penalty_val"] = df["tov_total"] * pen
     df["prf_w_tov"]       = df["transition_prf"] + df["tov_penalty_val"]
 
-    # ── Baseline ──────────────────────────────────────────────────────────────
-    tr_avg_ppp = tr_agg["TR_AVG_PPP"]
-    hc_ppp     = cfg["CTG_HC_PPP"]
-    n          = df["total_plays"]
+    # ── League transition average and TOV rate (scoring + playmaking plays) ───
+    real = df[~df["zero_play"].astype(bool)] if "zero_play" in df.columns else df
+    tr_plays = real["total_plays"].sum()
+    tr_avg   = real["transition_prf"].sum() / tr_plays
+    tr_rate  = real["tov_total"].sum() / tr_plays
+    df["lg_tr_avg_ppp"]  = tr_avg
+    df["lg_tr_tov_rate"] = tr_rate
 
-    if share is not None:
-        df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
-        df["volume_credit"]  = share * (tr_avg_ppp - hc_ppp) * (n - df["expected_plays"])
-        df["prf_baseline"]   = tr_avg_ppp * n - df["volume_credit"]
-        df["baseline_ppp"]   = (df["prf_baseline"] / n.where(n > 0)).fillna(tr_avg_ppp)
-    else:
-        # Step at TR_AVG_PLAYS: plays up to it at TR_AVG_PPP, plays above at half court
-        tr_avg_plays = tr_agg["TR_AVG_PLAYS"]
-        df["plays_up_to_la"] = df["transition_poss_per_100"].clip(upper=tr_avg_plays)
-        df["plays_above_la"] = df["transition_poss_per_100"] - df["plays_up_to_la"]
-        df["baseline_ppp"] = (
-            (df["plays_up_to_la"] * tr_avg_ppp + df["plays_above_la"] * hc_ppp)
-            / df["transition_poss_per_100"]
-        ).where(df["transition_poss_per_100"] > 0, tr_avg_ppp)
-        df["prf_baseline"] = df["baseline_ppp"] * n
+    # ── Baseline ──────────────────────────────────────────────────────────────
+    n = df["total_plays"]
+    df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
+    extra = share * (n - df["expected_plays"])
+    df["prf_baseline"]  = (n - extra) * tr_avg  + extra * ob["OB_AVG_PPP"]
+    df["xtov"]          = (n - extra) * tr_rate + extra * ob["OB_TOV_RATE"]
+    df["volume_credit"] = extra * ((tr_avg + pen * tr_rate) - ob["OB_NET_PPP"])
+    df["baseline_ppp"]  = (df["prf_baseline"] / n.where(n > 0)).fillna(tr_avg)
 
     # ── PRF baseline and Points Created ──────────────────────────────────────
-    df["baseline_xtov_penalty"] = df["xtov"] * cfg["CTG_TOV_PENALTY"]
+    df["baseline_xtov_penalty"] = df["xtov"] * pen
     df["prf_baseline_w_xtov"]   = df["prf_baseline"] + df["baseline_xtov_penalty"]
     df["points_created"]        = df["prf_w_tov"] - df["prf_baseline_w_xtov"]
 
-    # Baseline split between scoring and playmaking by their plays (all to scoring when n = 0)
+    # Baseline and expected TOVs split between scoring and playmaking by their plays
+    # (all to scoring when n = 0)
     sc_share = (df["scoring_plays"] / n.where(n > 0)).fillna(1.0)
+    df["x_playmaking_tovs"] = df["xtov"] * (1 - sc_share)
+    df["x_scoring_tovs"]    = df["xtov"] - df["x_playmaking_tovs"]
 
     # ── Scoring decomposition ─────────────────────────────────────────────────
-    df["scoring_prf_w_tov"]          = df["pts"] + cfg["CTG_TOV_PENALTY"] * df["scoring_tovs"]
-    df["x_scoring_tovs"]             = df["xtov"] - df["x_playmaking_tovs"]
-    df["scoring_prf_baseline_w_xtov"] = (
-        df["prf_baseline"] * sc_share
-        + cfg["CTG_TOV_PENALTY"] * df["x_scoring_tovs"]
-    )
+    df["scoring_prf_w_tov"]          = df["pts"] + pen * df["scoring_tovs"]
+    df["scoring_prf_baseline_w_xtov"] = df["prf_baseline"] * sc_share + pen * df["x_scoring_tovs"]
     df["scoring_points_created"] = df["scoring_prf_w_tov"] - df["scoring_prf_baseline_w_xtov"]
 
     # ── Playmaking decomposition ──────────────────────────────────────────────
-    df["playmaking_prf_w_tov"]          = df["playmaking_pts"] + cfg["CTG_TOV_PENALTY"] * df["playmaking_tovs"]
-    df["playmaking_prf_baseline_w_xtov"] = (
-        df["prf_baseline"] * (1 - sc_share)
-        + cfg["CTG_TOV_PENALTY"] * df["x_playmaking_tovs"]
-    )
+    df["playmaking_prf_w_tov"]          = df["playmaking_pts"] + pen * df["playmaking_tovs"]
+    df["playmaking_prf_baseline_w_xtov"] = df["prf_baseline"] * (1 - sc_share) + pen * df["x_playmaking_tovs"]
     df["playmaking_points_created"] = df["playmaking_prf_w_tov"] - df["playmaking_prf_baseline_w_xtov"]
 
     return df
@@ -1249,9 +1234,7 @@ def main() -> int:
     print("[INFO] Running Phase 2 (Transition)...")
     pt2, tr_agg = phase2_transition(df, cfg)
     print(f"[OK]   Transition: {len(pt2)} players")
-    print(f"[OK]   TR_AVG_PPP={tr_agg['TR_AVG_PPP']:.4f}  "
-          f"TR_OVERALL_TOV_RATE={tr_agg['TR_OVERALL_TOV_RATE']:.4f}  "
-          f"TR_AVG_PLAYS={tr_agg['TR_AVG_PLAYS']:.2f}  "
+    print(f"[OK]   TR_AVG_PPP={tr_agg['TR_AVG_PPP']:.4f} (pts/poss)  "
           f"TR_PPP_RATIO={tr_agg['TR_PPP_RATIO']:.4f}")
     print("[OK] Phase 2 complete.")
 
@@ -1265,13 +1248,15 @@ def main() -> int:
     pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg, shot_quality=shot_q)
     print(f"[OK]   Phase 3a: {len(pt3a)} players")
     print(f"[OK]   LG_AVG_PPPA            = {agg3a['LG_AVG_PPPA']:.4f}")
-    print(f"[OK]   lg_avg_onball_tov_rate = {agg3a['lg_avg_onball_tov_rate']:.4f}")
-    print(f"[OK]   HC_PPP_w_tov_penalty   = {agg3a['HC_PPP_w_tov_penalty']:.4f}")
     print("[OK] Phase 3a complete.")
 
-    # Phase 3b — HC Playmaking PAB (depends on Phase 3a aggregates)
+    # Phase 3b — HC/TR playmaking split, on-ball averages, HC Playmaking PAB
     print("[INFO] Running Phase 3b (HC Playmaking)...")
-    pt3b = phase3b_passing(pt3a, agg3a, tr_agg["TR_PPP_RATIO"], cfg)
+    pt3b = phase3b_passing(pt3a, tr_agg["TR_PPP_RATIO"], cfg)
+    ob = onball_averages(pt1a, pt3b, cfg)
+    print(f"[OK]   On-ball average: {ob['OB_AVG_PPP']:.4f} pts/play, TOV rate {ob['OB_TOV_RATE']:.4f}, "
+          f"net {ob['OB_NET_PPP']:.4f}")
+    pt3b = hc_playmaking_pab(pt3b, ob, cfg)
     pab_range = pt3b["hc_playmaking_pab"]
     print(f"[OK]   Phase 3b: {len(pt3b)} players  "
           f"HC PM PAB range [{pab_range.min():.1f}, {pab_range.max():.1f}]")
@@ -1299,9 +1284,9 @@ def main() -> int:
     names = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
     names = names.set_index(names["PLAYER_ID"].astype("int64"))["Player"]
 
-    # Phase 1b — now using the real Lg Avg On-ball TOV rate from Phase 3a.
+    # Phase 1b — needs the on-ball averages from Phase 3b.
     # Off-ball play types and putbacks: per-player baseline from expected plays, with zero-play
-    # rows for missing NBA.com rows. On-ball play types: max(CTG_HC_PPP, tab_avg).
+    # rows for missing NBA.com rows. On-ball play types: the on-ball average.
     print("[INFO] Running Phase 1b...")
     pt1b: dict[str, pd.DataFrame] = {}
     for pt in PLAYTYPES:
@@ -1310,10 +1295,10 @@ def main() -> int:
         if slug in vb.OFFBALL_KEYS:
             z = vb.zero_play_rows(vol, slug, names).assign(zero_play=True)
             rows = pd.concat([rows, z], ignore_index=True)
-            pt1b[slug] = phase1b_playtype(rows, agg3a["lg_avg_onball_tov_rate"], cfg,
+            pt1b[slug] = phase1b_playtype(rows, ob, cfg,
                                           share=cfg["VOLUME_SHARE"][slug], expected=expected[slug])
         else:
-            pt1b[slug] = phase1b_playtype(rows, agg3a["lg_avg_onball_tov_rate"], cfg)
+            pt1b[slug] = phase1b_playtype(rows, ob, cfg)
         print(f"[OK]   {pt['name']:14s} ({slug}): PAB range "
               f"[{pt1b[slug]['pab'].min():.1f}, {pt1b[slug]['pab'].max():.1f}]")
     print("[OK] Phase 1b complete.")
@@ -1325,7 +1310,7 @@ def main() -> int:
     z["poss_played"] = df.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["pbp__OffPoss"].reindex(
         z["PLAYER_ID"]).to_numpy()
     pt2_all = pd.concat([pt2.assign(zero_play=False), z.assign(zero_play=True)], ignore_index=True)
-    pt4 = phase4_transition(pt2_all, pt3b, tr_agg, cfg,
+    pt4 = phase4_transition(pt2_all, pt3b, ob, cfg,
                             share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"])
     pc_range = pt4["points_created"]
     checksum = (pt4["scoring_points_created"] + pt4["playmaking_points_created"] - pt4["points_created"]).abs().max()

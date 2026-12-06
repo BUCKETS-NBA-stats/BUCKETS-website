@@ -360,8 +360,9 @@ _stg = bs.compute_scoring_share_of_tov(_stg)
 _pt1a = {pt["slug"]: bs.phase1a_playtype(_stg, pt["slug"]) for pt in bs.PLAYTYPES}
 _pt2, _tr_agg = bs.phase2_transition(_stg, _cfg)
 _pt3a, _agg3a = bs.phase3a_passing(_stg, _pt1a, _pt2, _cfg)
-_pt3b = bs.phase3b_passing(_pt3a, _agg3a, _tr_agg["TR_PPP_RATIO"], _cfg)
-_pt4  = bs.phase4_transition(_pt2, _pt3b, _tr_agg, _cfg)
+_pt3b = bs.phase3b_passing(_pt3a, _tr_agg["TR_PPP_RATIO"], _cfg)
+_ob   = bs.onball_averages(_pt1a, _pt3b, _cfg)
+_pt3b = bs.hc_playmaking_pab(_pt3b, _ob, _cfg)
 _gp   = _stg.groupby("PLAYER_ID")["nba_trad__GP"].first()
 _csv  = season_dfs[PRIMARY_SEASON].copy()
 _csv["_pid"] = _csv["Player"].map(
@@ -427,8 +428,9 @@ _hc_pm_plays = _pt3b.set_index("PLAYER_ID")["est_hc_pm_plays_final"]
 # Transition scoring PTS, scoring plays, playmaking PTS, playmaking plays
 _tr_sc_pts   = _pt2.set_index("PLAYER_ID")["pts"]
 _tr_sc_plays = _pt2.set_index("PLAYER_ID")["scoring_plays"]
-_tr_pm_pts   = _pt4.set_index("PLAYER_ID")["playmaking_pts"]
-_tr_pm_plays = _pt4.set_index("PLAYER_ID")["playmaking_plays"]
+_tr_pm = _pt3b.set_index("PLAYER_ID")[["est_tr_pm_pts", "est_tr_pm_plays_final"]].reindex(_tr_sc_pts.index).fillna(0.0)
+_tr_pm_pts   = _tr_pm["est_tr_pm_pts"]
+_tr_pm_plays = _tr_pm["est_tr_pm_plays_final"]
 
 # 2n. On-ball PRF/g * Games = OB scoring PTS + HC playmaking PTS
 intermediate_identity_check(
@@ -495,10 +497,12 @@ _err = (_sums["plays"] - _sums["expected"]).abs().max()
 run_check("2", "2t", f"{PRIMARY_SEASON} expected plays sum to actual plays per play type", _err < 1e-6,
           f"max |sum plays - sum expected| = {_err:.2e}")
 
-# 2u. Group PC/g * Games = sum over its play types of pts + TOV penalty - baseline,
-#     baseline = avg * n - share * (avg - HC) * (n - E); missing rows count as zero plays
+# 2u. Group PC/g * Games = sum over its play types of (pts + penalty * TOVs) - net baseline,
+#     net baseline = (n - x) * play-type net average + x * on-ball net average, x = share * (n - E),
+#     net = points per scoring play + penalty * TOVs per scoring play; missing rows count as zero plays
 def _group_pc(slugs):
     tot = pd.Series(dtype=float)
+    pen = _cfg["CTG_TOV_PENALTY"]
     for k in slugs:
         t = _pt1a[k].set_index("PLAYER_ID")
         t.index = t.index.astype("int64")
@@ -506,12 +510,11 @@ def _group_pc(slugs):
         v = v[~v["unknown"]]
         n = v["plays"]
         pts = t["pts"].reindex(v.index).fillna(0.0)
-        poss = t["poss"].reindex(v.index).fillna(0.0)
         tovs = t["scoring_tovs"].reindex(v.index).fillna(0.0)
-        pen = (tovs - poss * _agg3a["lg_avg_onball_tov_rate"]) * _cfg["CTG_TOV_PENALTY"]
-        avg = t["pts"].sum() / t["scoring_plays"].sum()
-        base = avg * n - _cfg["VOLUME_SHARE"][k] * (avg - _cfg["CTG_HC_PPP"]) * (n - v["expected"])
-        tot = tot.add(pts + pen - base, fill_value=0.0)
+        net = (t["pts"].sum() + pen * t["scoring_tovs"].sum()) / t["scoring_plays"].sum()
+        x = _cfg["VOLUME_SHARE"][k] * (n - v["expected"])
+        base = (n - x) * net + x * _ob["OB_NET_PPP"]
+        tot = tot.add(pts + pen * tovs - base, fill_value=0.0)
     return tot
 
 for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscreen"], "Has data? Off-ball: Space"),
@@ -519,6 +522,21 @@ for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscree
                                   ("2w", "Off-ball: Crash", ["cut", "offrebound"], "Has data? Off-ball: Crash")):
     intermediate_identity_check(_cid, f"{_col} PC/g * Games = sum of play-type PC with volume credit",
                                 f"{_col} PC/g", _group_pc(_slugs), _flag)
+
+# 2za. League PC nets to zero within each category, every season: each play type is judged against
+#      its own league average, and on-ball plays against the on-ball average. On-ball keeps a small
+#      remainder from passing padding and players with passing plays but no on-ball scoring row.
+_NET_TOL = {"Off-ball: Space": 0.05, "Off-ball: Partner": 0.05, "Off-ball: Crash": 0.05,
+            "Transition": 0.05, "On-ball": 0.25}
+_net_fail = []
+for _s, _df in season_dfs.items():
+    _tg = 30 * f(_df, "Games").max()
+    for _c, _tol in _NET_TOL.items():
+        _v = float((f(_df, f"{_c} PC/g") * f(_df, "Games")).sum()) / _tg
+        if abs(_v) > _tol:
+            _net_fail.append(f"{_s} {_c} {_v:+.3f} per team game (tol {_tol})")
+run_check("2", "2za", "League PC nets to zero per category (points per team game), all seasons",
+          len(_net_fail) == 0, "\n".join(_net_fail))
 
 # 2x–2z. Shot-quality padding for PPPA (seasons from XFG_FIRST_SEASON on). Uses the current season
 # from config/buckets.json, whose raw files the daily run ingests before this suite.

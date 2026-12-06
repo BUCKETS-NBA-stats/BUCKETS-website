@@ -2,14 +2,14 @@
 build_regression_data.py
 ------------------------
 Generates assets/data/regression/tov_regression_data.csv by running the
-BUCKETS calculation pipeline (phases 1a → 2 → 3a → 3b → 4) for every
+BUCKETS calculation pipeline (phases 1a → 2 → 3a → 3b) for every
 available staging parquet and extracting the four intermediate columns
 that are not written to the standard season CSV:
 
     hc_pm_tov   — HC playmaking TOVs   (= pt3b.hc_playmaking_tovs)
     hc_pm_plays — HC playmaking plays  (= pt3b.est_hc_pm_plays_final)
-    tr_pm_tov   — TR playmaking TOVs   (= pt4.playmaking_tovs, i.e. transition_playmaking_tovs)
-    tr_pm_plays — TR playmaking plays  (= pt4.playmaking_plays, i.e. est_tr_pm_plays_final)
+    tr_pm_tov   — TR playmaking TOVs   (= pt2.transition_playmaking_tovs)
+    tr_pm_plays — TR playmaking plays  (= pt3b.est_tr_pm_plays_final)
 
 Each row is identified by Player, PLAYER_ID, Season, SeasonType, and
 Possessions so the file can be joined back to the main league table or
@@ -50,7 +50,6 @@ from build_season import (  # noqa: E402
     phase2_transition,
     phase3a_passing,
     phase3b_passing,
-    phase4_transition,
 )
 
 DEFAULT_OUT = os.path.join(REPO_ROOT, "assets", "data", "regression", "tov_regression_data.csv")
@@ -111,11 +110,8 @@ def build_season_regression(season: str, season_type_slug: str) -> pd.DataFrame 
     # Phase 3a (Passing)
     pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg)
 
-    # Phase 3b (HC Playmaking PAB — depends on Phase 3a aggregates)
-    pt3b = phase3b_passing(pt3a, agg3a, tr_agg["TR_PPP_RATIO"], cfg)
-
-    # Phase 4 (Transition Playmaking — depends on Phase 3b)
-    pt4 = phase4_transition(pt2, pt3b, tr_agg, cfg)
+    # Phase 3b (HC/TR playmaking split)
+    pt3b = phase3b_passing(pt3a, tr_agg["TR_PPP_RATIO"], cfg)
 
     # ── Extract HC columns from pt3b ─────────────────────────────────────────
     hc = pt3b[["PLAYER_ID", "hc_playmaking_tovs", "est_hc_pm_plays_final"]].copy()
@@ -124,13 +120,13 @@ def build_season_regression(season: str, season_type_slug: str) -> pd.DataFrame 
         "est_hc_pm_plays_final": "hc_pm_plays",
     })
 
-    # ── Extract TR columns from pt4 ──────────────────────────────────────────
-    # pt4.playmaking_tovs  = transition_playmaking_tovs  (raw TR playmaking TOV count)
-    # pt4.playmaking_plays = est_tr_pm_plays_final       (estimated TR playmaking plays)
-    tr = pt4[["PLAYER_ID", "playmaking_tovs", "playmaking_plays"]].copy()
+    # ── TR columns: playmaking TOVs from Phase 2, estimated playmaking plays from Phase 3b ──
+    tr = pt2[["PLAYER_ID", "transition_playmaking_tovs"]].merge(
+        pt3b[["PLAYER_ID", "est_tr_pm_plays_final"]], on="PLAYER_ID", how="left")
+    tr["est_tr_pm_plays_final"] = tr["est_tr_pm_plays_final"].fillna(0.0)
     tr = tr.rename(columns={
-        "playmaking_tovs":  "tr_pm_tov",
-        "playmaking_plays": "tr_pm_plays",
+        "transition_playmaking_tovs": "tr_pm_tov",
+        "est_tr_pm_plays_final":      "tr_pm_plays",
     })
 
     # ── Player identifiers from staging ──────────────────────────────────────
