@@ -437,7 +437,7 @@ Earlier attempt: tagging each shot with a play type from its description. Player
 ## Step 13 — Later
 
 - Hoops Junkie: conversation with Glenn on the two hosting models (direction notes, section 3D). Include the position index question from step 2.
-- Off-ball passing (explainer, section 3, item I): revisit if we find a source that tags passes by dribbles or touch time.
+- Off-ball passing (`docs/consistency_check.md`, item I): revisit if we find a source that tags passes by dribbles or touch time.
 
 ## Settled
 

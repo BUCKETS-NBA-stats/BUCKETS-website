@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Callable, TypeVar
 
 import pandas as pd
-from nba_api.stats.endpoints import synergyplaytypes
+from nba_api.stats.endpoints import leaguegamelog, synergyplaytypes
 
 # --- Make repo root importable so we can import scripts/ingest/nba_policy.py ---
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -64,21 +64,40 @@ def with_retries(fn: Callable[[], T], label: str, attempts: int = 5) -> T:
     raise last_err
 
 
-def fetch_play_type(season: str, season_type: str, play_type: str) -> pd.DataFrame:
+def fetch_play_type(season: str, season_type: str, play_type: str, level: str = "P") -> pd.DataFrame:
+    """level "P" = one row per player per team, "T" = team totals."""
     def _call() -> pd.DataFrame:
         resp = synergyplaytypes.SynergyPlayTypes(
             season=season,
             season_type_all_star=season_type,
             play_type_nullable=play_type,
             type_grouping_nullable="offensive",
-            player_or_team_abbreviation="P",
+            player_or_team_abbreviation=level,
             per_mode_simple="Totals",
         )
         return resp.get_data_frames()[0]
 
-    df = with_retries(_call, f"NBA play type [{play_type}]", attempts=5)
+    label = "team " if level == "T" else ""
+    df = with_retries(_call, f"NBA {label}play type [{play_type}]", attempts=5)
     df["PLAY_TYPE"] = play_type
     return df
+
+
+def fetch_player_team_games(season: str, season_type: str) -> pd.DataFrame:
+    """Games (GP) and minutes (MIN) each player played for each team, the date of his first game
+    there, and the team's games (TEAM_GP). Staging uses these with the team totals to fill games missing from NBA.com's
+    play-type data and, from 2024-25 on, the play types where NBA.com returns only one team's row
+    for a traded player."""
+    def _call() -> pd.DataFrame:
+        return leaguegamelog.LeagueGameLog(
+            season=season, season_type_all_star=season_type, player_or_team_abbreviation="P",
+        ).get_data_frames()[0]
+
+    log = with_retries(_call, "NBA player game log", attempts=5)
+    out = (log.groupby(["PLAYER_ID", "TEAM_ID", "TEAM_ABBREVIATION"], as_index=False)
+              .agg(GP=("GAME_ID", "nunique"), MIN=("MIN", "sum"), FIRST_GAME_DATE=("GAME_DATE", "min")))
+    out["TEAM_GP"] = out["TEAM_ID"].map(log.groupby("TEAM_ID")["GAME_ID"].nunique())
+    return out
 
 
 def main() -> int:
@@ -108,6 +127,17 @@ def main() -> int:
     atomic_write_parquet(df_all, out_path)
     print(f"[OK] Wrote nba_playtypes: {out_path} ({df_all.shape[0]} rows, {df_all.shape[1]} cols)")
 
+    df_team = pd.concat([fetch_play_type(season, season_type, pt, level="T") for pt in PLAY_TYPES],
+                        ignore_index=True)
+    team_path = os.path.join(out_dir, "nba_playtypes_team.parquet")
+    atomic_write_parquet(df_team, team_path)
+    print(f"[OK] Wrote nba_playtypes_team: {team_path} ({df_team.shape[0]} rows)")
+
+    df_games = fetch_player_team_games(season, season_type)
+    games_path = os.path.join(out_dir, "nba_player_team_games.parquet")
+    atomic_write_parquet(df_games, games_path)
+    print(f"[OK] Wrote nba_player_team_games: {games_path} ({df_games.shape[0]} rows)")
+
     manifest = {
         "generated_at_utc": utc_now_iso(),
         "season": season,
@@ -121,7 +151,11 @@ def main() -> int:
                 "cols": int(df_all.shape[1]),
                 "ok": True,
                 "error": None,
-            }
+            },
+            {"id": "nba_playtypes_team", "path": team_path.replace("\\", "/"),
+             "rows": int(df_team.shape[0]), "cols": int(df_team.shape[1]), "ok": True, "error": None},
+            {"id": "nba_player_team_games", "path": games_path.replace("\\", "/"),
+             "rows": int(df_games.shape[0]), "cols": int(df_games.shape[1]), "ok": True, "error": None},
         ],
         "ok": True,
         "play_types_fetched": PLAY_TYPES,

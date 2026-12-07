@@ -154,7 +154,7 @@
 							<!-- Table -->
 								
 							<h2>All-time leaders</h2>
-							<h5>Data updated January 11, 2026</h5>
+							<h5 class="data-through" style="display:none"></h5>
 					
 						
 							<!-- Data selector -->
@@ -836,7 +836,7 @@
 												render: function (data, type, row, meta) {
 												if (type !== 'display') return data; // ✅ only format for 'display'
 												if (!data) return ''; // ✅ safeguard if data missing
-												return `<a href="player.html?player=${encodeURIComponent(data)}">${data}</a>`;
+												return `<a href="player.html?player=${encodeURIComponent(data)}">${data}</a>` + BucketsEst.mark(data, row[2]);
 												}
 											},
 											{
@@ -971,6 +971,8 @@
 										complete: function (results) {
 											 /* ---------- raw data ---------- */
 											window.fullCSVData = results.data;
+											BucketsEst.load(window.fullCSVData);
+											BucketsEst.watch('#playerTable');
 
 
 											/* ---------- NOW build the table ---------- */
@@ -1038,6 +1040,7 @@
 										<li><a href="team.html">Team overview</a></li>
 										<li><a href="league.html">League summary</a></li>
 										<li><a href="leaders.html">All-time leaders</a></li>
+										<li><a href="all time peaks.html">All-time peaks</a></li>
 									</ul>
 								</li>
 								<li>
@@ -1074,6 +1077,8 @@
 			<script src="assets/js/breakpoints.min.js"></script>
 			<script src="assets/js/util.js"></script>
 			<script src="assets/js/main.js"></script>
+			<script src="assets/js/estimated.js"></script>
+			<script src="assets/js/data-through.js"></script>
 
 
 	</body>

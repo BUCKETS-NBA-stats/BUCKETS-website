@@ -141,7 +141,7 @@
 							<!-- Table -->
 								
 							<h2>Player Summary</h2>
-							<h5>Data updated January 11, 2026</h5>
+							<h5 class="data-through" style="display:none"></h5>
 					
 						
 							<!-- Player selector -->
@@ -454,7 +454,7 @@
 									.filter(r => r.Player === currentPlayer)         
 									.filter(r => parseFloat(r.Possessions) >= 600)  // keep your old filters
 									.map(r => [
-										`<a href="league.html?season=${encodeURIComponent(r.Year.trim())}">${r.Year.trim()}</a>`,  // Season link
+										`<a href="league.html?season=${encodeURIComponent(r.Year.trim())}">${r.Year.trim()}</a>` + BucketsEst.mark(r.Player, r.Year),  // Season link (+ mark if estimated)
 										r.Tm,
 										parseInt(r.Games),
 
@@ -861,6 +861,8 @@
 													let season = row[COLUMN_INDEX.Season]
 																.replace(/<[^>]*>/g, '')   // strip any HTML tags
 																.trim();
+													const m = season.match(/\d{4}-\d{2}/);   // drop the estimated-data mark, if any
+													if (m) season = m[0];
 
 													return `<a href="team.html?team=${encodeURIComponent(data)}&season=${encodeURIComponent(season)}">${data}</a>`;
 												}
@@ -978,6 +980,8 @@
 										complete: function (results) {
 											// After the CSV is loaded:
 											window.fullCSVData = results.data;
+											BucketsEst.load(window.fullCSVData);
+											BucketsEst.watch('#playerTable');
 											const players = [...new Set(fullCSVData.map(r => r.Player).filter(Boolean))].sort();
 											players.forEach(p => $('#playerSelect').append($('<option>',{value:p,text:p})));
 
@@ -1057,6 +1061,7 @@
 										<li><a href="team.html">Team overview</a></li>
 										<li><a href="league.html">League summary</a></li>
 										<li><a href="leaders.html">All-time leaders</a></li>
+										<li><a href="all time peaks.html">All-time peaks</a></li>
 									</ul>
 								</li>
 								<li>
@@ -1093,6 +1098,8 @@
 			<script src="assets/js/breakpoints.min.js"></script>
 			<script src="assets/js/util.js"></script>
 			<script src="assets/js/main.js"></script>
+			<script src="assets/js/estimated.js"></script>
+			<script src="assets/js/data-through.js"></script>
 
 
 	</body>

@@ -53,6 +53,186 @@ def prefix_except(df: pd.DataFrame, prefix: str, keep: set[str]) -> pd.DataFrame
 
 
 _PT_COUNT_COLS = {"POSS", "PTS", "FGM", "FGA", "GP"}
+_PT_SCALED_COLS = ["POSS", "PTS", "FGM", "FGA"]
+EST_FLAG = "EST"            # row added by estimate_missing_stints
+
+
+# Share of a team's play-type total that NBA.com lists under no player (players with under 10 plays):
+# median of 2016-17 to 2022-23, seasons with complete rows, by stat and play type.
+NORMAL_LEFTOVER = {
+    "POSS": {"Cut": 0.065, "Handoff": 0.065, "Isolation": 0.053, "Misc": 0.063, "OffRebound": 0.093,
+             "OffScreen": 0.077, "PRBallHandler": 0.021, "PRRollman": 0.077, "Postup": 0.060,
+             "Spotup": 0.031, "Transition": 0.029},
+    "PTS":  {"Cut": 0.061, "Handoff": 0.065, "Isolation": 0.044, "Misc": 0.053, "OffRebound": 0.082,
+             "OffScreen": 0.070, "PRBallHandler": 0.018, "PRRollman": 0.069, "Postup": 0.056,
+             "Spotup": 0.026, "Transition": 0.027},
+    "FGM":  {"Cut": 0.062, "Handoff": 0.066, "Isolation": 0.045, "Misc": 0.051, "OffRebound": 0.081,
+             "OffScreen": 0.070, "PRBallHandler": 0.019, "PRRollman": 0.067, "Postup": 0.058,
+             "Spotup": 0.027, "Transition": 0.028},
+    "FGA":  {"Cut": 0.065, "Handoff": 0.066, "Isolation": 0.052, "Misc": 0.061, "OffRebound": 0.091,
+             "OffScreen": 0.077, "PRBallHandler": 0.020, "PRRollman": 0.079, "Postup": 0.060,
+             "Spotup": 0.030, "Transition": 0.029},
+}
+
+
+def one_row_play_types(df_pt: pd.DataFrame, key: str, team_games: pd.DataFrame) -> list[str]:
+    """Play types where NBA.com returns only one team's row for most traded players: under 20% of
+    the traded players with a row have rows for more than one team (29-85% in every play type from
+    2013-14 to 2023-24). From 2024-25 on: spot-up and transition (0%), cut, putbacks and misc (0-13%),
+    and roll and pop in 2025-26 (14%). Needs at least 5 traded players with a row."""
+    traded = team_games.groupby(key).size().loc[lambda n: n > 1].index
+    out = []
+    for p, sub in df_pt[df_pt[key].isin(traded)].groupby("PLAY_TYPE"):
+        rows = sub.groupby(key).size()
+        if len(rows) >= 5 and (rows > 1).mean() < 0.2:
+            out.append(p)
+    return out
+
+
+def _coverage(team_games: pd.DataFrame, team_tot: pd.DataFrame) -> pd.Series:
+    """Share of each team's games that NBA.com's play-type data covers, by (TEAM_ID, PLAY_TYPE):
+    the team's play-type GP / its games (about 0.96 since 2025-26, 1.0 before)."""
+    team_gp = team_games.drop_duplicates("TEAM_ID").set_index("TEAM_ID")["TEAM_GP"]
+    tt = team_tot.set_index(["TEAM_ID", "PLAY_TYPE"])["GP"]
+    return (tt / tt.index.get_level_values(0).map(team_gp).values).clip(upper=1.0)
+
+
+def _covered_games(team_games: pd.DataFrame, cov: pd.Series, key: str, pid, play_type: str,
+                   teams=None) -> float:
+    """A player's games in NBA.com's play-type data: his games with each team x that team's coverage
+    (only the given teams, if any). NBA.com's own GP on a player's row counts only games where he
+    had a play-type possession, so it undercounts low-minute players' games."""
+    g = team_games[team_games[key] == pid]
+    if teams is not None:
+        g = g[g["TEAM_ID"].isin(teams)]
+    return float(sum(r.GP * cov.get((r.TEAM_ID, play_type), 1.0) for r in g.itertuples()))
+
+
+def estimate_missing_stints(df_pt: pd.DataFrame, key: str, team_games: pd.DataFrame,
+                            team_tot: pd.DataFrame) -> pd.DataFrame:
+    """
+    Adds an estimated row for each team a traded player has no row for in a one-row play type.
+
+    NBA.com returns the first team's row; if he had under 10 plays there, he has no row at all. A
+    player with no row counts only if his first stint was too short to reach 10 plays at the league's
+    rate (otherwise he just rarely runs this play type), and only for his later teams. A stint is
+    estimated only if it is expected to reach 10 plays (his rate, or the league's for a player with
+    no row), since NBA.com drops rows under 10 plays for everyone.
+      A. His own rate (when he has a row): his counts per game in the rows NBA.com has, times his
+         games for the missing team (games in NBA.com's data, see _covered_games).
+      B. The team total: the team's count minus the players NBA.com lists for it, less the normal
+         leftover from players under 10 plays (NORMAL_LEFTOVER), split among the team's missing
+         players in proportion to A, or, for a player with no row, his minutes there x the league's
+         plays per minute in this play type.
+    The estimate is the average of A and B, or B alone for a player with no row. Done separately for
+    POSS, PTS, FGM and FGA. Rates come from his biggest row, or the league average with no row.
+    Backtest (2021-22 and 2022-23, keeping only the first team's row as NBA.com now does): see
+    scripts/analysis/playtype_games_check.py --backtest.
+    """
+    types = one_row_play_types(df_pt, key, team_games)
+    if not types:
+        return df_pt
+    cov = _coverage(team_games, team_tot)
+    tt = team_tot.set_index(["TEAM_ID", "PLAY_TYPE"])
+    traded = team_games.groupby(key).size().loc[lambda n: n > 1].index
+    tg_traded = team_games[team_games[key].isin(traded)]
+    rate_cols = [c for c in ("TOV_POSS_PCT", "SCORE_POSS_PCT", "FT_POSS_PCT", "SF_POSS_PCT",
+                             "PLUSONE_POSS_PCT", "POSS_PCT") if c in df_pt.columns]
+
+    new_rows = []
+    for p in types:
+        sub = df_pt[df_pt["PLAY_TYPE"] == p]
+        # league plays per covered minute, from players' rows in this play type
+        mins = sub.merge(team_games[[key, "TEAM_ID", "MIN"]], on=[key, "TEAM_ID"], how="inner")
+        cov_min = (mins["MIN"] * [cov.get((t, p), 1.0) for t in mins["TEAM_ID"]]).sum()
+        per_min = sub["POSS"].sum() / cov_min if cov_min > 0 else 0.0
+        lg_rates = {c: (sub[c] * sub["POSS"]).sum() / sub["POSS"].sum() for c in rate_cols}
+
+        miss = []
+        for pid, g in tg_traded.groupby(key):
+            rows = sub[sub[key] == pid]
+            if rows.empty:
+                # No row at all: count him only if his first stint was too short to reach NBA.com's
+                # 10-play cutoff at the league's rate; otherwise he just rarely runs this play type.
+                f = g.sort_values("FIRST_GAME_DATE").iloc[0]
+                if per_min * f["MIN"] * cov.get((f["TEAM_ID"], p), 1.0) >= 10:
+                    continue
+                g = g[g["TEAM_ID"] != f["TEAM_ID"]]
+            have = set(rows["TEAM_ID"])
+            had = _covered_games(team_games, cov, key, pid, p, have) if len(rows) else 0.0
+            base = rows.sort_values("POSS", ascending=False).iloc[0] if len(rows) else None
+            for t in g[~g["TEAM_ID"].isin(have)].itertuples():
+                c_t = cov.get((t.TEAM_ID, p), 1.0)
+                r = {key: pid, "TEAM_ID": t.TEAM_ID, "TEAM_ABBREVIATION": t.TEAM_ABBREVIATION,
+                     "PLAY_TYPE": p, "GP": t.GP * c_t}
+                if base is not None:
+                    r.update({c: base[c] for c in rate_cols})
+                    r["PLAYER_NAME"] = base.get("PLAYER_NAME")
+                    for c in _PT_SCALED_COLS:
+                        r[f"A_{c}"] = rows[c].sum() / had * t.GP * c_t if had > 0 else 0.0
+                    r["W"] = r["A_POSS"]
+                else:
+                    r.update(lg_rates)
+                    r["W"] = per_min * t.MIN * c_t
+                miss.append(r)
+        if not miss:
+            continue
+        m = pd.DataFrame(miss)
+        # Only stints expected to reach NBA.com's 10-play cutoff: shorter ones wouldn't have had a
+        # row anyway, and the normal leftover already covers them.
+        m = m[m["W"] >= 10].copy()
+        if m.empty:
+            continue
+        listed = sub.groupby("TEAM_ID")[_PT_SCALED_COLS].sum()
+        tot = tt.xs(p, level="PLAY_TYPE")[_PT_SCALED_COLS]
+        left = tot.sub(listed.reindex(tot.index).fillna(0.0))
+        w_team = m.groupby("TEAM_ID")["W"].transform("sum")
+        for c in _PT_SCALED_COLS:
+            pool = (left[c] - NORMAL_LEFTOVER[c].get(p, 0.0) * tot[c]).clip(lower=0.0)
+            b = m["TEAM_ID"].map(pool).fillna(0.0) * m["W"] / w_team
+            a = m[f"A_{c}"] if f"A_{c}" in m.columns else pd.Series(float("nan"), index=m.index)
+            m[c] = ((a + b) / 2).where(a.notna(), b)
+        m = m.drop(columns=[c for c in m.columns if c.startswith("A_")] + ["W"])
+        m[EST_FLAG] = True
+        new_rows.append(m)
+
+    if not new_rows:
+        return df_pt
+    add = pd.concat(new_rows, ignore_index=True)
+    print(f"[INFO] Play-type: estimated {len(add)} missing team stints for {add[key].nunique()} traded "
+          f"players in {', '.join(types)} ({add['POSS'].sum():.0f} plays)")
+    return pd.concat([df_pt.assign(**{EST_FLAG: False}), add], ignore_index=True)
+
+
+def scale_playtypes_to_games(df_pt: pd.DataFrame, key: str, team_games: pd.DataFrame,
+                             team_tot: pd.DataFrame) -> pd.DataFrame:
+    """
+    Fills games missing from NBA.com's play-type data (since 2025-26 each team has play-type data
+    for 77-80 of its 82 games; before that, all of them).
+
+    For each player x play type: factor = his games / his games in NBA.com's data, where games in
+    the data are his games with each team x that team's coverage (_coverage). Applied to POSS, PTS,
+    FGM and FGA. Only teams he has a row for count (a traded player's estimated stint is a row), so a
+    row is never scaled up to cover another team. GP and rates stay as NBA.com reports them.
+    """
+    df = df_pt.copy()
+    cov = _coverage(team_games, team_tot)
+    factors = {}
+    for (pid, p), rows in df.groupby([key, "PLAY_TYPE"]):
+        teams = set(rows["TEAM_ID"])
+        g = team_games[(team_games[key] == pid) & team_games["TEAM_ID"].isin(teams)]
+        covered = _covered_games(team_games, cov, key, pid, p, teams)
+        if covered > 0:
+            factors[(pid, p)] = g["GP"].sum() / covered
+    f = pd.Series([factors.get(k, 1.0) for k in zip(df[key], df["PLAY_TYPE"])], index=df.index)
+    f = f.where(f > 1, 1.0)
+    for c in _PT_SCALED_COLS:
+        if c in df.columns:
+            df[c] = df[c] * f
+    n = int(df.loc[f > 1, key].nunique())
+    print(f"[INFO] Play-type: scaled {n} players' rows up to games missing from NBA.com's data "
+          f"(median factor {f[f > 1].median() if n else 1.0:.3f})")
+    return df
 
 
 def _aggregate_playtypes(df_pt: pd.DataFrame, key: str, available_stat_cols: list[str]) -> pd.DataFrame:
@@ -85,7 +265,9 @@ def _aggregate_playtypes(df_pt: pd.DataFrame, key: str, available_stat_cols: lis
     return df_agg
 
 
-def pivot_playtypes_to_wide(df_pt: pd.DataFrame, key: str = "PLAYER_ID") -> pd.DataFrame:
+def pivot_playtypes_to_wide(df_pt: pd.DataFrame, key: str = "PLAYER_ID",
+                            team_games: pd.DataFrame | None = None,
+                            team_tot: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Convert long-format play-type DataFrame (one row per player × play_type)
     to wide format (one row per player, columns like nba_pt_iso__POSS).
@@ -97,6 +279,13 @@ def pivot_playtypes_to_wide(df_pt: pd.DataFrame, key: str = "PLAYER_ID") -> pd.D
     if missing_stat_cols:
         print(f"[WARN] play-type stat columns not found in raw data (may use different names): {missing_stat_cols}")
 
+    est_share = None
+    if team_games is not None and team_tot is not None and "GP" in df_pt.columns:
+        df_pt = estimate_missing_stints(df_pt, key, team_games, team_tot)
+        df_pt = scale_playtypes_to_games(df_pt, key, team_games, team_tot)
+        if EST_FLAG in df_pt.columns:
+            est = df_pt["POSS"].where(df_pt[EST_FLAG].fillna(False).astype(bool), 0.0)
+            est_share = (est.groupby(df_pt[key]).sum() / df_pt.groupby(key)["POSS"].sum()).fillna(0.0)
     df_pt = _aggregate_playtypes(df_pt, key, available_stat_cols)
 
     frames = []
@@ -109,6 +298,9 @@ def pivot_playtypes_to_wide(df_pt: pd.DataFrame, key: str = "PLAYER_ID") -> pd.D
     for f in frames[1:]:
         df_wide = df_wide.merge(f, on=key, how="outer")
 
+    # Share of the player's play-type plays that are estimated (missing team stints), 0 if none
+    df_wide["nba_pt__EST_SHARE"] = (df_wide[key].map(est_share).fillna(0.0)
+                                    if est_share is not None else 0.0)
     return df_wide
 
 
@@ -348,7 +540,12 @@ def main() -> None:
     df = df_trad_p.merge(df_pass_p, on=key, how="outer")
 
     # Pivot play-type data from long to wide and merge
-    df_pt_wide = pivot_playtypes_to_wide(df_pt, key=key)
+    path_pt_team = os.path.join(raw_dir, "nba_playtypes_team.parquet")
+    path_games = os.path.join(raw_dir, "nba_player_team_games.parquet")
+    if not (os.path.exists(path_pt_team) and os.path.exists(path_games)):
+        raise FileNotFoundError(f"Missing {path_pt_team} or {path_games}. Run playtypes ingest first.")
+    df_pt_wide = pivot_playtypes_to_wide(df_pt, key=key, team_games=pd.read_parquet(path_games),
+                                         team_tot=pd.read_parquet(path_pt_team))
     df = df.merge(df_pt_wide, on=key, how="outer")
 
     # Add metadata columns at front

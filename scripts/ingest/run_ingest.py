@@ -77,6 +77,44 @@ def fetch_passing_totals(season: str, season_type: str) -> pd.DataFrame:
 
     df = with_retries(_call, "NBA passing totals", attempts=5)
     validate_player_totals_df(df, "nba_passing_totals", min_rows=150)
+    return fix_bad_potential_assists(df, season, season_type)
+
+
+CORRECTIONS_CSV = os.path.join(REPO_ROOT, "config", "potential_ast_corrections.csv")
+
+
+def fix_bad_potential_assists(df: pd.DataFrame, season: str, season_type: str) -> pd.DataFrame:
+    """NBA.com has revised a few games' potential assists to impossible values (e.g. Scheierman 517
+    on 4 assists, BOS-MIA on April 1, 2026). config/potential_ast_corrections.csv holds each
+    affected player's value as NBA.com first published it, recovered from the daily staging
+    snapshots in git. For each listed game we fetch the game as NBA.com reports it now and, where
+    it still shows the bad value, swap the original back into the season total."""
+    if not os.path.exists(CORRECTIONS_CSV):
+        return df
+    fixes = pd.read_csv(CORRECTIONS_CSV)
+    fixes = fixes[(fixes["season"] == season) & (fixes["season_type"] == season_type)]
+    df = df.copy()
+    for date, rows in fixes.groupby("game_date"):
+        d = datetime.strptime(date, "%Y-%m-%d").strftime("%m/%d/%Y")
+
+        def _call(d=d) -> pd.DataFrame:
+            return leaguedashptstats.LeagueDashPtStats(
+                season=season, season_type_all_star=season_type, per_mode_simple="Totals",
+                pt_measure_type="Passing", player_or_team="Player",
+                date_from_nullable=d, date_to_nullable=d,
+            ).get_data_frames()[0]
+
+        game = with_retries(_call, f"NBA passing {date}", attempts=5).set_index("PLAYER_ID")["POTENTIAL_AST"]
+        fixed = 0
+        for r in rows.itertuples():
+            now = game.get(r.player_id)
+            if now != r.potential_ast_reported:
+                print(f"[WARN] Passing {date}: {r.player_name} potential assists now {now}, "
+                      f"expected {r.potential_ast_reported}; left as reported")
+                continue
+            df.loc[df["PLAYER_ID"] == r.player_id, "POTENTIAL_AST"] += r.potential_ast_original - now
+            fixed += 1
+        print(f"[INFO] Passing {date}: restored originally published potential assists for {fixed} players")
     return df
 
 

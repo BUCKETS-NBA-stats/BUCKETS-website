@@ -6,11 +6,10 @@
 -->
 <html>
 	<head>
-		<title>All-time Peaks</title>
+		<title>BUCKETS - All-time peaks</title>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css" />
-		<title>All-time Peaks</title>
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js"></script>
@@ -33,7 +32,7 @@
 			}
 			
 			#allTimeTable td:nth-child(2), /* Player column */
-			#allTimeTable td:nth-child(3) /* Best 5 season PC/g column */
+			#allTimeTable td:nth-child(3) /* 5 best seasons column */
 			{
 				font-weight: bold;
 			}
@@ -66,245 +65,139 @@
 								</header>
 
 							<!-- Table -->
-								<body>
-									<h2>All-time Peaks</h2>
-													
-									<!-- Table for DataTables -->
+								<section>
+									<h2>All-time peaks</h2>
+									<h5 class="data-through" style="display:none"></h5>
+									<p>Players ranked by the average of their five best regular seasons in Total rPC per game. A player with fewer than five seasons gets zero for each missing one. Seasons from 2013-14 on.</p>
+
 									<table id="allTimeTable" class="display compact">
 										<thead>
-											<tr>
+											<tr id="peaksGroupRow">
 												<th rowspan="2">Rk</th>
 												<th rowspan="2">Player</th>
-                								<th title ="Average of best 5 seasons in total PC/g" rowspan="2">5 Best Seasons</th>
-												<th title ="" colspan="15">Total PC/g in Nth best season</th>
+												<th title="Average of his 5 best seasons in Total rPC/g" rowspan="2">5 best seasons</th>
+												<th id="nthHeader" colspan="1">Total rPC/g in his Nth best season</th>
 											</tr>
-											<tr>
-												<th>1</th>
-												<th>2</th>
-												<th>3</th>
-												<th>4</th>
-												<th>5</th>
-												<th>6</th>
-												<th>7</th>
-												<th>8</th>
-												<th>9</th>
-												<th>10</th>
-												<th>11</th>
-												<th>12</th>
-												<th>13</th>
-												<th>14</th>
-												<th>15</th>
-											</tr>
+											<tr id="peaksNthRow"></tr>
 										</thead>
-										<tbody>
-											<!-- Data from CSV will be loaded here -->
-										</tbody>
+										<tbody></tbody>
 									</table>
 
 									<script>
 										var table;
-										var pcgMinMax = {}; // Store calculated min/max for Total PC/g
-										var originalData = []; // Store the full dataset for min/max calculations
-									
-										// Map displayed table columns to their respective CSV keys
-										const tableToCsvMap = {
-											pcg: [
-												'5 Best Seasons', 
-												'1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'
-											]
-										};
-									
-										// Helper function for linear gradient
+										const VALUE_KEY = "Total rPC/g";
+										const BEST_N = 5;
+
 										function getGradientColor(value, min, max, colorStart, colorEnd) {
-											let ratio = (value - min) / (max - min); // Normalize to [0, 1]
-											ratio = Math.max(0, Math.min(1, ratio)); // Clamp ratio between 0 and 1
-											const start = hexToRgb(colorStart);
-											const end = hexToRgb(colorEnd);
+											let ratio = (value - min) / (max - min);
+											ratio = Math.max(0, Math.min(1, ratio));
+											const start = hexToRgb(colorStart), end = hexToRgb(colorEnd);
 											const r = Math.round(start.r + ratio * (end.r - start.r));
 											const g = Math.round(start.g + ratio * (end.g - start.g));
 											const b = Math.round(start.b + ratio * (end.b - start.b));
 											return `rgb(${r}, ${g}, ${b})`;
 										}
-									
-										// Helper function for diverging gradient
 										function getDivergingGradient(value, min, max, colorLow, colorZero, colorHigh) {
 											if (value === 0) return colorZero;
-									
-											// Normalize and clamp the value
-											if (value > 0) {
-												const clampedValue = Math.min(value, max); // Clamp positive value to max
-												return getGradientColor(clampedValue, 0, max, colorZero, colorHigh);
-											} else {
-												const clampedValue = Math.max(value, min); // Clamp negative value to min
-												return getGradientColor(clampedValue, min, 0, colorLow, colorZero);
-											}
+											if (value > 0) return getGradientColor(Math.min(value, max), 0, max, colorZero, colorHigh);
+											return getGradientColor(Math.max(value, min), min, 0, colorLow, colorZero);
 										}
-									
-										// Convert hex to RGB
 										function hexToRgb(hex) {
-											const bigint = parseInt(hex.slice(1), 16);
-											return {
-												r: (bigint >> 16) & 255,
-												g: (bigint >> 8) & 255,
-												b: bigint & 255
-											};
+											const n = parseInt(hex.slice(1), 16);
+											return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 										}
-									
-										$(document).ready(function () {
-											console.log("Document ready - initializing DataTable...");
-																		
-											// Initialize the DataTable
-											table = $('#allTimeTable').DataTable({
-												paging: true,
-												searching: true,
-												info: false,
-												responsive: true,
-												fixedHeader: true,
-												autoWidth: true,
-												pageLength: 25,
-												lengthChange: false,
-												ordering: true,
-												order: [[2, "desc"]], // Default sort by "5 Best Seasons" column (index 1), descending
-												columns: [
-													{ title: "Rk", data: null, orderable: false }, // Rank column
-													{ data: "Player", title: "Player" },
-													{ data: "5 Best Seasons", title: "5 Best Seasons" },
-													{ data: "1", title: "1" },
-													{ data: "2", title: "2" },
-													{ data: "3", title: "3" },
-													{ data: "4", title: "4" },
-													{ data: "5", title: "5" },
-													{ data: "6", title: "6" },
-													{ data: "7", title: "7" },
-													{ data: "8", title: "8" },
-													{ data: "9", title: "9" },
-													{ data: "10", title: "10" },
-													{ data: "11", title: "11" },
-													{ data: "12", title: "12" },
-													{ data: "13", title: "13" },
-													{ data: "14", title: "14" },
-													{ data: "15", title: "15" }
-												],
-												columnDefs: [
-													{
-														targets: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], // PC/g columns (numeric)
-														render: function (data, type, row) {
-															const value = parseFloat(data); // Convert data to number
-															return isNaN(value) ? "" : value.toFixed(2); // Show blank if NaN, otherwise format to 2 decimals
-														},
-														className: "text-center"
-													},
-													{
-														targets: [0], // Rk column
-														width: "50px"
-													},
-													{
-														targets: [1], // Player column (text)
-														width: "225px",
-														render: function (data, type, row) {
-															if (type === 'display') {
-																// Generate a link to the player page
-																const playerUrl = `player%20career.html?player=${encodeURIComponent(data)}`;
-																return `<a href="${playerUrl}">${data}</a>`;
-															}
-															return data || ""; // Ensure blanks are displayed for missing or undefined values
-														}
-													},
-													{
-														targets: [2], // 5 Best Seasons
-														width: "75px"
-													}
-												],
-												rowCallback: function (row, data, index) {
-													// Get the rows in the currently sorted and filtered order
-													const orderedData = table.rows({ order: "applied" }).data();
+										function textColorFor(bg) {
+											const rgb = bg.match(/\d+/g).map(Number);
+											return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.5 ? '#3d4449' : '#f5f5f5';
+										}
 
-													// Find the index of the current row in the ordered dataset
-													const overallIndex = orderedData.indexOf(data);
-
-													// Rank is 1-based, so add 1
-													const overallRank = overallIndex + 1;
-
-													// Update the first cell (Rk column) with the calculated rank
-													$('td:eq(0)', row).html(overallRank);
-												},
-												
-
-												createdRow: function (row, rowData) {
-													const pcgIndices = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]; // PC/g
-
-													// Helper function to adjust text color
-													function adjustTextColor(backgroundColor) {
-														if (!backgroundColor || !backgroundColor.match(/\d+/g)) {
-															// Return default color (black) if backgroundColor is invalid
-															return '#3d4449';
-														}
-
-														const rgb = backgroundColor.match(/\d+/g).map(Number); // Extract RGB values
-														const luminance = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255; // Calculate luminance
-														return luminance > 0.5 ? '#3d4449' : '#f5f5f5'; // High luminance -> black text, low luminance -> white text
-													}
-
-													// Apply gradient for PC/g
-													pcgIndices.forEach(index => {
-														const pcgValue = parseFloat(table.cell(row, index).data()); // Get value for the column
-														if (!isNaN(pcgValue) && pcgMinMax.min !== null && pcgMinMax.max !== null) {
-															const pcgColor = getDivergingGradient(pcgValue, pcgMinMax.min, pcgMinMax.max, '#cc6600', '#ffffff', '#006622');
-															const textColor = adjustTextColor(pcgColor); // Adjust text color dynamically
-															const cell = $('td', row).eq(index); // Get cell in the row (adjust index for DataTables)
-															cell.css('background-color', pcgColor);
-															cell.css('color', textColor);
-														}
-													});														
-												}
+										// One row per player: his seasons' Total rPC/g, best first
+										function buildPeaks(rows) {
+											const byPlayer = {};
+											rows.forEach(r => {
+												if (r["Season type"] && r["Season type"] !== "RS") return;
+												const v = parseFloat(r[VALUE_KEY]);
+												if (!r.Player || isNaN(v)) return;
+												(byPlayer[r.Player] = byPlayer[r.Player] || []).push({ v: v, year: r.Year });
 											});
-									
-											// Load CSV file using Papa Parse
-											Papa.parse('assets/data/all-time-players.csv', {
+											let maxSeasons = 0;
+											const out = Object.keys(byPlayer).map(name => {
+												const seasons = byPlayer[name].sort((a, b) => b.v - a.v);
+												const vals = seasons.map(x => x.v);
+												maxSeasons = Math.max(maxSeasons, vals.length);
+												let sum = 0;
+												for (let i = 0; i < BEST_N; i++) sum += (vals[i] || 0);
+												const row = { Player: name, best: sum / BEST_N };
+												seasons.forEach((x, i) => { row["s" + (i + 1)] = x.v; row["y" + (i + 1)] = x.year; });
+												return row;
+											});
+											return { rows: out, maxSeasons: maxSeasons };
+										}
+
+										$(document).ready(function () {
+											Papa.parse('assets/data/league-table-combined.csv', {
 												download: true,
 												header: true,
 												skipEmptyLines: true,
 												complete: function (results) {
-													console.log("Parsing Complete:", results);
-													originalData = results.data;
-									
-													// Compute min/max for PC/g
-													pcgMinMax = computeColumnMinMax(originalData, tableToCsvMap.pcg);
-																																		
-													// Add new data to DataTable and redraw
-													table.clear().rows.add(originalData).draw();
-													console.log("Total Rows Appended:", originalData.length);
+													BucketsEst.load(results.data);
+													BucketsEst.watch('#allTimeTable');
+													const peaks = buildPeaks(results.data);
+													const n = peaks.maxSeasons;
+													peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (!(("s" + i) in r)) r["s" + i] = null; });
+
+													$('#nthHeader').attr('colspan', n);
+													for (let i = 1; i <= n; i++) $('#peaksNthRow').append(`<th>${i}</th>`);
+
+													const allVals = [];
+													peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (r["s" + i] !== null) allVals.push(r["s" + i]); });
+													const lo = Math.min(...allVals), hi = Math.max(...allVals);
+
+													const columns = [
+														{ data: null, orderable: false, width: "50px" },
+														{ data: "Player", width: "225px",
+														  render: (d, type) => type === 'display' ? `<a href="player.html?player=${encodeURIComponent(d)}">${d}</a>` : d },
+														{ data: "best", width: "75px" }
+													];
+													for (let i = 1; i <= n; i++) columns.push({ data: "s" + i });
+													const numCols = columns.map((c, i) => i).filter(i => i >= 2);
+
+													table = $('#allTimeTable').DataTable({
+														data: peaks.rows,
+														columns: columns,
+														paging: true,
+														searching: true,
+														info: false,
+														fixedHeader: true,
+														pageLength: 25,
+														lengthChange: false,
+														order: [[2, "desc"]],
+														columnDefs: [{
+															targets: numCols,
+															className: "text-center",
+															render: (d, type, row, meta) => (d === null || isNaN(d)) ? (type === 'display' ? "" : -1e9)
+															: (type === 'display' ? '<span style="white-space:nowrap">' + d.toFixed(2) + (meta.col >= 3 ? BucketsEst.mark(row.Player, row["y" + (meta.col - 2)]) : "") + '</span>' : d)
+														}],
+														drawCallback: function () {
+															// rank = position in the current sort and search, across pages
+															this.api().column(0, { order: "applied", search: "applied" }).nodes()
+																.each(function (cell, i) { cell.innerHTML = i + 1; });
+														},
+														createdRow: function (row, data) {
+															numCols.forEach(idx => {
+																const v = data[columns[idx].data];
+																if (v === null || isNaN(v)) return;
+																const bg = getDivergingGradient(v, lo, hi, '#cc6600', '#ffffff', '#006622');
+																$('td', row).eq(idx).css({ 'background-color': bg, 'color': textColorFor(bg) });
+															});
+														}
+													});
 												},
-												error: function (error) {
-													console.error("Error loading CSV file:", error);
-												}
+												error: function (err) { console.error("Error loading CSV file:", err); }
 											});
-									
-											// Compute min/max for PC/g
-											function computeColumnMinMax(data, pcgKey) {
-												const allValues = pcgKey.flatMap(key =>
-													data
-														.map(row => parseFloat(row[key])) // Parse values from the column
-														.filter(v => !isNaN(v))          // Exclude invalid values
-												);
-
-												if (allValues.length > 0) {
-													const result = {
-														min: Math.min(...allValues),
-														max: Math.max(...allValues)
-													};
-													console.log("PC/g MinMax:", result);
-													return result;
-												}
-
-												const noDataResult = { min: null, max: null };
-												console.log("PC/g MinMax: No valid numeric data found.", noDataResult); // Log no data case
-												return noDataResult;
-											}
-																		
 										});
 									</script>
-								</body>
+								</section>
 						</div>
 					</div>
 
@@ -335,6 +228,7 @@
 											<li><a href="team.html">Team overview</a></li>
 											<li><a href="league.html">League summary</a></li>
 											<li><a href="leaders.html">All-time leaders</a></li>
+											<li><a href="all time peaks.html">All-time peaks</a></li>
 										</ul>
 									</li>
 									<li>
@@ -373,6 +267,8 @@
 			<script src="assets/js/breakpoints.min.js"></script>
 			<script src="assets/js/util.js"></script>
 			<script src="assets/js/main.js"></script>
+			<script src="assets/js/estimated.js"></script>
+			<script src="assets/js/data-through.js"></script>
 
 
 	</body>

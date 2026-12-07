@@ -16,11 +16,11 @@ Cleaning the Glass (4 league averages, scraped)
 ↓
 scripts/ingest/.py → assets/data/raw/{season}/{type}/.parquet
 ↓
-scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (438 cols)
+scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (441 cols)
 ↓
 scripts/qa/validate_stage_season.py (QA gate)
 ↓
-scripts/calculate/build_season.py → assets/data/season/league-table-{year}.csv (139 cols)
+scripts/calculate/build_season.py → assets/data/season/league-table-{year}.csv (140 cols)
 ↓
 scripts/build_master.py → assets/data/league-table-combined.csv
 ↓
@@ -54,7 +54,7 @@ All data sources automated:
 - **Cleaning the Glass** (4 league averages, HTML scrape with session auth): `scripts/ingest/ctg_league_avgs.py`
 - **bball-index**: SKIPPED — planned changes will eliminate this dependency
 
-Staging parquet: 438 columns covering all raw source data.
+Staging parquet: 441 columns covering all raw source data.
 Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM Central.
 
 ### Phase 3 — Port calculations from Sheets to code ✅ COMPLETE

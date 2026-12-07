@@ -22,6 +22,9 @@ Output:
         One row per shot. Columns: game_id, game_date, event_num, shooter_id, team_id, xfg, made,
         three, pbp_person_id, assist_id, action_type, sub_type, descriptor, qualifiers, shot_distance
     reports/nba_shot_quality.json
+    reports/data_through.json
+        Date of the latest game played, for the site's "through games played on" line. Written only
+        for the current season and season type in config/buckets.json, so backfills don't change it.
 
 Usage:
     .venv/Scripts/python.exe scripts/ingest/nba_shot_quality.py --season 2026-27 --season-type "Regular Season"
@@ -132,6 +135,23 @@ def fetch_game(game_id: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
+def write_data_through(games: pd.DataFrame, season: str, season_type: str) -> None:
+    """reports/data_through.json: latest game date, for the current season only."""
+    with open(os.path.join(REPO_ROOT, "config", "buckets.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    if (season, season_type) != (cfg.get("current_season"), cfg.get("default_season_type")) or games.empty:
+        return
+    out = {"season": season, "season_type": season_type,
+           "last_game_date": str(games["game_date"].max())[:10]}
+    path = os.path.join(REPO_ROOT, "reports", "data_through.json")
+    ensure_dir(os.path.dirname(path))
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2)
+    os.replace(tmp, path)
+    print(f"[OK]   Data through games played on {out['last_game_date']}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", required=True, help='e.g. "2026-27"')
@@ -153,6 +173,7 @@ def main() -> int:
 
     games = fetch_game_list(season, season_type)
     print(f"[INFO] {season} {season_type}: {len(games)} games played")
+    write_data_through(games, season, season_type)
     today = date.today()
     fetched = pending = 0
     for g in games.itertuples():

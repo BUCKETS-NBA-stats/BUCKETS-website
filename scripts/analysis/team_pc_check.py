@@ -7,7 +7,7 @@ above average?
 For each team-season, add up player PC (season totals, from the season CSVs) and compare with the team's
 points above the league average for its possessions. If PC counts every advantage once, the two should
 match: league totals near zero and a slope near 1. A slope above 1 means PC spreads teams out more than
-their scoring does, the sign of counting some advantages twice (explainer, section 3, item E).
+their scoring does, the sign of counting some advantages twice (docs/consistency_check.md, item E).
 
 Teams: each player counts for the team NBA.com lists him with (his last team), on both sides, so a traded
 player's points and PC go to the same team.

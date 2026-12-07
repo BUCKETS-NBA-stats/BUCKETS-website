@@ -151,9 +151,9 @@ print("\n[Section 1] Structural checks...", flush=True)
 for season, yr in SEASONS:
     df = season_dfs[season]
 
-    # 1a. Column count = 139
-    ok = len(df.columns) == 139
-    run_check("1", "1a", f"{season} column count=139", ok,
+    # 1a. Column count = 140
+    ok = len(df.columns) == 140
+    run_check("1", "1a", f"{season} column count=140", ok,
               f"got {len(df.columns)}" if not ok else "")
 
     # 1b. No duplicate players (known exception: 2013-14 has two real players named Tony Mitchell)
@@ -824,9 +824,9 @@ if ok:
               f"missing: {sorted(missing)}" if missing else "")
 
     # 6d. Column count matches individual season CSVs
-    run_check("6", "6d", "Master column count = 139",
-              len(master.columns) == 139,
-              f"got {len(master.columns)}" if len(master.columns) != 139 else "")
+    run_check("6", "6d", "Master column count = 140",
+              len(master.columns) == 140,
+              f"got {len(master.columns)}" if len(master.columns) != 140 else "")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

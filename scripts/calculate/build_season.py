@@ -1077,6 +1077,12 @@ def phase6_assemble(
     cols["Has data? Off-ball: Crash"] = has_cr
     cols["Has data? Transition"]      = has_tr
 
+    # Share of the player's play-type plays that are estimated: NBA.com has no rows for part of a
+    # traded player's season in some play types (from 2024-25 on); staging estimates them.
+    est = (df_stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["nba_pt__EST_SHARE"]
+           if "nba_pt__EST_SHARE" in df_stg.columns else pd.Series(dtype=float))
+    cols["Estimated play-type share"] = est.reindex(base.index).fillna(0.0)
+
     return pd.DataFrame(cols)
 
 
@@ -1290,6 +1296,7 @@ def main() -> int:
         "Transition creation usage",
         "On-ball share",
         "On-ball playmaking ratio",
+        "Estimated play-type share",
     ]
     for col in pct_cols:
         if col in out_df.columns:

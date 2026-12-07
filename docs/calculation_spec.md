@@ -162,10 +162,18 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Source:** PBPStats
 **Key columns:** Player, GP, AST, Secondary AST, Potential AST, AST PTS Created, AST Adj
 
+**Bad potential-assist games (ingest).** NBA.com later revised one game's potential assists to impossible values: BOS–MIA on April 1, 2026 (Scheierman 517 on 4 assists, Brown 281, Adebayo 261; passes made are inflated too, but we don't use them). The values NBA.com first published are in `config/potential_ast_corrections.csv`, recovered by differencing the daily staging snapshots in git from before and after the game. `run_ingest.py` fetches each listed game and, where it still shows the bad value, swaps the original back into the season total. No other season has a player above 1.8× the league's potential assists per assist.
+
 ### Playtype raw data (11 playtypes)
 **Source:** stats.nba.com — one dataset per playtype
 **Playtypes:** Isolation, PNRBH, Post-UP, Roll and Pop, Spot-Up, Handoffs, Open Rim, Off-Screen, Putbacks, Misc, Transition
 **Shared columns:** Player, Team, GP, Poss, PPP, PTS, FGM, FGA, FG%, eFG%, FT Freq%, TOV Freq%, SF Freq%, And One Freq%, Score Freq%, Percentile
+
+**Team totals and games per team (ingest).** `nba_playtypes.py` also writes `nba_playtypes_team.parquet` (team totals per play type) and `nba_player_team_games.parquet` (each player's games and minutes per team, the date of his first game there, and the team's games), from NBA.com's game log.
+
+**Traded players' missing team stints (staging).** From 2024-25 on, in some play types NBA.com returns only a traded player's first-team row (spot-up and transition; cut, putbacks and misc; roll and pop in 2025-26). A play type counts as one-team when under 20% of traded players with a row have rows for more than one team (29-85% in every play type through 2023-24). If he had under 10 plays for his first team, he has no row at all. For each team he has no row for, `estimate_missing_stints` averages two estimates: (A) his counts per game in the rows NBA.com has × his games for that team, and (B) the team's total minus the players NBA.com lists, less the normal leftover from players under 10 plays (`NORMAL_LEFTOVER`, median of 2016-17 to 2022-23), split among the team's missing players in proportion to A. A player with no row gets B alone, split by his minutes × the league's plays per minute, and only if his first stint was too short to reach 10 plays. Only stints expected to reach 10 plays are estimated. Rates come from his biggest row (league average with no row). Backtest on seasons with complete rows (`playtype_games_check.py --backtest`): a typical stint is off by 27-33%; totals are 0.89-1.01 of the real rows. Each player's share of estimated play-type plays goes to `nba_pt__EST_SHARE` and the season CSV's "Estimated play-type share"; the website marks those players with a dagger.
+
+**Games missing from NBA.com's data (staging).** Since 2025-26 each team has play-type data for 77-80 of its 82 games. A team's coverage is its play-type GP / its games. For each player × play type, `scale_playtypes_to_games` multiplies Poss, PTS, FGM and FGA by his games / his games in the data (games with each team he has a row for × that team's coverage). NBA.com's GP on a player's row counts only games in which he had a play-type possession, so we don't use it. Rates are unchanged. Checked in `scripts/analysis/playtype_games_check.py`.
 
 ---
 
