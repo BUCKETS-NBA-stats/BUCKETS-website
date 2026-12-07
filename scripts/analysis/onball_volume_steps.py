@@ -65,7 +65,7 @@ def load_csvs(folder: str) -> pd.DataFrame:
         d["plays"] = d["n_g"] * d["Games"]
         d["poss"] = d["Possessions"]
         out.append(d[["season", "Player", "Tm", "Games", "poss", "plays", "n_g", "n75", "value",
-                      "Floor raising PC/75", "On-ball PC/75"]].dropna(subset=["value", "n_g", "n75"]))
+                      "Floor raising rPC/75", "On-ball rPC/75"]].dropna(subset=["value", "n_g", "n75"]))
     return pd.concat(out, ignore_index=True)
 
 
@@ -120,7 +120,7 @@ def main() -> int:
 
     # Players: current 2024-25 qualified, volumes from the current CSV (the same in every step)
     R = cur[(cur["season"] == REPORT) & (cur["poss"] >= POSS_MIN)].copy().reset_index(drop=True)
-    qual_mask = R["Floor raising PC/75"].notna()       # today's anchor: players with an on-ball scoring row
+    qual_mask = R["Floor raising rPC/75"].notna()       # today's anchor: players with an on-ball scoring row
     load_g = team_load_per_game(old)
 
     S = pd.read_parquet(os.path.join(REPO_ROOT, ".tmp_explainer", "onball_S.parquet")) \
@@ -133,12 +133,12 @@ def main() -> int:
     E = sr["E"].iloc[0]
     T = 5 * E
 
-    steps = []   # (label, explanation, Series of PC/75 per player in R)
+    steps = []   # (label, explanation, Series of rPC/75 per player in R)
 
     def add(label, text, vals):
         steps.append((label, text, pd.Series(np.asarray(vals, float), index=R.index)))
 
-    add("0. Today", "Floor raising PC/75 as shipped.", R["Floor raising PC/75"])
+    add("0. Today", "Floor raising rPC/75 as shipped.", R["Floor raising rPC/75"])
 
     # 1. Refit today's method on the data it was fit on
     pool = old[old["poss"] >= POSS_MIN]
@@ -284,13 +284,13 @@ def main() -> int:
     a("|---|---|---|---|")
     for i_, row in sel.iterrows():
         p = row["Player"]
-        ob_now = R.loc[i_, "On-ball PC/75"]
+        ob_now = R.loc[i_, "On-ball rPC/75"]
         if p in apr.index:
             ar = apr.loc[p]
-            ap_s = f"{ar['On-ball PC/75']:+.2f} {ar['Floor raising PC/75']:+.2f} = {ar['On-ball PC/75'] + ar['Floor raising PC/75']:+.2f}"
+            ap_s = f"{ar['On-ball rPC/75']:+.2f} {ar['Floor raising rPC/75']:+.2f} = {ar['On-ball rPC/75'] + ar['Floor raising rPC/75']:+.2f}"
         else:
             ap_s = "—"
-        today = R.loc[i_, "Floor raising PC/75"]
+        today = R.loc[i_, "Floor raising rPC/75"]
         a(f"| {p} | {ap_s} | {ob_now:+.2f} {today:+.2f} = {ob_now + today:+.2f} | "
           f"{ob_now:+.2f} {final[i_]:+.2f} = {ob_now + final[i_]:+.2f} |")
     a("")

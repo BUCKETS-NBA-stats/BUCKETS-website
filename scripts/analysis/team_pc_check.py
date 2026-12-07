@@ -52,7 +52,7 @@ def load_season(season: str, season_dir: str) -> pd.DataFrame:
     d["pts"] = d["nba_trad__PTS"]
     g = d["Games"].fillna(0)
     for p in PARTS:
-        d[f"pc_{p}"] = d[f"{p} PC/g"].fillna(0) * g
+        d[f"pc_{p}"] = d[f"{p} rPC/g"].fillna(0) * g
     d["season"] = season
     return d
 

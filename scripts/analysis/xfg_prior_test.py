@@ -181,7 +181,7 @@ def year_over_year(y1: pd.DataFrame, y2: pd.DataFrame, mk_y1: pd.DataFrame, m0: 
 
 
 def impact(y1: pd.DataFrame, prior: pd.Series, k_new: int) -> pd.DataFrame:
-    """Full-season padded PPPA now vs toward the estimate, qualified players, with change in PC/75."""
+    """Full-season padded PPPA now vs toward the estimate, qualified players, with change in rPC/75."""
     lg = y1["pts"].sum() / y1["plays"].sum()
     out = y1.copy()
     out["actual"] = out["pts"] / out["plays"]
@@ -312,15 +312,15 @@ def main() -> int:
     a(f"## What it would change ({args.season})")
     a("")
     a(f"Padded PPPA now ({PADDING_NOW} plays toward the league average) against padded toward each passer's "
-      f"shot-quality estimate with {k_est_yoy} plays. The change in Playmaking PC/75 is approximate: change in padded "
+      f"shot-quality estimate with {k_est_yoy} plays. The change in Playmaking rPC/75 is approximate: change in padded "
       f"PPPA × playmaking plays (turnovers excluded), per 75 possessions. Poss ≥ {POSS_MIN}.")
     a("")
-    a(f"Typical change {imp['d75'].abs().mean():.2f} PC/75; largest {imp['d75'].abs().max():.2f}.")
+    a(f"Typical change {imp['d75'].abs().mean():.2f} rPC/75; largest {imp['d75'].abs().max():.2f}.")
     a("")
     for title, part in (("Biggest gains", imp.nlargest(15, "d75")), ("Biggest drops", imp.nsmallest(15, "d75"))):
         a(f"**{title}**")
         a("")
-        a("| Player | Plays | Actual PPPA | Shot-quality estimate | Padded now | Padded toward estimate | Change, PC/75 |")
+        a("| Player | Plays | Actual PPPA | Shot-quality estimate | Padded now | Padded toward estimate | Change, rPC/75 |")
         a("|---|---|---|---|---|---|---|")
         for _, r in part.iterrows():
             a(f"| {r.Player} | {r.plays:.0f} | {r.actual:.3f} | {r.prior:.3f} | {r.now:.3f} | {r.new:.3f} | "

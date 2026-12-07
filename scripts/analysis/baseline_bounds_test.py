@@ -169,12 +169,12 @@ def prepare(verbose: bool = True) -> dict:
     for s in SEASONS:
         csv = os.path.join(REPO_ROOT, "assets", "data", "season", f"league-table-20{s.split('-')[1]}.csv")
         if os.path.exists(csv):
-            shipped = pd.read_csv(csv, usecols=["Player", "Total PC/g (floor raising adj.)"])
-            mine = out[out["season"] == s][["Player", "Total PC/g (floor raising adj.)"]]
+            shipped = pd.read_csv(csv, usecols=["Player", "Total rPC/g (floor raising adj.)"])
+            mine = out[out["season"] == s][["Player", "Total rPC/g (floor raising adj.)"]]
             m = shipped.merge(mine, on="Player", suffixes=("_csv", "_rerun"))
             chk.append(float((m.iloc[:, 1] - m.iloc[:, 2]).abs().max()))
     if verbose:
-        print(f"[INFO] Max |rerun − shipped CSV| Total PC/g across seasons: {max(chk) if chk else float('nan'):.4f}")
+        print(f"[INFO] Max |rerun − shipped CSV| Total rPC/g across seasons: {max(chk) if chk else float('nan'):.4f}")
 
     long = long.merge(pos, on=["season", "PLAYER_ID"], how="left")
     long["rate"] = [rates.at[s, f"rate_{k}"] for s, k in zip(long["season"], long["key"])]
@@ -214,11 +214,11 @@ def assemble(prep: dict, variants: list[str]):
     wide = wide.reset_index()
 
     base_cols = ["season", "PLAYER_ID", "Player", "Tm", "Games", "Possessions",
-                 "Total PC/g (floor raising adj.)", "Total PC/75 (floor raising adj.)"]
+                 "Total rPC/g (floor raising adj.)", "Total rPC/75 (floor raising adj.)"]
     P = prep["out"][base_cols].merge(wide, on=["season", "PLAYER_ID"], how="left").fillna(
         {c: 0.0 for c in wide.columns if c.startswith("d_")})
     P = P.merge(prep["pos"][["season", "PLAYER_ID", "position_index"]], on=["season", "PLAYER_ID"], how="left")
-    P = P.rename(columns={"Total PC/g (floor raising adj.)": "pcg_A", "Total PC/75 (floor raising adj.)": "pc75_A",
+    P = P.rename(columns={"Total rPC/g (floor raising adj.)": "pcg_A", "Total rPC/75 (floor raising adj.)": "pc75_A",
                           "Possessions": "poss", "Games": "gp"})
     for v in variants:
         P[f"d_{v}_all"] = sum(P[f"d_{v}_{k}"] for k in KEYS)
@@ -250,7 +250,7 @@ def main() -> int:
       "league totals use every player. "
       "175 qualified player-seasons have no NBA.com play-type data at all (the source omits them) and a blank "
       "Total PC in the shipped CSVs; they are excluded. PC is `Total PC (floor raising adj.)`, per game and per 75 possessions.  ")
-    a(f"**Pipeline rerun check:** max difference vs the shipped season CSVs = {max(chk) if chk else float('nan'):.4f} PC/g.")
+    a(f"**Pipeline rerun check:** max difference vs the shipped season CSVs = {max(chk) if chk else float('nan'):.4f} rPC/g.")
     a("")
     a("**Variants.** A = current. B = every play at the play type's own league average (s = 0). "
       "C = plays up to the position-expected volume at the own average, plays above at half-court PPP (step rule). "
@@ -277,7 +277,7 @@ def main() -> int:
     a("Absolute change in Total PC for qualified player-seasons, from changing only that play type. "
       "**B → C** is the range a credit curve could cover. A → C and A → B show where today's numbers sit.")
     a("")
-    for unit, fn, nm in (("per game", rate_g, "PC/g"), ("per 75", rate_75, "PC/75")):
+    for unit, fn, nm in (("per game", rate_g, "rPC/g"), ("per 75", rate_75, "rPC/75")):
         a(f"### {nm}")
         a("")
         a("| Play type | Comparison | Mean |Δ| | Median |Δ| | 90th pct |Δ| | Max |Δ| | Share with |Δ| ≥ 0.5 |")
@@ -326,7 +326,7 @@ def main() -> int:
     # 3. By position band
     a("## 3. Change by position band")
     a("")
-    a("Mean change in Total PC/75 (qualified, possession-weighted), by Basketball-Reference position index.")
+    a("Mean change in Total rPC/75 (qualified, possession-weighted), by Basketball-Reference position index.")
     a("")
     a("| Play type | Comparison | " + " | ".join(b[2] for b in BANDS) + " |")
     a("|---|---|" + "---|" * len(BANDS))
@@ -344,7 +344,7 @@ def main() -> int:
     a("")
 
     # 4. Top movers
-    a("## 4. Biggest movers (Total PC/g)")
+    a("## 4. Biggest movers (Total rPC/g)")
     a("")
     a("Qualified player-seasons. Before = current (A). Putbacks first, since that is where A differs most.")
     a("")
@@ -356,7 +356,7 @@ def main() -> int:
                 continue
             a(f"**{title} — biggest {direction}**")
             a("")
-            a("| Player | Season | Pos. index | Total PC/g now (A) | Change | After |")
+            a("| Player | Season | Pos. index | Total rPC/g now (A) | Change | After |")
             a("|---|---|---|---|---|---|")
             for i in idx:
                 r = Q.loc[i]
@@ -376,7 +376,7 @@ def main() -> int:
       "D → C is the effect of position alone. For transition, A → D is the effect of fixing today's threshold "
       "(`TR_AVG_PLAYS`, an average of scoring plays, compared with scoring + playmaking plays) with no other change.")
     a("")
-    a("| Play type | Comparison | Mean |Δ| PC/75 | Max |Δ| PC/75 | League shift per 100 team poss | "
+    a("| Play type | Comparison | Mean |Δ| rPC/75 | Max |Δ| rPC/75 | League shift per 100 team poss | "
       + " | ".join(b[2] for b in BANDS) + " |")
     a("|---|---|---|---|---|" + "---|" * len(BANDS))
     for k in KEYS + ["all"]:
@@ -398,10 +398,10 @@ def main() -> int:
     a("## 5. Rankings")
     a("")
     a(f"Spearman rank correlation of Total PC across qualified players, within season, averaged over seasons. "
-      f"Top-{TOP_N} churn: of the top {TOP_N} by Total PC/g under the first variant, how many move more than "
+      f"Top-{TOP_N} churn: of the top {TOP_N} by Total rPC/g under the first variant, how many move more than "
       f"{CHURN_SPOTS} places / drop out of the top {TOP_N} under the second (mean per season).")
     a("")
-    a("| Comparison | Spearman PC/g | Spearman PC/75 | Top-50 moving > 5 places | Top-50 dropping out |")
+    a("| Comparison | Spearman rPC/g | Spearman rPC/75 | Top-50 moving > 5 places | Top-50 dropping out |")
     a("|---|---|---|---|---|")
     for c1, c2 in (("B", "C"), ("A", "C"), ("A", "B"), ("D", "C")):
         sg, s75, mv, lf = [], [], [], []
@@ -414,7 +414,7 @@ def main() -> int:
     a("")
     a("Per play type (only that play type changed), B vs C:")
     a("")
-    a("| Play type | Spearman PC/75 | Top-50 moving > 5 places | Top-50 dropping out |")
+    a("| Play type | Spearman rPC/75 | Top-50 moving > 5 places | Top-50 dropping out |")
     a("|---|---|---|---|")
     for k in KEYS:
         s75, mv, lf = [], [], []
@@ -431,7 +431,7 @@ def main() -> int:
     # Year-over-year stability
     a("### Year-over-year stability")
     a("")
-    a("Correlation of each variant's Total PC/75 with the same player's next season (Poss ≥ 600 both seasons). "
+    a("Correlation of each variant's Total rPC/75 with the same player's next season (Poss ≥ 600 both seasons). "
       "Higher = more repeatable. Same test used to set PADDING_VOLUME.")
     a("")
     nxt = {s: SEASONS[i + 1] for i, s in enumerate(SEASONS[:-1])}
@@ -439,7 +439,7 @@ def main() -> int:
     pairs = Qn.merge(Q, left_on=["next_season", "PLAYER_ID"], right_on=["season", "PLAYER_ID"], suffixes=("", "_n"))
     a(f"{len(pairs)} consecutive-season pairs.")
     a("")
-    a("| Variant | r (PC/75) | r (PC/g) |")
+    a("| Variant | r (rPC/75) | r (rPC/g) |")
     a("|---|---|---|")
     for v in VARIANTS:
         a(f"| {v} | {pairs[f'pc75_{v}'].corr(pairs[f'pc75_{v}_n']):.4f} | "

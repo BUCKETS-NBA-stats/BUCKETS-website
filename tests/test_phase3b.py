@@ -1,11 +1,11 @@
 """
-Phase 3b diagnostic: HC Playmaking PAB vs CSV On-ball PC/g.
+Phase 3b diagnostic: HC Playmaking PAB vs CSV On-ball rPC/g.
 
 This script computes:
     (ISO + PNRBH + Post-Up + Misc Phase 1b PAB + HC Playmaking PAB) / GP
 
 and prints the top divergences against the known-good 2024-25 season CSV
-column "On-ball PC/g".
+column "On-ball rPC/g".
 
 IMPORTANT — this is NOT a pass/fail validation.
 The HC Playmaking PAB methodology used here differs from whatever was used
@@ -15,17 +15,17 @@ the divergence so that any unintentional regressions become visible.
 
 Known divergence pattern (2024-25):
     - Pure passers (Chris Paul, Tyus Jones, TJ McConnell) show the largest
-      positive deltas: computed On-ball PC/g >> CSV.  Their HC Playmaking PAB
-      values are very large (~3–4 PC/g premium) while the CSV credits them
-      with near-zero On-ball PC/g.
+      positive deltas: computed On-ball rPC/g >> CSV.  Their HC Playmaking PAB
+      values are very large (~3–4 rPC/g premium) while the CSV credits them
+      with near-zero On-ball rPC/g.
     - High-PPPA scorers (Jokic, Haliburton) are also high positive outliers.
     - Some high-volume scorers (Trae Young, Luka) are slight negative outliers
       (computed < CSV by ~0.7–0.8/g).
 
 What cannot be validated here:
-    - On-ball Scoring PC/g and On-ball Playmaking PC/g breakdowns need
+    - On-ball Scoring rPC/g and On-ball Playmaking rPC/g breakdowns need
       Phase 4 (Transition) outputs to build the full denominator.
-    - Floor-raising adjusted PC/g requires Phase 5.
+    - Floor-raising adjusted rPC/g requires Phase 5.
 
 Completeness filter: a player is included only if their primary on-ball slug
 (prballhandler) has GP >= 80% of their total season Games.
@@ -153,9 +153,9 @@ def main() -> int:
 
     # ── Join against CSV ──────────────────────────────────────────────────────
     csv_onball = (
-        df_csv[df_csv["Has data? On-ball"] == True][["_key", "On-ball PC/g"]]
+        df_csv[df_csv["Has data? On-ball"] == True][["_key", "On-ball rPC/g"]]
         .copy()
-        .rename(columns={"On-ball PC/g": "csv_pcpg"})
+        .rename(columns={"On-ball rPC/g": "csv_pcpg"})
         .dropna(subset=["csv_pcpg"])
     )
 
@@ -174,7 +174,7 @@ def main() -> int:
     tested     = len(complete)
     mismatches = complete[complete["diff"] > TOLERANCE_PPG].copy()
 
-    print(f"\n[INFO] On-ball PC/g divergence report (methodology differs from CSV — expected)")
+    print(f"\n[INFO] On-ball rPC/g divergence report (methodology differs from CSV — expected)")
     print(f"       Players with data : {tested}")
     print(f"       Players skipped   : {len(incomplete)}  (incomplete multi-team data)")
     print(f"       Within ±{TOLERANCE_PPG}        : {matched}")

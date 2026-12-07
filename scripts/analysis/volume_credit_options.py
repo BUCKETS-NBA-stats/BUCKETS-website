@@ -247,7 +247,7 @@ def main() -> int:
     a("| **All seven** | " + " | ".join(f"{allr[v]:+.2f}" for v in ("B", "I", "II", "ZL", "ZP")) + " |")
     a("")
 
-    a("## 2. Size of the change per qualified player, Total PC/75")
+    a("## 2. Size of the change per qualified player, Total rPC/75")
     a("")
     a("| Comparison | Mean |Δ| | 90th pct |Δ| | Max |Δ| |")
     a("|---|---|---|---|")
@@ -257,7 +257,7 @@ def main() -> int:
     a("")
 
     # 3. Examples
-    a("## 3. Examples, this play type only (PC/g change vs current)")
+    a("## 3. Examples, this play type only (rPC/g change vs current)")
     a("")
     a("| Player | Season | Play type | Plays | E, league average | E, for position | " +
       " | ".join(NM[v] for v in ("I", "II", "ZL", "ZP")) + " |")
@@ -273,7 +273,7 @@ def main() -> int:
     a("")
 
     # 4. Outliers
-    a("## 4. Outliers: biggest changes vs current, qualified players, Total PC/g")
+    a("## 4. Outliers: biggest changes vs current, qualified players, Total rPC/g")
     a("")
     a("Ranked by the larger change of the two new versions in this play type. Range = the new version with the "
       "5th and 95th percentile share.")
@@ -295,7 +295,7 @@ def main() -> int:
         a("")
 
     # 5. Overall movers in Total PC
-    a("## 5. Biggest overall changes, all seven play types, qualified players (Total PC/75)")
+    a("## 5. Biggest overall changes, all seven play types, qualified players (Total rPC/75)")
     a("")
     for v in ("ZP", "ZL"):
         d = Q[f"pc75_{v}"] - Q["pc75_A"]
@@ -310,7 +310,7 @@ def main() -> int:
         a("")
 
     # 6. Position bands
-    a("## 6. Average change by position, qualified players (Total PC/75)")
+    a("## 6. Average change by position, qualified players (Total rPC/75)")
     a("")
     a("| Band | Players | " + " | ".join(NM[v] for v in ("I", "II", "ZL", "ZP")) + " |")
     a("|---|---|---|---|---|---|")
@@ -321,7 +321,7 @@ def main() -> int:
     a("")
 
     # 7. Stability
-    a("## 7. Year-over-year stability (Total PC/75, Poss ≥ 600 both seasons)")
+    a("## 7. Year-over-year stability (Total rPC/75, Poss ≥ 600 both seasons)")
     a("")
     nxt = {x: cd.SEASONS[i + 1] for i, x in enumerate(cd.SEASONS[:-1])}
     Qn = Q.assign(ns=Q["season"].map(nxt)).dropna(subset=["ns"])

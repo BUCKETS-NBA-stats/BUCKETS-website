@@ -18,13 +18,13 @@ BUCKETS measures how well NBA players create offensive advantages and help their
 
 **Principle 2: measure every advantage against what would have happened otherwise.** The natural flow of a game produces some good shot chances and some poor ones, so scoring 1.0 points per play is very good in some situations and poor in others. To measure the advantage a player created on a given play, we have to estimate what would have happened instead with a random player in their place.
 
-**How the numbers are built.** For every play a player finishes or sets up, we build a baseline. The baseline is our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role. Points Created (PC) is the difference between the actual points that the player scored or set up and that baseline, summed up across all plays:
+**How the numbers are built.** For every play a player finishes or sets up, we build a baseline. The baseline is our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role. Points created (PC) are the points a player scored or set up. Relative points created (rPC) is the difference between those points and that baseline, summed up across all plays:
 
 ```
-PC = plays × (net points per play − baseline points per play)
+rPC = plays × (net points per play − baseline points per play)
 ```
 
-We add up PC across all of a player's plays, scoring and passing, for Total PC, and show it per game, per 36 minutes and per 75 possessions. rORTG is PC per 100 plays.
+We add up rPC across all of a player's plays, scoring and passing, for Total rPC, and show it per game, per 36 minutes and per 75 possessions. rORTG is rPC per 100 plays.
 
 ---
 
@@ -172,7 +172,7 @@ We build the baseline in three steps:
 - **Value of the displaced plays.** We line up on-ball player-seasons from least to most efficient (with luck removed) and assume a team displaces its least efficient options first. Of a team's 57 on-ball plays per 75 (5 × 11.45), the 5th is worth 0.90, the 11th 0.93 and the 30th 0.97; the 37th is about at the on-ball average. (We add the same small amount per possession to every player, 0.06 per 75 in 2024-25, so the volume part nets to zero across the league.)
 - **Missing rows.** As for off-ball (appendix).
 
-The volume part is part of the on-ball baseline. We spread it across his on-ball scoring and passing plays, so Scoring PC + Playmaking PC = Total PC.
+The volume part is part of the on-ball baseline. We spread it across his on-ball scoring and passing plays, so Scoring rPC + Playmaking rPC = Total rPC.
 
 **Example: Trae Young, 33.7 on-ball plays per 75 (2024-25).** Of his 22.3 extra plays, 93% are due to him.
 
@@ -219,9 +219,9 @@ For each rule below, we handle one part of the system differently from the rest.
 | B | We expect the same number of on-ball plays for every position | Same principle, different situation. **Keep** | — |
 | C | We judge every on-ball play against one average for all on-ball plays, rather than one per play type | Same principle, different situation. **Keep** | Passing +2.0, scoring −2.1 points per team game |
 | D | For extra off-ball and transition plays due to the player, we expect the on-ball turnover rate rather than the play type's own | Same principle as for points. **Keep** | — |
-| E | Passer and shooter can both claim the same advantage | No sign of it in team totals. **Keep** | Team PC moves 0.85 per point of team scoring |
+| E | Passer and shooter can both claim the same advantage | No sign of it in team totals. **Keep** | Team rPC moves 0.85 per point of team scoring |
 | F | We pad passing but not scoring | Same principle. **Keep** | — |
-| G | We use xFG only from 2025-26 on | Same measures, better baselines where the data exists. **Keep**; recheck after 2026-27 | Padding typical 0.07 PC/75; passer/shooter split 0.03 |
+| G | We use xFG only from 2025-26 on | Same measures, better baselines where the data exists. **Keep**; recheck after 2026-27 | Padding typical 0.07 rPC/75; passer/shooter split 0.03 |
 | H | We estimate transition passing quality and the half-court/transition split | Data limits. **Keep and document** | — |
 | I | We count off-ball passing as on-ball | Data limit; no clean split in NBA.com data. **Acknowledge as a weakness** | Bigs and connectors |
 
@@ -305,15 +305,15 @@ The one exception: for extra off-ball and transition plays due to the player, we
 
 A spot-up after a pass:
 
-- **The passer's** PC includes the gap between that shot and the on-ball baseline.
+- **The passer's** rPC includes the gap between that shot and the on-ball baseline.
 - **The shooter,** if he's above his expected spot-up volume, also has his baseline lowered: we treat the extra spot-ups due to him as replacing an average on-ball play.
 
-So we may be counting some advantages more than once. To check, we add up player PC by team and compare it with the team's points above the league average for its possessions, over 390 team-seasons from 2013-14 to 2025-26:
+So we may be counting some advantages more than once. To check, we add up player rPC by team and compare it with the team's points above the league average for its possessions, over 390 team-seasons from 2013-14 to 2025-26:
 
-- **Level:** across the league, player PC adds up to within 0.13 points per 100 team possessions of zero in every season.
-- **Spread:** team PC moves 0.85 points for each point of team scoring above average (correlation 0.77). If we counted advantages twice, team PC would spread teams out more than their scoring does, with a slope above 1.
+- **Level:** across the league, player rPC adds up to within 0.13 points per 100 team possessions of zero in every season.
+- **Spread:** team rPC moves 0.85 points for each point of team scoring above average (correlation 0.77). If we counted advantages twice, team rPC would spread teams out more than their scoring does, with a slope above 1.
 
-**No sign of double counting. Keep.** Team PC moves a little less than team scoring: some of what separates teams' offenses doesn't show up in PC.
+**No sign of double counting. Keep.** Team rPC moves a little less than team scoring: some of what separates teams' offenses doesn't show up in rPC.
 
 ### F. Passing is padded, scoring isn't
 
@@ -323,7 +323,7 @@ So we may be counting some advantages more than once. To check, we add up player
 
 From 2025-26 on, we pad passing toward each passer's own shot quality, and split the quality of shots after a pass between passer and shooter. For earlier seasons, we pad toward the league average and judge the shooter against the play-type average.
 
-**Same measures, better baselines where the data exists.** Points per passing play and points per scoring play mean the same thing in every season. Only the baselines differ, and only where the data exists. Typical differences: 0.07 PC/75 for the padding, 0.03 for the split. **Keep**, and recheck the amount of padding and the split at the end of 2026-27, the first full season pair.
+**Same measures, better baselines where the data exists.** Points per passing play and points per scoring play mean the same thing in every season. Only the baselines differ, and only where the data exists. Typical differences: 0.07 rPC/75 for the padding, 0.03 for the split. **Keep**, and recheck the amount of padding and the split at the end of 2026-27, the first full season pair.
 
 ### H. Data limits
 

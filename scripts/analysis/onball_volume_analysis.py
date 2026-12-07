@@ -334,12 +334,12 @@ def main() -> int:
     seasons_c = {s: centring(volume_part(d["n75"].to_numpy(), info.loc[s, "E"], f, info.loc[s, "T"], vfun), d["poss"])
                  for s, d in S.groupby("season")}
     csv = pd.read_csv(os.path.join(REPO_ROOT, "assets", "data", "season", "league-table-2025.csv"))
-    r = r.merge(csv[["Player", "Tm", "Floor raising PC/75", "On-ball PC/75", "Total PC/75 (floor raising adj.)"]],
+    r = r.merge(csv[["Player", "Tm", "Floor raising rPC/75", "On-ball rPC/75", "Total rPC/75 (floor raising adj.)"]],
                 on="Player", how="left")
-    q = r[(r["poss"] >= POSS_MIN) & r["Floor raising PC/75"].notna()].copy()
-    q["d"] = q["vol75"] - q["Floor raising PC/75"]
-    TOT = "Total PC/75 (floor raising adj.)"
-    q["total_new"] = q[TOT] - q["Floor raising PC/75"].fillna(0.0) + q["vol75"]
+    q = r[(r["poss"] >= POSS_MIN) & r["Floor raising rPC/75"].notna()].copy()
+    q["d"] = q["vol75"] - q["Floor raising rPC/75"]
+    TOT = "Total rPC/75 (floor raising adj.)"
+    q["total_new"] = q[TOT] - q["Floor raising rPC/75"].fillna(0.0) + q["vol75"]
     rho = q["total_new"].rank().corr(q[TOT].rank())
 
     # ── Report ──
@@ -472,8 +472,8 @@ def main() -> int:
       "The volume part and measured-curve columns below are centred this way.")
     a("")
     a(f"Qualified players (Poss ≥ {POSS_MIN}), {len(q)}: volume part mean {q['vol75'].mean():+.2f}, SD "
-      f"{q['vol75'].std():.2f} per 75; today's Floor raising PC/75 mean {q['Floor raising PC/75'].mean():+.2f}, "
-      f"SD {q['Floor raising PC/75'].std():.2f}. Correlation {q['vol75'].corr(q['Floor raising PC/75']):.2f}.")
+      f"{q['vol75'].std():.2f} per 75; today's Floor raising rPC/75 mean {q['Floor raising rPC/75'].mean():+.2f}, "
+      f"SD {q['Floor raising rPC/75'].std():.2f}. Correlation {q['vol75'].corr(q['Floor raising rPC/75']):.2f}.")
     a("")
     a("Most of the change comes from how today's curve is built, not from luck removal. The middle column uses "
       "the measured curve, with luck left in, on the same basis (per 75, from the equal share, options counted by possessions). "
@@ -481,28 +481,28 @@ def main() -> int:
       "players, and judged against a higher baseline (the higher of the play type's and the half-court average); "
       "the per-game formula is also applied to per-75 volume.")
     a("")
-    a("| On-ball plays per 75 | Players | Volume part per 75 | Measured curve, same basis | Floor raising PC/75 today |")
+    a("| On-ball plays per 75 | Players | Volume part per 75 | Measured curve, same basis | Floor raising rPC/75 today |")
     a("|---|---|---|---|---|")
     q["bin"] = pd.cut(q["n75"], [0, 5, 10, 15, 20, 25, 30, 100], right=False)
     for b, g in q.groupby("bin", observed=True):
         a(f"| {int(b.left)}–{int(b.right) if b.right < 100 else '+'} | {len(g)} | {g['vol75'].mean():+.2f} | "
-          f"{g['vol75_meas'].mean():+.2f} | {g['Floor raising PC/75'].mean():+.2f} |")
+          f"{g['vol75_meas'].mean():+.2f} | {g['Floor raising rPC/75'].mean():+.2f} |")
     a("")
-    a("| Player | Tm | On-ball plays per 75 | Volume part per 75 | Floor raising PC/75 today | Change |")
+    a("| Player | Tm | On-ball plays per 75 | Volume part per 75 | Floor raising rPC/75 today | Change |")
     a("|---|---|---|---|---|---|")
     show = pd.concat([q.nlargest(10, "n75"), q.nsmallest(5, "n75"), q.nlargest(5, "d"), q.nsmallest(5, "d")])
     show = show[~show.index.duplicated()].sort_values("n75", ascending=False)
     for _, x in show.iterrows():
-        a(f"| {x['Player']} | {x['Tm']} | {x['n75']:.1f} | {x['vol75']:+.2f} | {x['Floor raising PC/75']:+.2f} | "
+        a(f"| {x['Player']} | {x['Tm']} | {x['n75']:.1f} | {x['vol75']:+.2f} | {x['Floor raising rPC/75']:+.2f} | "
           f"{x['d']:+.2f} |")
     a("")
 
-    a(f"**Total PC/75** with today's Floor raising PC swapped for the volume part: SD {q[TOT].std():.2f} today, "
+    a(f"**Total rPC/75** with today's Floor raising PC swapped for the volume part: SD {q[TOT].std():.2f} today, "
       f"{q['total_new'].std():.2f} after; rank correlation {rho:.3f}.")
     a("")
     top = q.nlargest(20, "total_new").copy()
     top["rank_old"] = q[TOT].rank(ascending=False).reindex(top.index).astype(int)
-    a("| Rank | Player | Tm | On-ball plays per 75 | Total PC/75 after | Today | Rank today |")
+    a("| Rank | Player | Tm | On-ball plays per 75 | Total rPC/75 after | Today | Rank today |")
     a("|---|---|---|---|---|---|---|")
     for j, (_, x) in enumerate(top.iterrows(), 1):
         a(f"| {j} | {x['Player']} | {x['Tm']} | {x['n75']:.1f} | {x['total_new']:+.2f} | {x[TOT]:+.2f} | {x['rank_old']} |")

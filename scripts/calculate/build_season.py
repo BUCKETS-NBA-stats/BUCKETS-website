@@ -769,7 +769,7 @@ def phase6_assemble(
     """
     Phase 6: Assemble the final season CSV.
 
-    Joins all phase outputs into one row per player with PRF/Plays/PC
+    Joins all phase outputs into one row per player with PC/Plays/PC
     for every category in /g, /36, /75 formats, plus aggregates,
     the on-ball volume part, creation usage, and Has data? flags.
 
@@ -947,14 +947,14 @@ def phase6_assemble(
         """Build {col_name: Series} for one category's rate columns.
 
         Column order matches the known-good CSV:
-            PRF/g, PRF/36, PRF/75, Plays/g, Plays/36, Plays/75,
-            rORTG, PC/g, PC/36, PC/75
+            PC/g, PC/36, PC/75, Plays/g, Plays/36, Plays/75,
+            rORTG, rPC/g, rPC/36, rPC/75
         """
         rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
                  ("75", poss.clip(lower=1e-9) / 75)]
         out = {}
         for rate, divisor in rates:
-            out[f"{prefix} PRF/{rate}"] = (base[prf_raw] / divisor).where(has_mask)
+            out[f"{prefix} PC/{rate}"] = (base[prf_raw] / divisor).where(has_mask)
         for rate, divisor in rates:
             out[f"{prefix} Plays/{rate}"] = (base[plays_raw] / divisor).where(has_mask)
         out[f"{prefix} rORTG"] = (
@@ -964,7 +964,7 @@ def phase6_assemble(
             .where(has_mask)
         )
         for rate, divisor in rates:
-            out[f"{prefix} PC/{rate}"] = (base[pc_raw] / divisor).where(has_mask)
+            out[f"{prefix} rPC/{rate}"] = (base[pc_raw] / divisor).where(has_mask)
         return out
 
     # Individual playtype flags: an NBA.com row for the play type (zero-play rows added for the
@@ -1001,7 +1001,7 @@ def phase6_assemble(
     cols["Possessions"]  = poss
     cols["Years experience"] = float("nan")
 
-    # Category PRF/Plays/PC/rORTG
+    # Category PC/Plays/rPC/rORTG
     cols.update(cat_cols("On-ball",          "ob_prf",   "ob_plays",  "ob_pc",   has_ob))
     cols.update(cat_cols("Off-ball: Partner", "pt_prf",   "pt_plays",  "pt_pc",   has_pt))
     cols.update(cat_cols("Off-ball: Space",   "sp_prf",   "sp_plays",  "sp_pc",   has_sp))
@@ -1053,9 +1053,9 @@ def phase6_assemble(
     _ob_rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
                  ("75", poss.clip(lower=1e-9) / 75)]
     for rate, divisor in _ob_rates:
-        cols[f"On-ball Scoring PC/{rate}"] = (ob_sc_pab / divisor).where(has_ob)
+        cols[f"On-ball Scoring rPC/{rate}"] = (ob_sc_pab / divisor).where(has_ob)
     for rate, divisor in _ob_rates:
-        cols[f"On-ball Playmaking PC/{rate}"] = (ob_pm_pab / divisor).where(has_ob)
+        cols[f"On-ball Playmaking rPC/{rate}"] = (ob_pm_pab / divisor).where(has_ob)
 
     # Has data? flags
     cols["Has data? All"]             = has_all_cat
@@ -1264,7 +1264,7 @@ def main() -> int:
     pc_range = pt4["points_created"]
     checksum = (pt4["scoring_points_created"] + pt4["playmaking_points_created"] - pt4["points_created"]).abs().max()
     print(f"[OK]   Phase 4: {len(pt4)} players  "
-          f"PC range [{pc_range.min():.1f}, {pc_range.max():.1f}]  "
+          f"rPC range [{pc_range.min():.1f}, {pc_range.max():.1f}]  "
           f"checksum max={checksum:.4f}")
     print("[OK] Phase 4 complete.")
 

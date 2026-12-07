@@ -341,7 +341,7 @@ def main() -> int:
 
     sc = ["makes", "att", "per_att", "own", "from_passers", "change75"]
     sh_h = ["Assisted makes", "Est. attempts", "Quality per attempt", "His own part", "Passers' part",
-            "Change, PC/75"]
+            "Change, rPC/75"]
     sf = ["{:.0f}", "{:.0f}", "{:+.3f}", "{:+.3f}", "{:+.3f}", "{:+.2f}"]
     big_s = qs[qs["makes"] >= 100]
     w("**Shooters with the best shots from passes** (100+ assisted makes)")
@@ -355,7 +355,7 @@ def main() -> int:
     tbl(pd.concat([qs.nsmallest(8, "change75"), qs.nlargest(8, "change75")]), sc, sh_h, sf)
 
     pc = ["makes", "att", "own", "shooters_part", "change75"]
-    ph = ["Assisted makes", "Est. attempts", "His own part", "Shooters' part", "Change, PC/75 (approx.)"]
+    ph = ["Assisted makes", "Est. attempts", "His own part", "Shooters' part", "Change, rPC/75 (approx.)"]
     pf = ["{:.0f}", "{:.0f}", "{:+.3f}", "{:+.3f}", "{:+.2f}"]
     big_p = qp[qp["makes"] >= 100]
     w("**Passers: largest own parts** (100+ assisted makes)")

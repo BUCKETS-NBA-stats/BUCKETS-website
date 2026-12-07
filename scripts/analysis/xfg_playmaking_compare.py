@@ -1,7 +1,7 @@
 """
 scripts/analysis/xfg_playmaking_compare.py
 
-Playmaking PC/75 leaders and laggards under two ways of padding PPPA, side by side, for seasons
+Playmaking rPC/75 leaders and laggards under two ways of padding PPPA, side by side, for seasons
 with NBA.com per-shot xFG:
 
   - League average: actual PPPA padded with 400 plays at the league average (the pipeline today).
@@ -40,7 +40,7 @@ K_LEAGUE = 400
 K_XFG = 600
 POSS_MIN = 600
 N = 25
-PC = "Playmaking PC/75"
+PC = "Playmaking rPC/75"
 
 
 def run_build(season: str, out_path: str, league_average: bool) -> pd.DataFrame:
@@ -70,7 +70,7 @@ def side_by_side(a: pd.DataFrame, b: pd.DataFrame, top: bool) -> list[str]:
     rb = b.sort_values(PC, ascending=not top).head(N)
     rank_a = a[PC].rank(ascending=False, method="min").astype(int)
     rank_b = b[PC].rank(ascending=False, method="min").astype(int)
-    out = ["| | League average, 400 plays | PC/75 | Rank with shot quality | | Shot quality, 600 plays | PC/75 | "
+    out = ["| | League average, 400 plays | rPC/75 | Rank with shot quality | | Shot quality, 600 plays | rPC/75 | "
            "Rank with league average |",
            "|---|---|---|---|---|---|---|---|"]
     for (ia, x), (ib, y) in zip(ra.iterrows(), rb.iterrows()):
@@ -80,7 +80,7 @@ def side_by_side(a: pd.DataFrame, b: pd.DataFrame, top: bool) -> list[str]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Playmaking PC/75 lists: league-average vs shot-quality padding.")
+    ap = argparse.ArgumentParser(description="Playmaking rPC/75 lists: league-average vs shot-quality padding.")
     ap.add_argument("--seasons", nargs="+", default=["2025-26", "2026-27"])
     args = ap.parse_args()
     os.makedirs(SCRATCH, exist_ok=True)
@@ -122,7 +122,7 @@ def main() -> int:
         a(f"## {season}")
         a("")
         a(f"{len(A)} players with Poss ≥ {POSS_MIN}. xFG from {n_games} games. Change from league-average to "
-          f"shot-quality padding: typical {d.abs().mean():.2f} PC/75, largest {d.abs().max():.2f}; "
+          f"shot-quality padding: typical {d.abs().mean():.2f} rPC/75, largest {d.abs().max():.2f}; "
           f"{int((A[PC].rank(ascending=False) - B[PC].rank(ascending=False)).abs().gt(25).sum())} players move "
           "more than 25 places.")
         a("")

@@ -148,24 +148,24 @@
 								</tr>
 								<tr>
 									<!-- Total group -->
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
-									<th title="Points Responsible For: Total scored and assisted points including FT" class="unit-prf" data-base="PRF">PRF/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
 									<th title="Relative Offensive Rating: Points per 100 plays above baseline">rORTG</th>
 									<!-- On-ball group -->
-									<th title="Points Responsible For: Total scored and assisted points including FT" class="unit-prf" data-base="PRF">PRF/g</th>
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
 									<!-- Off-ball: Partner -->
-									<th title="Points Responsible For: Total scored and assisted points including FT" class="unit-prf" data-base="PRF">PRF/g</th>
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
 									<!-- Off-ball: Space -->
-									<th title="Points Responsible For: Total scored and assisted points including FT" class="unit-prf" data-base="PRF">PRF/g</th>
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
 									<!-- Off-ball: Crash -->
-									<th ctitle="Points Responsible For: Total scored and assisted points including FT" lass="unit-prf" data-base="PRF">PRF/g</th>
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
 									<!-- Transition group -->
-									<th title="Points Responsible For: Total scored and assisted points including FT" class="unit-prf" data-base="PRF">PRF/g</th>
-									<th title="Points Created: Total points added vs baseline efficiency" class="unit-pc" data-base="PC">PC/g</th>
+									<th title="Points created: total scored and assisted points including FT" class="unit-prf" data-base="PC">PC/g</th>
+									<th title="Relative points created: points added vs. baseline efficiency" class="unit-pc" data-base="rPC">rPC/g</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -187,38 +187,38 @@
 						
 						// Dynamic keys for Total, On-ball, and Transition groups
 						function convertUnitToPCUnit(unit) {
-							if (unit === "per game") return "PC/g";
-							if (unit === "per 36 minutes") return "PC/36";
-							if (unit === "per 75 possessions") return "PC/75";
+							if (unit === "per game") return "rPC/g";
+							if (unit === "per 36 minutes") return "rPC/36";
+							if (unit === "per 75 possessions") return "rPC/75";
 						}
 						
 						function getCurrentPCKeys() {
 							var pcUnit = convertUnitToPCUnit(currentUnit);
-							if (pcUnit === "PC/g") {
+							if (pcUnit === "rPC/g") {
 								return [
-									'Total PC/g',
-									'On-ball PC/g',
-									'Transition PC/g'
+									'Total rPC/g',
+									'On-ball rPC/g',
+									'Transition rPC/g'
 								];
-							} else if (pcUnit === "PC/36") {
+							} else if (pcUnit === "rPC/36") {
 								return [
-									'Total PC/36',
-									'On-ball PC/36',
-									'Transition PC/36'
+									'Total rPC/36',
+									'On-ball rPC/36',
+									'Transition rPC/36'
 								];
-							} else if (pcUnit === "PC/75") {
+							} else if (pcUnit === "rPC/75") {
 								return [
-									'Total PC/75',
-									'On-ball PC/75',
-									'Transition PC/75'
+									'Total rPC/75',
+									'On-ball rPC/75',
+									'Transition rPC/75'
 								];
 							}
 						}
 						
 						function convertUnitToPRFUnit(unit) {
-							if (unit === "per game") return "PRF/g";
-							if (unit === "per 36 minutes") return "PRF/36";
-							if (unit === "per 75 possessions") return "PRF/75";
+							if (unit === "per game") return "PC/g";
+							if (unit === "per 36 minutes") return "PC/36";
+							if (unit === "per 75 possessions") return "PC/75";
 						}
 						
 						function getCurrentPRFKeys() {
@@ -243,19 +243,19 @@
 							const formattedData = filteredData.map(row => [
 								row['Player'],                           // col0: Player
 								row['Games'],                            // col1: G (Games)
-								row[pcKeys[0]],                          // col2: Total PC/g
-								row[prfKeys[0]],                         // col3: Total PRF/g
+								row[pcKeys[0]],                          // col2: Total rPC/g
+								row[prfKeys[0]],                         // col3: Total PC/g
 								row['Total rORTG'],                      // col4: Total rORTG
-								row[prfKeys[1]],                         // col5: On-ball PRF/g
-								row[pcKeys[1]],                          // col6: On-ball PC/g
-								row['Off-ball: Partner PRF/g'],          // col7: Off-ball: Partner PRF/g
-								row['Off-ball: Partner PC/g'],           // col8: Off-ball: Partner PC/g
-								row['Off-ball: Space PRF/g'],            // col9: Off-ball: Space PRF/g
-								row['Off-ball: Space PC/g'],             // col10: Off-ball: Space PC/g
-								row['Off-ball: Crash PRF/g'],            // col11: Off-ball: Crash PRF/g
-								row['Off-ball: Crash PC/g'],             // col12: Off-ball: Crash PC/g
-								row[prfKeys[2]],                         // col13: Transition PRF/g
-								row[pcKeys[2]]                           // col14: Transition PC/g
+								row[prfKeys[1]],                         // col5: On-ball PC/g
+								row[pcKeys[1]],                          // col6: On-ball rPC/g
+								row['Off-ball: Partner PC/g'],          // col7: Off-ball: Partner PC/g
+								row['Off-ball: Partner rPC/g'],           // col8: Off-ball: Partner rPC/g
+								row['Off-ball: Space PC/g'],            // col9: Off-ball: Space PC/g
+								row['Off-ball: Space rPC/g'],             // col10: Off-ball: Space rPC/g
+								row['Off-ball: Crash PC/g'],            // col11: Off-ball: Crash PC/g
+								row['Off-ball: Crash rPC/g'],             // col12: Off-ball: Crash rPC/g
+								row[prfKeys[2]],                         // col13: Transition PC/g
+								row[pcKeys[2]]                           // col14: Transition rPC/g
 							]);
 							
 							table.clear();
@@ -269,7 +269,7 @@
 							var pcKeys = getCurrentPCKeys();
 							const totalPlaysKey = 'Possessions';
 							
-							// Dynamic PRF columns
+							// Dynamic PC columns
 							prfKeys.forEach((key, i) => {
 								const columnValues = data.map(row => parseFloat(row[key])).filter(v => !isNaN(v));
 								if (columnValues.length > 0) {
@@ -280,7 +280,7 @@
 								}
 							});
 							
-							// Dynamic PC columns
+							// Dynamic rPC columns
 							pcKeys.forEach((key, i) => {
 								const columnValues = data.filter(row => {
 									const totalPlays = parseFloat(row[totalPlaysKey]);
@@ -295,13 +295,13 @@
 							});
 							
 							// Static off-ball columns
-							['Off-ball: Partner PRF/g', 'Off-ball: Partner PC/g',
-							 'Off-ball: Space PRF/g', 'Off-ball: Space PC/g',
-							 'Off-ball: Crash PRF/g', 'Off-ball: Crash PC/g'
+							['Off-ball: Partner PC/g', 'Off-ball: Partner rPC/g',
+							 'Off-ball: Space PC/g', 'Off-ball: Space rPC/g',
+							 'Off-ball: Crash PC/g', 'Off-ball: Crash rPC/g'
 							].forEach(function(key) {
 								const values = data.map(row => parseFloat(row[key])).filter(v => !isNaN(v));
 								if (values.length > 0) {
-									if (key.includes("PRF")) {
+									if (key.includes(" PC/")) {
 										prfMinMax[key] = { min: Math.min(...values), max: Math.max(...values) };
 									} else {
 										pcMinMax[key] = { min: Math.min(...values), max: Math.max(...values) };
@@ -321,21 +321,21 @@
 								};
 							}
 							
-							console.log("PRF MinMax:", prfMinMax);
-							console.log("PC MinMax:", pcMinMax);
+							console.log("PC MinMax:", prfMinMax);
+							console.log("rPC MinMax:", pcMinMax);
 							console.log("rORTG MinMax:", rortgMinMax);
 						}
 						
 						const tableToCsvMap = {
 							prf: [
-								'Total PRF/g',
-								'On-ball PRF/g',
-								'Transition PRF/g'
-							],
-							pc: [
 								'Total PC/g',
 								'On-ball PC/g',
 								'Transition PC/g'
+							],
+							pc: [
+								'Total rPC/g',
+								'On-ball rPC/g',
+								'Transition rPC/g'
 							],
 							rortg: [
 								'Total rORTG'
@@ -432,7 +432,7 @@
 										}
 									},
 									{
-										// Dynamic PC columns: indices 2, 6, 14
+										// Dynamic rPC columns: indices 2, 6, 14
 										targets: [2, 6, 14],
 										render: function (data, type, row) {
 											if (!data || isNaN(data)) return '';
@@ -440,7 +440,7 @@
 										}
 									},
 									{
-										// Dynamic PRF columns: indices 3, 5, 13
+										// Dynamic PC columns: indices 3, 5, 13
 										targets: [3, 5, 13],
 										render: function (data, type, row) {
 											if (!data || isNaN(data)) return '';
@@ -457,7 +457,7 @@
 										}
 									},
 									{
-										// Static off-ball PC columns: indices 8, 10, 12
+										// Static off-ball rPC columns: indices 8, 10, 12
 										targets: [8, 10, 12],
 										render: function (data, type, row) {
 											if (!data || isNaN(data)) return '';
@@ -465,7 +465,7 @@
 										}
 									},
 									{
-										// Static off-ball PRF columns: indices 7, 9, 11
+										// Static off-ball PC columns: indices 7, 9, 11
 										targets: [7, 9, 11],
 										render: function (data, type, row) {
 											if (!data || isNaN(data)) return '';
@@ -490,7 +490,7 @@
 										return luminance > 0.5 ? '#3d4449' : '#f5f5f5';
 									}
 									
-									// Dynamic PC columns: indices 2 (Total), 6 (On-ball), 14 (Transition)
+									// Dynamic rPC columns: indices 2 (Total), 6 (On-ball), 14 (Transition)
 									var dynamicPCIndices = [2, 6, 14];
 									var dynamicPCKeys = [ getCurrentPCKeys()[0], getCurrentPCKeys()[1], getCurrentPCKeys()[2] ];
 									dynamicPCIndices.forEach(function(index, i) {
@@ -503,7 +503,7 @@
 										}
 									});
 									
-									// Dynamic PRF columns: indices 3 (Total), 5 (On-ball), 13 (Transition)
+									// Dynamic PC columns: indices 3 (Total), 5 (On-ball), 13 (Transition)
 									var dynamicPRFIndices = [3, 5, 13];
 									var dynamicPRFKeys = [ getCurrentPRFKeys()[0], getCurrentPRFKeys()[1], getCurrentPRFKeys()[2] ];
 									dynamicPRFIndices.forEach(function(index, i) {
@@ -525,9 +525,9 @@
 										$('td', row).eq(4).css({ 'background-color': rortgColor, 'color': textColor });
 									}
 									
-									// Static off-ball: Partner (PRF at 7, PC at 8)
-									var offballPartnerPRFKey = 'Off-ball: Partner PRF/g';
-									var offballPartnerPCKey = 'Off-ball: Partner PC/g';
+									// Static off-ball: Partner (PC at 7, rPC at 8)
+									var offballPartnerPRFKey = 'Off-ball: Partner PC/g';
+									var offballPartnerPCKey = 'Off-ball: Partner rPC/g';
 									var valuePRF = parseFloat(rowData[7]);
 									if (prfMinMax[offballPartnerPRFKey]) {
 										var colorPRF = getGradientColor(valuePRF, prfMinMax[offballPartnerPRFKey].min, prfMinMax[offballPartnerPRFKey].max, '#ffffff', '#006622');
@@ -541,9 +541,9 @@
 										$('td', row).eq(8).css({ 'background-color': colorPC, 'color': textColorPC });
 									}
 									
-									// Static off-ball: Space (PRF at 9, PC at 10)
-									var offballSpacePRFKey = 'Off-ball: Space PRF/g';
-									var offballSpacePCKey = 'Off-ball: Space PC/g';
+									// Static off-ball: Space (PC at 9, rPC at 10)
+									var offballSpacePRFKey = 'Off-ball: Space PC/g';
+									var offballSpacePCKey = 'Off-ball: Space rPC/g';
 									var valuePRF2 = parseFloat(rowData[9]);
 									if (prfMinMax[offballSpacePRFKey]) {
 										var colorPRF2 = getGradientColor(valuePRF2, prfMinMax[offballSpacePRFKey].min, prfMinMax[offballSpacePRFKey].max, '#ffffff', '#006622');
@@ -557,9 +557,9 @@
 										$('td', row).eq(10).css({ 'background-color': colorPC2, 'color': textColorPC2 });
 									}
 									
-									// Static off-ball: Crash (PRF at 11, PC at 12)
-									var offballCrashPRFKey = 'Off-ball: Crash PRF/g';
-									var offballCrashPCKey = 'Off-ball: Crash PC/g';
+									// Static off-ball: Crash (PC at 11, rPC at 12)
+									var offballCrashPRFKey = 'Off-ball: Crash PC/g';
+									var offballCrashPCKey = 'Off-ball: Crash rPC/g';
 									var valuePRF3 = parseFloat(rowData[11]);
 									if (prfMinMax[offballCrashPRFKey]) {
 										var colorPRF3 = getGradientColor(valuePRF3, prfMinMax[offballCrashPRFKey].min, prfMinMax[offballCrashPRFKey].max, '#ffffff', '#006622');

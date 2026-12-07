@@ -3,7 +3,7 @@ Phase 1b regression test: off-ball scoring PAB (Points Created).
 
 Validates that computed PAB/g for the three pure off-ball categories
 (Partner, Space, Crash) match the known-good 2024-25 season CSV within
-±0.15 PC/game.
+±0.15 rPC/game.
 
 Off-ball categories are the only ones validatable at Phase 1b because:
     Off-ball: Partner = Roll and Pop + Handoff PAB (no playmaking component)
@@ -11,7 +11,7 @@ Off-ball categories are the only ones validatable at Phase 1b because:
     Off-ball: Crash   = Open Rim + Putbacks PAB    (no playmaking component)
 
 On-ball categories (ISO, PNRBH, Post-Up, Misc) cannot be validated here
-because their CSV "PC/g" column includes HC Playmaking PAB added in Phase 3b.
+because their CSV "rPC/g" column includes HC Playmaking PAB added in Phase 3b.
 
 Same completeness filter as Phase 1a: skip players whose primary-slug GP
 is less than 80% of their total season Games (multi-team data gaps).
@@ -55,21 +55,21 @@ CATEGORY_TESTS = [
         "name":         "Off-ball: Partner",
         "slugs":        ["prrollman", "handoff"],
         "primary_slug": "prrollman",
-        "csv_pc_col":   "Off-ball: Partner PC/g",
+        "csv_pc_col":   "Off-ball: Partner rPC/g",
         "csv_has_col":  "Has data? Off-ball: Partner",
     },
     {
         "name":         "Off-ball: Space",
         "slugs":        ["spotup", "offscreen"],
         "primary_slug": "spotup",
-        "csv_pc_col":   "Off-ball: Space PC/g",
+        "csv_pc_col":   "Off-ball: Space rPC/g",
         "csv_has_col":  "Has data? Off-ball: Space",
     },
     {
         "name":         "Off-ball: Crash",
         "slugs":        ["cut", "offrebound"],
         "primary_slug": "cut",
-        "csv_pc_col":   "Off-ball: Crash PC/g",
+        "csv_pc_col":   "Off-ball: Crash rPC/g",
         "csv_has_col":  "Has data? Off-ball: Crash",
     },
 ]

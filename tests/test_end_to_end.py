@@ -46,19 +46,19 @@ HAS_DATA_COLS = [
 
 # Category metric cols that should be blank when "Has data?" is False
 CATEGORY_GATE = {
-    "Has data? On-ball":          ["On-ball PRF/g", "On-ball Plays/g", "On-ball PC/g", "On-ball rORTG"],
-    "Has data? Off-ball: Partner":["Off-ball: Partner PRF/g", "Off-ball: Partner Plays/g",
-                                   "Off-ball: Partner PC/g", "Off-ball: Partner rORTG"],
-    "Has data? Off-ball: Space":  ["Off-ball: Space PRF/g", "Off-ball: Space Plays/g",
-                                   "Off-ball: Space PC/g", "Off-ball: Space rORTG"],
-    "Has data? Off-ball: Crash":  ["Off-ball: Crash PRF/g", "Off-ball: Crash Plays/g",
-                                   "Off-ball: Crash PC/g", "Off-ball: Crash rORTG"],
-    "Has data? Transition":       ["Transition PRF/g", "Transition Plays/g",
-                                   "Transition PC/g", "Transition rORTG"],
+    "Has data? On-ball":          ["On-ball PC/g", "On-ball Plays/g", "On-ball rPC/g", "On-ball rORTG"],
+    "Has data? Off-ball: Partner":["Off-ball: Partner PC/g", "Off-ball: Partner Plays/g",
+                                   "Off-ball: Partner rPC/g", "Off-ball: Partner rORTG"],
+    "Has data? Off-ball: Space":  ["Off-ball: Space PC/g", "Off-ball: Space Plays/g",
+                                   "Off-ball: Space rPC/g", "Off-ball: Space rORTG"],
+    "Has data? Off-ball: Crash":  ["Off-ball: Crash PC/g", "Off-ball: Crash Plays/g",
+                                   "Off-ball: Crash rPC/g", "Off-ball: Crash rORTG"],
+    "Has data? Transition":       ["Transition PC/g", "Transition Plays/g",
+                                   "Transition rPC/g", "Transition rORTG"],
 }
 
 ANY_CAT_METRIC_COLS = [
-    "Total PRF/g", "Total Plays/g", "Total PC/g", "Scoring PC/g", "Playmaking PC/g",
+    "Total PC/g", "Total Plays/g", "Total rPC/g", "Scoring rPC/g", "Playmaking rPC/g",
 ]
 
 
@@ -241,14 +241,14 @@ for season, yr in SEASONS:
     )
     df_all_cats = df[has_all_cats]
 
-    # 2a. Total PRF/g = sum of category PRF/g
-    max_e, n, rows = identity_check(df_all_cats, "Total PRF/g",
-        ["On-ball PRF/g", "Off-ball: Partner PRF/g", "Off-ball: Space PRF/g",
-         "Off-ball: Crash PRF/g", "Transition PRF/g"],
+    # 2a. Total PC/g = sum of category PC/g
+    max_e, n, rows = identity_check(df_all_cats, "Total PC/g",
+        ["On-ball PC/g", "Off-ball: Partner PC/g", "Off-ball: Space PC/g",
+         "Off-ball: Crash PC/g", "Transition PC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2a", f"{season} Total PRF/g = Σ category PRF/g",
+    run_check("2", "2a", f"{season} Total PC/g = Σ category PC/g",
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Total PRF/g"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "Total PC/g"]) if n else ""))
 
     # 2b. Total Plays/g = sum of category Plays/g
     max_e, n, rows = identity_check(df_all_cats, "Total Plays/g",
@@ -259,24 +259,24 @@ for season, yr in SEASONS:
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
                   "\n" + fmt_failures(rows, ["Player", "Total Plays/g"]) if n else ""))
 
-    # 2c. Total PC/g = sum of category PC/g
-    max_e, n, rows = identity_check(df_all_cats, "Total PC/g",
-        ["On-ball PC/g", "Off-ball: Partner PC/g", "Off-ball: Space PC/g",
-         "Off-ball: Crash PC/g", "Transition PC/g"],
+    # 2c. Total rPC/g = sum of category rPC/g
+    max_e, n, rows = identity_check(df_all_cats, "Total rPC/g",
+        ["On-ball rPC/g", "Off-ball: Partner rPC/g", "Off-ball: Space rPC/g",
+         "Off-ball: Crash rPC/g", "Transition rPC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2c", f"{season} Total PC/g = Σ category PC/g",
+    run_check("2", "2c", f"{season} Total rPC/g = Σ category rPC/g",
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Total PC/g"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "Total rPC/g"]) if n else ""))
 
     df_ob = df[df.get("Has data? On-ball", pd.Series("", index=df.index)) == "True"]
 
-    # 2d. Total PC/g = Scoring PC/g + Playmaking PC/g (blank counts as 0)
-    max_e, n, rows = identity_check(df, "Total PC/g",
-        ["Scoring PC/g", "Playmaking PC/g"],
+    # 2d. Total rPC/g = Scoring rPC/g + Playmaking rPC/g (blank counts as 0)
+    max_e, n, rows = identity_check(df, "Total rPC/g",
+        ["Scoring rPC/g", "Playmaking rPC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2d", f"{season} Total PC/g = Scoring + Playmaking",
+    run_check("2", "2d", f"{season} Total rPC/g = Scoring + Playmaking",
               n == 0, f"max_err={max_e:.6f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Scoring PC/g", "Playmaking PC/g", "Total PC/g"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "Scoring rPC/g", "Playmaking rPC/g", "Total rPC/g"]) if n else ""))
 
     # 2g–2i. Half court = On-ball + Partner + Space + Crash
     # Only check rows where all 4 HC category flags are True
@@ -287,7 +287,7 @@ for season, yr in SEASONS:
         (df.get("Has data? Off-ball: Crash",   pd.Series("", index=df.index)) == "True")
     )
     df_all_hc = df[has_all_hc]
-    for metric, label in [("PRF/g", "2g"), ("Plays/g", "2h"), ("PC/g", "2i")]:
+    for metric, label in [("PC/g", "2g"), ("Plays/g", "2h"), ("rPC/g", "2i")]:
         max_e, n, rows = identity_check(df_all_hc, f"Half court {metric}",
             [f"On-ball {metric}", f"Off-ball: Partner {metric}",
              f"Off-ball: Space {metric}", f"Off-ball: Crash {metric}"],
@@ -304,7 +304,7 @@ for season, yr in SEASONS:
         (df.get("Has data? Off-ball: Crash",   pd.Series("", index=df.index)) == "True")
     )
     df_all_ob = df[has_all_ob]
-    for metric, label in [("PRF/g", "2j"), ("Plays/g", "2k"), ("PC/g", "2l")]:
+    for metric, label in [("PC/g", "2j"), ("Plays/g", "2k"), ("rPC/g", "2l")]:
         max_e, n, rows = identity_check(df_all_ob, f"Off-ball {metric}",
             [f"Off-ball: Partner {metric}", f"Off-ball: Space {metric}",
              f"Off-ball: Crash {metric}"],
@@ -313,14 +313,14 @@ for season, yr in SEASONS:
                   n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
                       "\n" + fmt_failures(rows, ["Player"]) if n else ""))
 
-    # 2m. On-ball PC/g = On-ball Scoring PC/g + On-ball Playmaking PC/g
+    # 2m. On-ball rPC/g = On-ball Scoring rPC/g + On-ball Playmaking rPC/g
     # Only check rows where has_ob = True
-    max_e, n, rows = identity_check(df_ob, "On-ball PC/g",
-        ["On-ball Scoring PC/g", "On-ball Playmaking PC/g"],
+    max_e, n, rows = identity_check(df_ob, "On-ball rPC/g",
+        ["On-ball Scoring rPC/g", "On-ball Playmaking rPC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2m", f"{season} On-ball PC/g = Scoring + Playmaking",
+    run_check("2", "2m", f"{season} On-ball rPC/g = Scoring + Playmaking",
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "On-ball PC/g", "On-ball Scoring PC/g", "On-ball Playmaking PC/g"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "On-ball rPC/g", "On-ball Scoring rPC/g", "On-ball Playmaking rPC/g"]) if n else ""))
 
 # 2n–2q: 2024-25 only, require pipeline intermediates
 print("  [2n-2q] Loading pipeline intermediates for 2024-25...", end=" ", flush=True)
@@ -414,11 +414,11 @@ _tr_pm = _pt3b.set_index("PLAYER_ID")[["est_tr_pm_pts", "est_tr_pm_plays_final"]
 _tr_pm_pts   = _tr_pm["est_tr_pm_pts"]
 _tr_pm_plays = _tr_pm["est_tr_pm_plays_final"]
 
-# 2n. On-ball PRF/g * Games = OB scoring PTS + HC playmaking PTS
+# 2n. On-ball PC/g * Games = OB scoring PTS + HC playmaking PTS
 intermediate_identity_check(
     "2n",
-    "On-ball PRF/g * Games = OB scoring PTS + HC playmaking PTS",
-    "On-ball PRF/g",
+    "On-ball PC/g * Games = OB scoring PTS + HC playmaking PTS",
+    "On-ball PC/g",
     _ob_sc_pts.add(_hc_pm_pts, fill_value=0.0),
     "Has data? On-ball",
 )
@@ -432,11 +432,11 @@ intermediate_identity_check(
     "Has data? On-ball",
 )
 
-# 2p. Transition PRF/g * Games = TR scoring PTS + TR playmaking PTS
+# 2p. Transition PC/g * Games = TR scoring PTS + TR playmaking PTS
 intermediate_identity_check(
     "2p",
-    "Transition PRF/g * Games = TR scoring PTS + TR playmaking PTS",
-    "Transition PRF/g",
+    "Transition PC/g * Games = TR scoring PTS + TR playmaking PTS",
+    "Transition PC/g",
     _tr_sc_pts.add(_tr_pm_pts, fill_value=0.0),
     "Has data? Transition",
 )
@@ -479,7 +479,7 @@ _err = (_sums["plays"] - _sums["expected"]).abs().max()
 run_check("2", "2t", f"{PRIMARY_SEASON} expected plays sum to actual plays per play type", _err < 1e-6,
           f"max |sum plays - sum expected| = {_err:.2e}")
 
-# 2u. Group PC/g * Games = sum over its play types of (pts + penalty * TOVs) - net baseline,
+# 2u. Group rPC/g * Games = sum over its play types of (pts + penalty * TOVs) - net baseline,
 #     net baseline = (n - x) * play-type net average + x * on-ball net average, x = share * (n - E),
 #     net = points per scoring play + penalty * TOVs per scoring play; missing rows count as zero plays
 def _group_pc(slugs):
@@ -502,8 +502,8 @@ def _group_pc(slugs):
 for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscreen"], "Has data? Off-ball: Space"),
                                   ("2v", "Off-ball: Partner", ["prrollman", "handoff"], "Has data? Off-ball: Partner"),
                                   ("2w", "Off-ball: Crash", ["cut", "offrebound"], "Has data? Off-ball: Crash")):
-    intermediate_identity_check(_cid, f"{_col} PC/g * Games = sum of play-type PC with volume credit",
-                                f"{_col} PC/g", _group_pc(_slugs), _flag)
+    intermediate_identity_check(_cid, f"{_col} rPC/g * Games = sum of play-type PC with volume credit",
+                                f"{_col} rPC/g", _group_pc(_slugs), _flag)
 
 # 2za. League PC nets to zero within each category, every season: each play type is judged against
 #      its own league average, and on-ball plays against the on-ball average. On-ball keeps a small
@@ -514,7 +514,7 @@ _net_fail = []
 for _s, _df in season_dfs.items():
     _tg = 30 * f(_df, "Games").max()
     for _c, _tol in _NET_TOL.items():
-        _v = float((f(_df, f"{_c} PC/g") * f(_df, "Games")).sum()) / _tg
+        _v = float((f(_df, f"{_c} rPC/g") * f(_df, "Games")).sum()) / _tg
         if abs(_v) > _tol:
             _net_fail.append(f"{_s} {_c} {_v:+.3f} per team game (tol {_tol})")
 run_check("2", "2za", "League PC nets to zero per category (points per team game), all seasons",
@@ -619,13 +619,13 @@ for season, yr in SEASONS:
 
         # Build column names: some prefixes have special PC column names
         if prefix == "Total":
-            pg_col  = "Total PC/g"
-            p36_col = "Total PC/36"
-            p75_col = "Total PC/75"
+            pg_col  = "Total rPC/g"
+            p36_col = "Total rPC/36"
+            p75_col = "Total rPC/75"
         else:
-            pg_col  = f"{prefix} PC/g"
-            p36_col = f"{prefix} PC/36"
-            p75_col = f"{prefix} PC/75"
+            pg_col  = f"{prefix} rPC/g"
+            p36_col = f"{prefix} rPC/36"
+            p75_col = f"{prefix} rPC/75"
 
         plays_g   = f"{prefix} Plays/g"
         rortg_col = f"{prefix} rORTG"
@@ -648,7 +648,7 @@ for season, yr in SEASONS:
             run_check("3", "3a", f"{season} {prefix} {rate} consistency",
                       n_fail == 0, f"max_err={max_e:.4f}, n_fail={n_fail}" if n_fail else "")
 
-        # 3b. rORTG = 100 * PC/g / Plays/g
+        # 3b. rORTG = 100 * rPC/g / Plays/g
         if rortg_col in dff.columns and plays_g in dff.columns:
             pg_v    = f(dff, pg_col)
             plays_v = f(dff, plays_g)
@@ -658,7 +658,7 @@ for season, yr in SEASONS:
             mask     = gate & pg_v.notna() & plays_v.notna() & rortg_v.notna() & (plays_v > 0)
             max_e    = float(err[mask].max()) if mask.sum() > 0 else 0.0
             n_fail   = int((err[mask] > RORTG_TOL).sum())
-            run_check("3", "3b", f"{season} {prefix} rORTG = 100*PC/Plays",
+            run_check("3", "3b", f"{season} {prefix} rORTG = 100*rPC/Plays",
                       n_fail == 0, f"max_err={max_e:.4f}, n_fail={n_fail}" if n_fail else "")
 
 
@@ -739,9 +739,9 @@ def range_check(col: str, lo: float, hi: float, label: str) -> None:
         details = "; ".join(parts)
     run_check("5", "5_range", label, ok, details)
 
-range_check("Total PC/g",                       -5,  12,  "5a Total PC/g in [-5, 12]")
-range_check("Scoring PC/g",                     -5,   6,  "5b Scoring PC/g in [-5, 6]")
-range_check("Playmaking PC/g",                  -3,   6,  "5c Playmaking PC/g in [-3, 6]")
+range_check("Total rPC/g",                       -5,  12,  "5a Total rPC/g in [-5, 12]")
+range_check("Scoring rPC/g",                     -5,   6,  "5b Scoring rPC/g in [-5, 6]")
+range_check("Playmaking rPC/g",                  -3,   6,  "5c Playmaking rPC/g in [-3, 6]")
 range_check("Total creation usage",              0,    65, "5f Total creation usage in [0, 65]")
 range_check("% Playmaking",                      0,  1.0, "5g % Playmaking in [0, 1.0]")
 
@@ -774,10 +774,10 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
         details = "; ".join(parts)
     run_check("5", "5e", f"5e {col} in [-60, 60] (plays/g >= 1)", ok, details)
 
-# 5h. No PRF/g values exceeding 60
+# 5h. No PC/g values exceeding 60
 for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash",
             "Transition", "Total", "Half court", "Off-ball", "Scoring", "Playmaking"]:
-    col = f"{cat} PRF/g"
+    col = f"{cat} PC/g"
     if col in dff25.columns:
         v = f(dff25, col).dropna()
         bad = v[v.abs() > 60]

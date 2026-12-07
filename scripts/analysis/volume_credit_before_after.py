@@ -25,7 +25,7 @@ POSS_MIN = 600
 CATS = [("Off-ball: Crash", "Crash (cut + putbacks)"), ("Transition", "Transition"),
         ("Off-ball: Space", "Space (spot-up + off-screen)"), ("Off-ball: Partner", "Partner (roll/pop + handoff)"),
         ("Off-ball", "All off-ball")]
-TOTAL = "Total PC/75 (floor raising adj.)"
+TOTAL = "Total rPC/75 (floor raising adj.)"
 TOP = 12
 
 
@@ -45,9 +45,9 @@ def main() -> int:
     args = ap.parse_args()
     old, new = load(args.before)
     key = ["Player", "Year"]
-    cols = [TOTAL, "Possessions", "Games", "Tm"] + [f"{c} PC/g" for c, _ in CATS] + [f"{c} PC/75" for c, _ in CATS] \
+    cols = [TOTAL, "Possessions", "Games", "Tm"] + [f"{c} rPC/g" for c, _ in CATS] + [f"{c} rPC/75" for c, _ in CATS] \
         + [f"{c} Plays/g" for c, _ in CATS]
-    m = new[key + cols].merge(old[key + [TOTAL] + [f"{c} PC/g" for c, _ in CATS] + [f"{c} PC/75" for c, _ in CATS]],
+    m = new[key + cols].merge(old[key + [TOTAL] + [f"{c} rPC/g" for c, _ in CATS] + [f"{c} rPC/75" for c, _ in CATS]],
                               on=key, how="left", suffixes=("", "_old"))
     q = m[m["Possessions"] >= POSS_MIN].copy()
     latest = sorted(m["Year"].unique())[-1]
@@ -76,7 +76,7 @@ def main() -> int:
         tp = g["Possessions"].sum() / 5
         cells = []
         for c, _ in CATS:
-            d = (g[f"{c} PC/g"].fillna(0) - g[f"{c} PC/g_old"].fillna(0)) * g["Games"]
+            d = (g[f"{c} rPC/g"].fillna(0) - g[f"{c} rPC/g_old"].fillna(0)) * g["Games"]
             cells.append(f"{100 * d.sum() / tp:+.2f}")
         dt = (g[TOTAL].fillna(0) - g[f"{TOTAL}_old"].fillna(0)) * g["Possessions"] / 75
         cells.append(f"{100 * dt.sum() / tp:+.2f}")
@@ -89,17 +89,17 @@ def main() -> int:
     # 2. Size of the change
     q["d_total"] = q[TOTAL] - q[f"{TOTAL}_old"]
     d = q["d_total"].abs()
-    a("## 2. Size of the change, qualified players, Total PC/75")
+    a("## 2. Size of the change, qualified players, Total rPC/75")
     a("")
     a(f"Mean |change| {d.mean():.2f}, 90th percentile {d.quantile(.9):.2f}, largest {d.max():.2f}. "
       f"{100 * (d >= 0.5).mean():.0f}% of qualified player-seasons move by 0.5 or more. "
-      f"For scale, the spread (SD) of Total PC/75 among qualified players is {q[TOTAL].std():.2f}.")
+      f"For scale, the spread (SD) of Total rPC/75 among qualified players is {q[TOTAL].std():.2f}.")
     a("")
     q["rank_old"] = q.groupby("Year")[f"{TOTAL}_old"].rank(ascending=False, method="min")
     q["rank_new"] = q.groupby("Year")[TOTAL].rank(ascending=False, method="min")
     top = q[q["rank_old"] <= 50]
     moved = (top["rank_old"] - top["rank_new"]).abs()
-    a(f"Of each season's top 50 by Total PC/75, an average of {(moved > 5).groupby(top['Year']).sum().mean():.1f} "
+    a(f"Of each season's top 50 by Total rPC/75, an average of {(moved > 5).groupby(top['Year']).sum().mean():.1f} "
       f"move more than 5 places and {(top['rank_new'] > 50).groupby(top['Year']).sum().mean():.1f} leave the top 50.")
     a("")
 
@@ -114,16 +114,16 @@ def main() -> int:
             a(f"| {r.Player} | {r.Year} | {r.Tm} | {r[f'{col}_old']:+.2f} | {r[col]:+.2f} | {r.chg:+.2f} |")
         a("")
 
-    a("## 3. Biggest movers, Total PC/75 (qualified)")
+    a("## 3. Biggest movers, Total rPC/75 (qualified)")
     a("")
     movers(q, TOTAL, "All seasons: biggest drops, then biggest gains")
     movers(q[q["Year"] == sorted(q["Year"].unique())[-2]], TOTAL,
            f"{sorted(q['Year'].unique())[-2]}: biggest drops, then biggest gains", n=10)
 
-    a("## 4. Biggest movers by category, PC/g (qualified, all seasons)")
+    a("## 4. Biggest movers by category, rPC/g (qualified, all seasons)")
     a("")
     for c, lab in CATS[:4]:
-        movers(q, f"{c} PC/g", f"{lab}: biggest drops, then biggest gains", n=10)
+        movers(q, f"{c} rPC/g", f"{lab}: biggest drops, then biggest gains", n=10)
 
     tmp = RESULTS_DOC + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

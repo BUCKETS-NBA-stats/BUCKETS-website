@@ -4,22 +4,22 @@ Phase 6 regression test: Final assembled output vs known-good 2024-25 CSV.
 Pass/fail checks (integrity + high-confidence columns):
     1. Identity: Games and Possessions match exactly for all players.
     2. Internal consistency:
-         On-ball Scoring PC/g + On-ball Playmaking PC/g ≈ On-ball PC/g
-         Total PC/g (floor raising adj.) ≈ Total PC/g (ex. floor raising)
-                                           + Floor raising PC/g
-    3. Off-ball: Partner PC/g within ±0.15  (100% expected — pure Phase 1b,
+         On-ball Scoring rPC/g + On-ball Playmaking rPC/g ≈ On-ball rPC/g
+         Total rPC/g (floor raising adj.) ≈ Total rPC/g (ex. floor raising)
+                                           + Floor raising rPC/g
+    3. Off-ball: Partner rPC/g within ±0.15  (100% expected — pure Phase 1b,
        no methodology divergence).
-    4. Floor raising PC/g flows through correctly — same tolerance/failure set
+    4. Floor raising rPC/g flows through correctly — same tolerance/failure set
        as Phase 5 (290/298 expected; 8 known failures documented in test_phase5.py).
 
 Diagnostic only (not pass/fail):
-    5. Off-ball: Space PC/g  — ~5% of players fall outside ±0.15.
-    6. Off-ball: Crash PC/g  — ~3% of players fall outside ±0.15.
+    5. Off-ball: Space rPC/g  — ~5% of players fall outside ±0.15.
+    6. Off-ball: Crash rPC/g  — ~3% of players fall outside ±0.15.
 
        The Space/Crash divergences come from a small difference in the
        lg_avg_onball_tov_rate used to compute the Phase 1b baseline.
        Our computed rate (≈0.0887) shifts the off-ball scoring baselines
-       uniformly, producing a systematic positive delta of ~0.15–0.67 PC/g
+       uniformly, producing a systematic positive delta of ~0.15–0.67 rPC/g
        for the outlier players.  This is the same root cause as the
        lg_avg_onball_tov_rate sensitivity noted in Phase 1b.
 
@@ -145,10 +145,10 @@ def main() -> int:
         print(f"[OK  ] Possessions: exact match for {len(poss_diff)} players")
 
     # ── 3. Internal consistency ────────────────────────────────────────────────
-    # On-ball Scoring PC/g + On-ball Playmaking PC/g ≈ On-ball PC/g
+    # On-ball Scoring rPC/g + On-ball Playmaking rPC/g ≈ On-ball rPC/g
     ob_check = (
-        joined["On-ball Scoring PC/g_c"] + joined["On-ball Playmaking PC/g_c"]
-        - joined["On-ball PC/g_c"]
+        joined["On-ball Scoring rPC/g_c"] + joined["On-ball Playmaking rPC/g_c"]
+        - joined["On-ball rPC/g_c"]
     ).abs().dropna()
     bad_ob = int((ob_check > 0.01).sum())
     if bad_ob:
@@ -157,10 +157,10 @@ def main() -> int:
     else:
         print(f"[OK  ] On-ball PC decomposition: {len(ob_check)} players pass")
 
-    # Total PC/g (floor raising adj.) ≈ Total PC/g (ex. floor raising) + Floor raising PC/g
-    fr_adj = joined["Total PC/g (floor raising adj.)_c"]
-    fr_ex  = joined["Total PC/g (ex. floor raising)_c"]
-    fr_pc  = joined["Floor raising PC/g_c"]
+    # Total rPC/g (floor raising adj.) ≈ Total rPC/g (ex. floor raising) + Floor raising rPC/g
+    fr_adj = joined["Total rPC/g (floor raising adj.)_c"]
+    fr_ex  = joined["Total rPC/g (ex. floor raising)_c"]
+    fr_pc  = joined["Floor raising rPC/g_c"]
     fr_check = (fr_adj - fr_ex - fr_pc.fillna(0.0)).abs().dropna()
     bad_fr = int((fr_check > 0.01).sum())
     if bad_fr:
@@ -169,30 +169,30 @@ def main() -> int:
     else:
         print(f"[OK  ] Total PC floor-raising adjustment: {len(fr_check)} players pass")
 
-    # ── 4. Off-ball: Partner PC/g (pass/fail) ────────────────────────────────
-    sub_pt = joined[["On-ball PC/g_c",  # use for completeness filter
+    # ── 4. Off-ball: Partner rPC/g (pass/fail) ────────────────────────────────
+    sub_pt = joined[["On-ball rPC/g_c",  # use for completeness filter
                       "Games_c", "Possessions_c",
-                      "Off-ball: Partner PC/g_c", "Off-ball: Partner PC/g_g",
+                      "Off-ball: Partner rPC/g_c", "Off-ball: Partner rPC/g_g",
                       "_key"]].copy()
-    pt_diff = (sub_pt["Off-ball: Partner PC/g_c"] - sub_pt["Off-ball: Partner PC/g_g"]).abs()
+    pt_diff = (sub_pt["Off-ball: Partner rPC/g_c"] - sub_pt["Off-ball: Partner rPC/g_g"]).abs()
     pt_valid = pt_diff.dropna()
     pt_matched = int((pt_valid <= TOLERANCE).sum())
     pt_tested  = len(pt_valid)
     pt_mm = sub_pt[pt_diff > TOLERANCE].copy()
     if pt_matched < pt_tested:
         failures.append(
-            f"Off-ball: Partner PC/g: {pt_tested - pt_matched}/{pt_tested} mismatches"
+            f"Off-ball: Partner rPC/g: {pt_tested - pt_matched}/{pt_tested} mismatches"
         )
-        print(f"[FAIL] Off-ball: Partner PC/g: {pt_matched}/{pt_tested} within ±{TOLERANCE}")
-        pt_mm["_diff"] = (pt_mm["Off-ball: Partner PC/g_c"] - pt_mm["Off-ball: Partner PC/g_g"]).abs()
+        print(f"[FAIL] Off-ball: Partner rPC/g: {pt_matched}/{pt_tested} within ±{TOLERANCE}")
+        pt_mm["_diff"] = (pt_mm["Off-ball: Partner rPC/g_c"] - pt_mm["Off-ball: Partner rPC/g_g"]).abs()
         for _, row in pt_mm.sort_values("_diff", ascending=False).head(10).iterrows():
-            d = abs(row["Off-ball: Partner PC/g_c"] - row["Off-ball: Partner PC/g_g"])
-            print(f"         {row['_key']}: computed={row['Off-ball: Partner PC/g_c']:.3f}  "
-                  f"csv={row['Off-ball: Partner PC/g_g']:.3f}  diff={d:.3f}")
+            d = abs(row["Off-ball: Partner rPC/g_c"] - row["Off-ball: Partner rPC/g_g"])
+            print(f"         {row['_key']}: computed={row['Off-ball: Partner rPC/g_c']:.3f}  "
+                  f"csv={row['Off-ball: Partner rPC/g_g']:.3f}  diff={d:.3f}")
     else:
-        print(f"[OK  ] Off-ball: Partner PC/g: {pt_matched}/{pt_tested} within ±{TOLERANCE}")
+        print(f"[OK  ] Off-ball: Partner rPC/g: {pt_matched}/{pt_tested} within ±{TOLERANCE}")
 
-    # ── 5. Floor raising PC/g pass-through ────────────────────────────────────
+    # ── 5. Floor raising rPC/g pass-through ────────────────────────────────────
     MIN_GP_FRACTION = 0.80
     PRIMARY_SLUG    = "prballhandler"
     primary_gp_col  = f"nba_pt_{PRIMARY_SLUG}__GP"
@@ -206,28 +206,28 @@ def main() -> int:
     joined["_gp_frac"] = joined["_pt_gp"] / joined["Games_c"].clip(lower=1)
     fr_complete = joined[joined["_gp_frac"] >= MIN_GP_FRACTION].copy()
     fr_diff = (
-        fr_complete["Floor raising PC/g_c"] - fr_complete["Floor raising PC/g_g"]
+        fr_complete["Floor raising rPC/g_c"] - fr_complete["Floor raising rPC/g_g"]
     ).abs().dropna()
     fr_matched = int((fr_diff <= TOLERANCE).sum())
     fr_tested  = len(fr_diff)
     fr_mm      = fr_complete[
-        (fr_complete["Floor raising PC/g_c"] - fr_complete["Floor raising PC/g_g"]).abs() > TOLERANCE
+        (fr_complete["Floor raising rPC/g_c"] - fr_complete["Floor raising rPC/g_g"]).abs() > TOLERANCE
     ]
     status = "OK  " if fr_matched >= fr_tested - 8 else "FAIL"
-    print(f"\n[{status}] Floor raising PC/g (pass-through from Phase 5)")
+    print(f"\n[{status}] Floor raising rPC/g (pass-through from Phase 5)")
     print(f"       Tested   : {fr_tested}")
     print(f"       Matched  : {fr_matched}")
     print(f"       Failures : {fr_tested - fr_matched}  (<=8 expected, see test_phase5.py)")
     if fr_tested - fr_matched > 8:
         failures.append(
-            f"Floor raising PC/g: {fr_tested - fr_matched} failures (expected <=8)"
+            f"Floor raising rPC/g: {fr_tested - fr_matched} failures (expected <=8)"
         )
 
     # ── 6. Diagnostics: Space / Crash (not pass/fail) ─────────────────────────
-    print(f"\n[INFO] Off-ball: Space / Crash PC/g divergence (diagnostic — not pass/fail)")
+    print(f"\n[INFO] Off-ball: Space / Crash rPC/g divergence (diagnostic — not pass/fail)")
     print(f"       Root cause: small lg_avg_onball_tov_rate difference vs CSV computation")
-    for label, col in [("Space", "Off-ball: Space PC/g"),
-                        ("Crash", "Off-ball: Crash PC/g")]:
+    for label, col in [("Space", "Off-ball: Space rPC/g"),
+                        ("Crash", "Off-ball: Crash rPC/g")]:
         c_col, g_col = col + "_c", col + "_g"
         diff = (joined[c_col] - joined[g_col]).abs().dropna()
         n       = len(diff)

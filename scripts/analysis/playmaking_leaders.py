@@ -1,7 +1,7 @@
 """
 scripts/analysis/playmaking_leaders.py
 
-Step 7a of docs/2026-12-03_baseline_refinement_plan.md: Playmaking PC/75 leaders and laggards
+Step 7a of docs/2026-12-03_baseline_refinement_plan.md: Playmaking rPC/75 leaders and laggards
 (qualified, Poss >= 600) with the inputs that drive the number, so the user can mark who looks
 wrong.
 
@@ -52,21 +52,21 @@ def season_table(season: str) -> tuple[pd.DataFrame, dict]:
     t = t.join(stg[["nba_pass__AST", "nba_pass__POTENTIAL_AST", "pbp__OffPoss"]])
     csv = pd.read_csv(os.path.join(REPO_ROOT, "assets", "data", "season", f"league-table-20{season.split('-')[1]}.csv"))
     csv = csv.set_index(csv["Player"].map(t.reset_index().set_index("Player")["PLAYER_ID"].to_dict()))
-    t = t.join(csv[["Tm", "Playmaking PC/75", "Playmaking Plays/75", "% Playmaking", "Total PC/75 (floor raising adj.)",
+    t = t.join(csv[["Tm", "Playmaking rPC/75", "Playmaking Plays/75", "% Playmaking", "Total rPC/75 (floor raising adj.)",
                     "Possessions"]], how="inner")
     p75 = 75 / t["Possessions"]
     out = pd.DataFrame({
         "Player": t["Player"], "Tm": t["Tm"], "poss": t["Possessions"],
-        "pc75": t["Playmaking PC/75"],
+        "pc75": t["Playmaking rPC/75"],
         "hc75": t["hc_playmaking_pab"] * p75,
-        "tr75": (t["Playmaking PC/75"] - t["hc_playmaking_pab"] * p75),
+        "tr75": (t["Playmaking rPC/75"] - t["hc_playmaking_pab"] * p75),
         "plays75": t["Playmaking Plays/75"],
         "pot75": t["nba_pass__POTENTIAL_AST"] * p75,
         "ast75": t["nba_pass__AST"] * p75,
         "tov75": t["playmaking_tovs"] * p75,
         "pppa": t["actual_pppa"], "padded": t["pppa_padded"],
         "pct_pm": t["% Playmaking"],
-        "tot75": t["Total PC/75 (floor raising adj.)"],
+        "tot75": t["Total rPC/75 (floor raising adj.)"],
     })
     out = out[out["poss"] >= POSS_MIN].copy()
     blank = int(out["pc75"].isna().sum())   # no on-ball rows, so Playmaking PC is blank on the site
@@ -80,7 +80,7 @@ def season_table(season: str) -> tuple[pd.DataFrame, dict]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Playmaking PC/75 leaders and laggards.")
+    ap = argparse.ArgumentParser(description="Playmaking rPC/75 leaders and laggards.")
     ap.add_argument("--seasons", nargs="+", default=["2024-25", "2025-26"])
     args = ap.parse_args()
 
@@ -110,9 +110,9 @@ def main() -> int:
     a("- So a passer gains by making many potential assists whose shots go in at a high rate. A missed shot costs him "
       "the value of an average play; a bad-pass turnover costs that plus the turnover penalty.")
     a("")
-    a("**Columns:** PC = Playmaking PC/75 (HC = half court, TR = transition). Plays = playmaking plays/75. "
+    a("**Columns:** PC = Playmaking rPC/75 (HC = half court, TR = transition). Plays = playmaking plays/75. "
       "Pot. AST, AST, Bad-pass TOV = per 75. PPPA and padded PPPA in points per play. % PM = share of his plays that "
-      "are playmaking. Total rank = rank by Total PC/75 among qualified players.")
+      "are playmaking. Total rank = rank by Total rPC/75 among qualified players.")
     a("")
 
     for season in args.seasons:

@@ -31,8 +31,8 @@ MASTER = "assets/data/league-table-combined.csv"
 RESULTS_DOC = os.path.join(REPO_ROOT, "docs", "baseline_averages_before_after.md")
 POSS_MIN = 600
 CATS = ["On-ball", "Off-ball: Space", "Off-ball: Partner", "Off-ball: Crash", "Transition"]
-TOTAL = "Total PC/75 (floor raising adj.)"
-TOTAL_G = "Total PC/g (ex. floor raising)"
+TOTAL = "Total rPC/75 (floor raising adj.)"
+TOTAL_G = "Total rPC/g (ex. floor raising)"
 SEASONS = ["2013-14", "2014-15", "2015-16", "2016-17", "2017-18", "2018-19", "2019-20", "2020-21",
            "2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27"]
 REPORT_YEARS = ["2024-25", "2025-26"]
@@ -79,9 +79,9 @@ def main() -> int:
     args = ap.parse_args()
     old, new = load(args.before)
     key = ["Player", "Year"]
-    pc75 = [f"{c} PC/75" for c in CATS] + ["On-ball Scoring PC/75", "On-ball Playmaking PC/75"]
-    cols = [TOTAL, TOTAL_G, "Possessions", "Games", "Tm", "On-ball Plays/75"] + [f"{c} PC/g" for c in CATS] + pc75
-    m = new[key + cols].merge(old[key + [TOTAL, TOTAL_G] + [f"{c} PC/g" for c in CATS] + pc75],
+    pc75 = [f"{c} rPC/75" for c in CATS] + ["On-ball Scoring rPC/75", "On-ball Playmaking rPC/75"]
+    cols = [TOTAL, TOTAL_G, "Possessions", "Games", "Tm", "On-ball Plays/75"] + [f"{c} rPC/g" for c in CATS] + pc75
+    m = new[key + cols].merge(old[key + [TOTAL, TOTAL_G] + [f"{c} rPC/g" for c in CATS] + pc75],
                               on=key, how="left", suffixes=("", "_old"))
 
     print("[INFO] Computing season averages...")
@@ -134,7 +134,7 @@ def main() -> int:
         tg = 30 * s["Games"].max()
         row = [y]
         for c in CATS + [None]:
-            col = f"{c} PC/g" if c else TOTAL_G
+            col = f"{c} rPC/g" if c else TOTAL_G
             row.append(f"{(s[col + '_old'] * s['Games']).sum() / tg:+.2f}")
             row.append(f"{(s[col] * s['Games']).sum() / tg:+.2f}")
         a("| " + " | ".join(row) + " |")
@@ -144,7 +144,7 @@ def main() -> int:
         q = m[(m["Year"] == y) & (m["Possessions"] >= POSS_MIN)].copy()
         q["d"] = q[TOTAL] - q[TOTAL + "_old"]
         for c in CATS:
-            q[f"d_{c}"] = q[f"{c} PC/75"].fillna(0.0) - q[f"{c} PC/75_old"].fillna(0.0)
+            q[f"d_{c}"] = q[f"{c} rPC/75"].fillna(0.0) - q[f"{c} rPC/75_old"].fillna(0.0)
         rho = q[TOTAL].rank().corr(q[TOTAL + "_old"].rank())
         a(f"## {y}, qualified players (Poss ≥ {POSS_MIN})")
         a("")

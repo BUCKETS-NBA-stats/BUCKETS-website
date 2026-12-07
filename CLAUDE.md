@@ -27,12 +27,13 @@ scripts/build_master.py → assets/data/league-table-combined.csv
 GitHub Pages serves the website
 
 ## Key Metrics / Columns
-- PRF = Points Responsible For
-- PC = Points Created
+- PC = Points created: points the player scored or set up, including free throws
+- rPC = Relative points created: PC minus the baseline (value added)
+- In code, `prf` names hold PC and `pc` names hold rPC
 - rORTG = points per 100 plays above baseline
 - cUSG% = total creation usage
 - On-ball / Off-ball / Transition splits
-- Components of Total PC: Score / Pass
+- Components of Total rPC: Score / Pass
 
 ## Multi-Phase Plan
 
@@ -57,7 +58,7 @@ Staging parquet: 438 columns covering all raw source data.
 Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM Central.
 
 ### Phase 3 — Port calculations from Sheets to code ✅ COMPLETE
-- All calculated columns ported: PRF, PC, rORTG, cUSG%, on-ball/off-ball/transition splits, floor raising, scoring/playmaking decomposition
+- All calculated columns ported: PC, rPC, rORTG, cUSG%, on-ball/off-ball/transition splits, floor raising, scoring/playmaking decomposition
 - scripts/calculate/build_season.py replaces the Google Sheets step entirely
 - All 13 seasons (2013-14 through 2025-26) rebuilt and validated
 - Daily pipeline now runs fully end-to-end: ingest → stage → calculate → master → deploy

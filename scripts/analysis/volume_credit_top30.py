@@ -87,7 +87,7 @@ def main() -> int:
 
         a(f"## {GLABEL[gname]}")
         a("")
-        a("| Rank | Player | Team | Plays/g | Expected/g | PC/g now | PC/g new | Change | Rank now |")
+        a("| Rank | Player | Team | Plays/g | Expected/g | rPC/g now | rPC/g new | Change | Rank now |")
         a("|---|---|---|---|---|---|---|---|---|")
         for _, r in top.iterrows():
             a(f"| {r.rank_new} | {r.Player} | {r.Tm} | {r.plays_g:.1f} | {r.exp_g:.1f} | {r.old_g:+.2f} | "

@@ -5,13 +5,13 @@ Pass/fail checks (internal integrity only):
     scoring_points_created + playmaking_points_created ≈ points_created  (checksum)
 
 Diagnostic only (not pass/fail):
-    points_created / GP  vs  CSV "Transition PC/g"
+    points_created / GP  vs  CSV "Transition rPC/g"
 
 WHY the CSV comparison is diagnostic only:
     Phase 4 uses est_tr_pm_plays_final and est_tr_pm_pts from Phase 3b, which
     come from the HC/TR regression split.  That split intentionally differs from
     the original Google Sheets methodology.  The mismatch flows through to
-    Transition PC/g, so systematic divergences from the CSV are expected and are
+    Transition rPC/g, so systematic divergences from the CSV are expected and are
     not bugs to fix.
 
 Known divergence pattern (2024-25):
@@ -132,9 +132,9 @@ def main() -> int:
     )
 
     csv_tr = (
-        df_csv[df_csv["Has data? Transition"] == True][["_key", "Transition PC/g"]]
+        df_csv[df_csv["Has data? Transition"] == True][["_key", "Transition rPC/g"]]
         .copy()
-        .rename(columns={"Transition PC/g": "csv_pcpg"})
+        .rename(columns={"Transition rPC/g": "csv_pcpg"})
         .dropna(subset=["csv_pcpg"])
     )
 
@@ -153,7 +153,7 @@ def main() -> int:
     tested     = len(complete)
     mismatches = complete[complete["diff"] > TOLERANCE_PPG].copy()
 
-    print(f"\n[INFO] Transition PC/g divergence report (methodology differs from CSV — expected)")
+    print(f"\n[INFO] Transition rPC/g divergence report (methodology differs from CSV — expected)")
     print(f"       Players with data : {tested}")
     print(f"       Players skipped   : {len(incomplete)}  (incomplete multi-team data)")
     print(f"       Within ±{TOLERANCE_PPG}        : {matched}")
@@ -169,8 +169,8 @@ def main() -> int:
 
     # ── Scoring/Playmaking split vs CSV (diagnostic, not pass/fail) ───────────
     for split_col, csv_col in [
-        ("scoring_points_created",    "Transition Scoring PC/g"),
-        ("playmaking_points_created", "Transition Playmaking PC/g"),
+        ("scoring_points_created",    "Transition Scoring rPC/g"),
+        ("playmaking_points_created", "Transition Playmaking rPC/g"),
     ]:
         if csv_col not in df_csv.columns:
             continue

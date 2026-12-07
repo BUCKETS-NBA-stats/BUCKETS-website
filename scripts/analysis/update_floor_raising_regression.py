@@ -229,7 +229,7 @@ cumulative_fr = scipy.integrate.cumulative_trapezoid(
 print(f"\n  Cumulative floor raising at selected volumes:")
 for n_check in [5, 10, 15, 20, 25, 30, 35, 40]:
     idx = int(round(n_check / N_STEP))
-    print(f"    N={n_check:>2} plays/g:  {cumulative_fr[idx]:.4f} PC/g")
+    print(f"    N={n_check:>2} plays/g:  {cumulative_fr[idx]:.4f} rPC/g")
 
 
 # ── Step 5: Fit quadratic regression ─────────────────────────────────────────
@@ -286,9 +286,9 @@ rmse_dense     = rmse_in_range(1, 20)
 rmse_high      = rmse_in_range(25, max_volume)
 
 print(f"\n  Segmented fit RMSE:")
-print(f"    Dense range     (1–20 plays/g):           {rmse_dense:.6f} PC/g")
-print(f"    High-volume     (25–{max_volume:.0f} plays/g):      {rmse_high:.6f} PC/g")
-print(f"    Full range      (0–{max_volume:.0f} plays/g):      {rmse_full:.6f} PC/g")
+print(f"    Dense range     (1–20 plays/g):           {rmse_dense:.6f} rPC/g")
+print(f"    High-volume     (25–{max_volume:.0f} plays/g):      {rmse_high:.6f} rPC/g")
+print(f"    Full range      (0–{max_volume:.0f} plays/g):      {rmse_full:.6f} rPC/g")
 
 # --- Figure 5 with annotations ---
 # Find Luka and Jokic volumes in 2025-26
@@ -317,7 +317,7 @@ for name, vol in elite_vols.items():
     ax.annotate(name, xy=(vol, fr_at_vol), xytext=(vol + 0.3, fr_at_vol - 0.15),
                 fontsize=7, color="gray")
 ax.set_xlabel("On-ball Plays/g")
-ax.set_ylabel("Cumulative Floor Raising (PC/g)")
+ax.set_ylabel("Cumulative Floor Raising (rPC/g)")
 ax.set_title("Figure 5: Cumulative Floor Raising Curve with Quadratic Fit")
 ax.legend(fontsize=8)
 plt.tight_layout()
@@ -349,11 +349,11 @@ old_fr       = old_raw - old_baseline
 new_fr       = new_raw - new_baseline
 
 corr = old_fr.corr(new_fr)
-print(f"    Correlation (old vs new FR PC/g): {corr:.6f}")
+print(f"    Correlation (old vs new FR rPC/g): {corr:.6f}")
 print(f"    Old baseline: {old_baseline:.6f}  New baseline: {new_baseline:.6f}")
-print(f"    Mean |change|: {(new_fr - old_fr).abs().mean():.4f} PC/g")
-print(f"    Max change:    {(new_fr - old_fr).max():+.4f} PC/g")
-print(f"    Min change:    {(new_fr - old_fr).min():+.4f} PC/g")
+print(f"    Mean |change|: {(new_fr - old_fr).abs().mean():.4f} rPC/g")
+print(f"    Max change:    {(new_fr - old_fr).max():+.4f} rPC/g")
+print(f"    Min change:    {(new_fr - old_fr).min():+.4f} rPC/g")
 
 dff26         = dff26.copy()
 dff26["old_fr"] = old_fr.values
@@ -363,7 +363,7 @@ top20_old = dff26[mask600.values].nlargest(20, "old_fr")[
     ["Player", "On-ball Plays/g", "old_fr", "new_fr", "delta"]
 ]
 
-print(f"\n  Top 20 by old Floor Raising PC/g (2025-26, Poss >= 600):")
+print(f"\n  Top 20 by old Floor Raising rPC/g (2025-26, Poss >= 600):")
 print(f"  {'Player':<26}  {'OB Plays/g':>10}  {'Old FR':>8}  {'New FR':>8}  {'Delta':>8}")
 print(f"  {'-'*66}")
 for _, r in top20_old.iterrows():
@@ -375,9 +375,9 @@ fig, ax = plt.subplots(figsize=(7, 7))
 ax.scatter(old_fr, new_fr, s=6, alpha=0.5, color="steelblue")
 lim = max(old_fr.abs().max(), new_fr.abs().max()) + 0.1
 ax.plot([-lim, lim], [-lim, lim], "k--", linewidth=0.8, label="y = x")
-ax.set_xlabel("Old Floor Raising PC/g")
-ax.set_ylabel("New Floor Raising PC/g")
-ax.set_title(f"Old vs New Floor Raising PC/g (2025-26)\nr={corr:.6f}")
+ax.set_xlabel("Old Floor Raising rPC/g")
+ax.set_ylabel("New Floor Raising rPC/g")
+ax.set_title(f"Old vs New Floor Raising rPC/g (2025-26)\nr={corr:.6f}")
 ax.legend()
 plt.tight_layout()
 plt.savefig(os.path.join(FIGURES_DIR, "player_impact.png"), dpi=150)
@@ -516,7 +516,7 @@ doc_lines += [
     "",
     "### Fit Quality (RMSE)",
     "",
-    "| Range | RMSE (PC/g) |",
+    "| Range | RMSE (rPC/g) |",
     "|-------|-------------|",
     f"| Dense (1–20 plays/g) | {rmse_dense:.6f} |",
     f"| High-volume (25–{max_volume:.0f} plays/g) | {rmse_high:.6f} |",
@@ -527,10 +527,10 @@ doc_lines += [
     "## Validation",
     "",
     f"**2025-26 impact** (on-ball players, Poss ≥ 600):  ",
-    f"- Correlation (old vs new FR PC/g): {corr:.6f}  ",
-    f"- Mean absolute change: {(new_fr - old_fr).abs().mean():.4f} PC/g  ",
-    f"- Max change: {(new_fr - old_fr).max():+.4f} PC/g  ",
-    f"- Min change: {(new_fr - old_fr).min():+.4f} PC/g  ",
+    f"- Correlation (old vs new FR rPC/g): {corr:.6f}  ",
+    f"- Mean absolute change: {(new_fr - old_fr).abs().mean():.4f} rPC/g  ",
+    f"- Max change: {(new_fr - old_fr).max():+.4f} rPC/g  ",
+    f"- Min change: {(new_fr - old_fr).min():+.4f} rPC/g  ",
     "",
     "---",
     "",
@@ -557,7 +557,7 @@ doc_lines += [
     "- `figure4_marginal_rortg.png` — marginal rORTG vs team play number",
     "- `figure5_cumulative_floor_raising.png` — cumulative curve with quadratic fit",
     "  and annotated elite player volumes",
-    "- `player_impact.png` — old vs new FR PC/g scatter (2025-26)",
+    "- `player_impact.png` — old vs new FR rPC/g scatter (2025-26)",
     "- `coefficient_stability.png` — per-season coefficient values vs pooled",
     "",
     "---",

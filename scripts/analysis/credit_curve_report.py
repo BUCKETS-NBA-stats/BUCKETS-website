@@ -231,7 +231,7 @@ def report() -> None:
                  for v in ("B", "C", "M2flat", "M2", "M3", "COV", "M2zero")]
         a(f"| {lab} | " + " | ".join(f"{c:+.2f}" for c in cells) + " |")
     a("")
-    a("### Size of the change per player vs current (A), PC/75")
+    a("### Size of the change per player vs current (A), rPC/75")
     a("")
     a("| Play type | Method 2 single share: mean |Δ| | max |Δ| | Method 3: max |Δ| | Step C: max |Δ| |")
     a("|---|---|---|---|---|")
@@ -240,7 +240,7 @@ def report() -> None:
         dd = {v: rate_75(P[f"d_{v}_{k}"] - P[f"d_A_{k}"])[Q.index].abs() for v in ("M2flat", "M3", "C")}
         a(f"| {lab} | {dd['M2flat'].mean():.3f} | {dd['M2flat'].max():.2f} | {dd['M3'].max():.2f} | {dd['C'].max():.2f} |")
     a("")
-    a("### Outliers: biggest changes vs current, Total PC/g")
+    a("### Outliers: biggest changes vs current, Total rPC/g")
     a("")
     a("Range = PC under the 5th and 95th percentile of the bootstrapped single share.")
     a("")
@@ -262,7 +262,7 @@ def report() -> None:
     # 8. Validation: mover stability
     a("## 8. Validation: are movers' numbers more stable?")
     a("")
-    a("Correlation of Total PC/75 with the same player's next season (Poss ≥ 600 both). A credit curve that "
+    a("Correlation of Total rPC/75 with the same player's next season (Poss ≥ 600 both). A credit curve that "
       "separates player from context should make movers' numbers more repeatable.")
     a("")
     nxt = {s: cd.SEASONS[i + 1] for i, s in enumerate(cd.SEASONS[:-1])}

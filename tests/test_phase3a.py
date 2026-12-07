@@ -17,7 +17,7 @@ What cannot be validated at Phase 3a:
     The correct formula for playmaking_plays_ex_tov is under investigation —
     requires clarification from the original Google Sheets formula.
   - HC Playmaking PAB/g (needs est HC/TR playmaking plays final + PPPA estimates)
-  - On-ball PC/g (needs Phase 1b PAB + HC Playmaking PAB)
+  - On-ball rPC/g (needs Phase 1b PAB + HC Playmaking PAB)
   - % Playmaking (Total Plays denominator needs Phase 3b HC playmaking plays final)
 """
 

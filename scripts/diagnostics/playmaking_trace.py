@@ -393,8 +393,8 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
         if not (_nan(hc_pab_g) and _nan(tr_pab_g)) else np.nan
     )
     _row("HC Playmaking PAB/G",                                        hc_pab_g, 4)
-    _row("Transition Playmaking PC/G",                                 tr_pab_g, 4)
-    _row("Playmaking PC/G  (HC + TR)",                                 tot_pm_g, 4)
+    _row("Transition Playmaking rPC/G",                                 tr_pab_g, 4)
+    _row("Playmaking rPC/G  (HC + TR)",                                 tot_pm_g, 4)
 
     yr = season.split("-")[1]
     csv_path = os.path.join(REPO_ROOT, "assets", "data", "season",
@@ -412,10 +412,10 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
             def csv_f(col):
                 v = pd.to_numeric(r.get(col, ""), errors="coerce")
                 return float(v) if pd.notna(v) else np.nan
-            _row("  Scoring PC/G",           csv_f("Scoring PC/g"), 4)
-            _row("  Playmaking PC/G  (CSV)", csv_f("Playmaking PC/g"), 4)
-            _row("  Floor Raising PC/G",     csv_f("Floor raising PC/g"), 4)
-            _row("  Total PC/G (adj.)",      csv_f("Total PC/g (floor raising adj.)"), 4)
+            _row("  Scoring rPC/G",           csv_f("Scoring rPC/g"), 4)
+            _row("  Playmaking rPC/G  (CSV)", csv_f("Playmaking rPC/g"), 4)
+            _row("  Floor Raising rPC/G",     csv_f("Floor raising rPC/g"), 4)
+            _row("  Total rPC/G (adj.)",      csv_f("Total rPC/g (floor raising adj.)"), 4)
 
     print()
     print("=" * 76)
@@ -467,24 +467,24 @@ def print_top(season: str, n: int, pipe: dict):
             "HC PM/g":    hc_fin / gp if not np.isnan(hc_fin) else np.nan,
             "TR PM/g":    tr_fin / gp if not np.isnan(tr_fin) else np.nan,
             "PPPA":       act_pppa,
-            "HC PM PC/g": hc_g,
-            "TR PM PC/g": tr_g,
-            "PM PC/g":    tot_g,
+            "HC PM rPC/g": hc_g,
+            "TR PM rPC/g": tr_g,
+            "PM rPC/g":    tot_g,
         })
 
     top = (
         pd.DataFrame(rows)
-        .sort_values("PM PC/g", ascending=False)
+        .sort_values("PM rPC/g", ascending=False)
         .head(n)
         .reset_index(drop=True)
     )
 
-    _header(f"Top {n} Playmaking PC/G  —  {season} Regular Season")
+    _header(f"Top {n} Playmaking rPC/G  —  {season} Regular Season")
     print()
 
     W = [4, 26, 4, 9, 7, 7, 9, 9, 9, 9]
     hdrs = ["#", "Player", "GP", "PM Plays/g", "HC/g", "TR/g",
-            "PPPA", "HC PC/g", "TR PC/g", "PM PC/g"]
+            "PPPA", "HC rPC/g", "TR rPC/g", "PM rPC/g"]
     header_row = "  " + "  ".join(f"{h:>{w}}" for h, w in zip(hdrs, W))
     print(header_row)
     print("  " + "─" * (sum(W) + 2 * len(W)))
@@ -499,9 +499,9 @@ def print_top(season: str, n: int, pipe: dict):
               f"{fv(row['HC PM/g']):>{W[4]}}  "
               f"{fv(row['TR PM/g']):>{W[5]}}  "
               f"{fv(row['PPPA'], 4):>{W[6]}}  "
-              f"{fv(row['HC PM PC/g']):>{W[7]}}  "
-              f"{fv(row['TR PM PC/g']):>{W[8]}}  "
-              f"{fv(row['PM PC/g']):>{W[9]}}"
+              f"{fv(row['HC PM rPC/g']):>{W[7]}}  "
+              f"{fv(row['TR PM rPC/g']):>{W[8]}}  "
+              f"{fv(row['PM rPC/g']):>{W[9]}}"
               )
 
     print()
@@ -525,7 +525,7 @@ def main():
     group.add_argument("--player",
                        help='Player name or partial match (case-insensitive)')
     group.add_argument("--top", type=int, metavar="N",
-                       help='Show compact table for top N playmaking PC/g players')
+                       help='Show compact table for top N playmaking rPC/g players')
     args = parser.parse_args()
 
     print(f"Loading pipeline for {args.season}...", end=" ", flush=True)

@@ -170,7 +170,7 @@ def main() -> int:
     a("")
     a("### 1c. Volume deduction or credit by volume band, all seven play types")
     a("")
-    a("Mean volume part per play type (PC/75) for player-seasons in each band of n/E.")
+    a("Mean volume part per play type (rPC/75) for player-seasons in each band of n/E.")
     a("")
     a("| Play type | " + " | ".join(b[2] for b in BANDS) + " |")
     a("|---|" + "---|" * len(BANDS))
@@ -184,7 +184,7 @@ def main() -> int:
     # Year-over-year persistence of the two terms
     a("### 1d. Is the volume deduction a role or noise?")
     a("")
-    a("Year-over-year correlation of the volume part, summed over the seven play types (PC/75, Poss ≥ 600 both "
+    a("Year-over-year correlation of the volume part, summed over the seven play types (rPC/75, Poss ≥ 600 both "
       "seasons). A volume part that persists like a player trait is measuring a stable role; one that bounces "
       "would be noise.")
     a("")
@@ -201,7 +201,7 @@ def main() -> int:
     a(f"{nm} mover pairs, {ns} stayer pairs.")
     a("")
 
-    a("### 1e. Biggest total volume deductions and credits (all seven play types, PC/75)")
+    a("### 1e. Biggest total volume deductions and credits (all seven play types, rPC/75)")
     a("")
     Qg = Q[Q["season"] != BAD_SEASON]
     a("| Player | Season | Pos. | Volume part | Biggest pieces |")
@@ -255,7 +255,7 @@ def main() -> int:
         per = ", ".join(f"{LABEL[m]} {gl.loc[gl['key'] == m, 'unit'].iloc[0]:.3f}" for m in ms)
         a(f"| {LABEL[gname]} | {per} | {gl.loc[gl['grp'] == gname, 'unit_G'].iloc[0]:.3f} |")
     a("")
-    a("### 2c. Per type vs grouped: effect on Total PC/75 (qualified)")
+    a("### 2c. Per type vs grouped: effect on Total rPC/75 (qualified)")
     a("")
     a("| Comparison | Mean |Δ| | 90th pct |Δ| | Max |Δ| |")
     a("|---|---|---|---|")
@@ -263,7 +263,7 @@ def main() -> int:
         d = (Q[f"pc75_{v2}"] - Q[f"pc75_{v1}"]).abs()
         a(f"| {nmz} | {d.mean():.2f} | {d.quantile(.9):.2f} | {d.max():.2f} |")
     a("")
-    a("**Who moves most between per type and grouped** (PC/75; the volume part, grouped minus per type):")
+    a("**Who moves most between per type and grouped** (rPC/75; the volume part, grouped minus per type):")
     a("")
     a("| Player | Season | Pos. | Per type | Grouped | Δ | Where |")
     a("|---|---|---|---|---|---|---|")
@@ -294,7 +294,7 @@ def main() -> int:
           f"{r10.loc[r10['ratio'] < 0.5, 'b_new'].quantile(.95):.2f} | "
           f"{r10.loc[(r10['ratio_G'] < 0.5) & (r10['N_G'] >= 10), 'b_G'].quantile(.95):.2f} |")
     a("")
-    a("### 2e. Year-over-year stability, Total PC/75")
+    a("### 2e. Year-over-year stability, Total rPC/75")
     a("")
     a("| Version | Movers r | Stayers r |")
     a("|---|---|---|")

@@ -115,11 +115,11 @@ These depend on the data and are computed at specific points in the pipeline. Li
 | OB_AVG_PPP | `= (SUM(ISO + PNRBH + Post-Up + Misc PTS) + SUM(Est. HC playmaking points)) / (SUM(ISO + PNRBH + Post-Up + Misc Scoring Plays) + SUM(est HC playmaking plays (final)))` — on-ball average | Phase 3b |
 | OB_TOV_RATE | `= (SUM(ISO + PNRBH + Post-Up + Misc Scoring TOVs) + SUM(HC Playmaking TOVs)) / (same plays as OB_AVG_PPP)` | Phase 3b |
 | OB_NET_PPP | `= OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE` — on-ball average after the turnover penalty | Phase 3b |
-| lg_tr_avg_ppp | `= SUM(Transition PRF) / SUM(Transition Total Plays)` — transition average over scoring + playmaking plays | Phase 4 |
+| lg_tr_avg_ppp | `= SUM(Transition PC) / SUM(Transition Total Plays)` — transition average over scoring + playmaking plays | Phase 4 |
 | lg_tr_tov_rate | `= SUM(Transition TOV Total) / SUM(Transition Total Plays)` | Phase 4 |
 | TR_AVG_PPP | `= SUM(Transition PTS) / SUM(Transition Poss)` — per possession; used only in TR_PPP_RATIO | Phase 2 |
-| TR_OVERALL_TOV_RATE | `= SUM(Transition TOV Total) / SUM(Transition Poss)` (not used in PC) | Phase 2 |
-| TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` (not used in PC) | Phase 2 |
+| TR_OVERALL_TOV_RATE | `= SUM(Transition TOV Total) / SUM(Transition Poss)` (not used in rPC) | Phase 2 |
+| TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` (not used in rPC) | Phase 2 |
 | TR_PPP_RATIO | `= TR_AVG_PPP / CTG_HC_PPP` — transition playmaking quality as a multiple of half-court quality | Phase 2 |
 | OB_EQUAL_SHARE (E) | `= 75 * SUM(on-ball plays) / SUM(Possessions)` over players with possessions — on-ball plays per 75 for each player on the court | Phase 5 |
 | PCT_AST_PTS_IN_PA | See docs/pct_ast_pts_in_pa_spec.md | Computed after: staging + tracking shots ingest |
@@ -208,11 +208,11 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Off-ball play types and putbacks.** With net values (points per play + CTG_TOV_PENALTY × turnovers per play):
 
 ```
-PC = (PTS + CTG_TOV_PENALTY · Scoring TOVs) − [(n − x) · net_avg + x · OB_NET_PPP],   x = s · (n − E)
+rPC = (PTS + CTG_TOV_PENALTY · Scoring TOVs) − [(n − x) · net_avg + x · OB_NET_PPP],   x = s · (n − E)
    = n · (p − net_avg) + s · (net_avg − OB_NET_PPP) · (n − E)
 ```
 
-p = (PTS + CTG_TOV_PENALTY · Scoring TOVs) / n, net_avg = the play type's net average, s = the play type's share (VOLUME_SHARE), E = expected plays. A player at his expected volume is judged against the play type's average. Each play above E earns `s · (net_avg − OB_NET_PPP)`, since it displaced an on-ball play; each play below costs it, so the baseline rises above the average at low volume. With zero plays, PC = `−s · (net_avg − OB_NET_PPP) · E`. Because expected plays add up to actual plays across the league, the volume part sums to zero for each play type, and so does PC.
+p = (PTS + CTG_TOV_PENALTY · Scoring TOVs) / n, net_avg = the play type's net average, s = the play type's share (VOLUME_SHARE), E = expected plays. A player at his expected volume is judged against the play type's average. Each play above E earns `s · (net_avg − OB_NET_PPP)`, since it displaced an on-ball play; each play below costs it, so the baseline rises above the average at low volume. With zero plays, rPC = `−s · (net_avg − OB_NET_PPP) · E`. Because expected plays add up to actual plays across the league, the volume part sums to zero for each play type, and so does rPC.
 
 **Expected plays (E)**, per player and play type (off-ball, putbacks and transition), computed after Phase 3b:
 
@@ -253,8 +253,8 @@ First pass of Transition. Computes scoring columns and aggregates needed by Phas
 | Name | Formula |
 |------|---------|
 | TR_AVG_PPP | `SUM(PTS) / SUM(Poss)` — per possession; used only in TR_PPP_RATIO |
-| TR_OVERALL_TOV_RATE | `SUM(TOV Total) / SUM(Poss)` (not used in PC) |
-| TR_AVG_PLAYS | `mean(100 * Scoring Plays / Possessions Played)` — per 100 team possessions (not used in PC) |
+| TR_OVERALL_TOV_RATE | `SUM(TOV Total) / SUM(Poss)` (not used in rPC) |
+| TR_AVG_PLAYS | `mean(100 * Scoring Plays / Possessions Played)` — per 100 team possessions (not used in rPC) |
 | TR_PPP_RATIO | `TR_AVG_PPP / CTG_HC_PPP` |
 
 The transition baseline uses the average over scoring + playmaking plays, computed in Phase 4.
@@ -338,7 +338,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 
 ### Phase 4: Transition Playmaking
 
-Second pass of Transition. Adds playmaking columns and computes Points Created with scoring/playmaking decomposition.
+Second pass of Transition. Adds playmaking columns and computes relative relative points created with scoring/playmaking decomposition.
 
 **Inputs:** Phase 2 per-player columns, Phase 3 outputs, on-ball averages, CTG_TOV_PENALTY
 
@@ -351,52 +351,52 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 | Playmaking Plays | `[from Phase 3: est Transition playmaking plays (final)]` | |
 | Playmaking Points | `[from Phase 3: Est. Transition playmaking points]` | |
 | Playmaking TOVs | `TOV Total - Scoring TOVs` | Transition playmaking turnovers |
-| Transition PRF | `Playmaking Points + PTS` | Total points responsible for |
+| Transition PC | `Playmaking Points + PTS` | Total points created |
 | Transition Total Plays | `Scoring Plays + Playmaking Plays` | All transition plays |
 | Transition Poss/100 | `100 * Transition Total Plays / Possessions Played` | |
 | TOV penalty | `TOV Total * CTG_TOV_PENALTY` | |
-| PRF w/ TOV penalty | `Transition PRF + TOV penalty` | |
+| PC w/ TOV penalty | `Transition PC + TOV penalty` | |
 | ↓ | **lg_tr_avg_ppp and lg_tr_tov_rate computed here, over players with an NBA.com transition row** | |
 | Expected plays (E) | See Phase 1, "Expected plays" | On Transition Total Plays |
 | Extra plays | `0.80 * (Transition Total Plays - E)` | Share from VOLUME_SHARE |
-| PRF baseline | `(Total Plays - Extra) * lg_tr_avg_ppp + Extra * OB_AVG_PPP` | Expected points at baseline |
+| PC baseline | `(Total Plays - Extra) * lg_tr_avg_ppp + Extra * OB_AVG_PPP` | Expected points at baseline |
 | xTOV | `(Total Plays - Extra) * lg_tr_tov_rate + Extra * OB_TOV_RATE` | Expected total TOVs |
 | Volume credit | `Extra * (lg_tr_avg_ppp + CTG_TOV_PENALTY * lg_tr_tov_rate - OB_NET_PPP)` | Reported; already inside the baseline |
-| Baseline PPP | `PRF baseline / Transition Total Plays` (`lg_tr_avg_ppp` when there are no plays) | Same formula as the off-ball play types |
+| Baseline PPP | `PC baseline / Transition Total Plays` (`lg_tr_avg_ppp` when there are no plays) | Same formula as the off-ball play types |
 | baseline xTOV penalty | `xTOV * CTG_TOV_PENALTY` | |
-| PRF baseline w/ xTOV | `PRF baseline + baseline xTOV penalty + shot quality from passers` (the last from XFG_FIRST_SEASON on, Phase 3) | |
-| Points created | `PRF w/ TOV penalty - PRF baseline w/ xTOV` | Value added |
-| PC/g | `Points created / GP` | Checksum input |
+| PC baseline w/ xTOV | `PC baseline + baseline xTOV penalty + shot quality from passers` (the last from XFG_FIRST_SEASON on, Phase 3) | |
+| Relative relative points created | `PC w/ TOV penalty - PC baseline w/ xTOV` | Value added |
+| rPC/g | `Relative relative points created / GP` | Checksum input |
 
 **Scoring / Playmaking decomposition:**
 
 | Name | Formula | Description |
 |------|---------|-------------|
-| Scoring PRF w/ TOV penalty | `PTS + CTG_TOV_PENALTY * Scoring TOVs` | |
-| xPlaymaking TOVs | `xTOV * Playmaking Plays / Total Plays` | Expected TOVs split by plays, like PRF baseline |
+| Scoring PC w/ TOV penalty | `PTS + CTG_TOV_PENALTY * Scoring TOVs` | |
+| xPlaymaking TOVs | `xTOV * Playmaking Plays / Total Plays` | Expected TOVs split by plays, like PC baseline |
 | xScoring TOVs | `xTOV - xPlaymaking TOVs` | |
-| Scoring PRF baseline w/ xTOV | `PRF baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PRF baseline when Total Plays = 0 |
-| Scoring points created | `Scoring PRF w/ TOV penalty - Scoring PRF baseline w/ xTOV` | → Final output |
-| Scoring PC/g | `Scoring points created / GP` | Checksum input |
-| Playmaking PRF w/ TOV penalty | `Playmaking Points + CTG_TOV_PENALTY * Playmaking TOVs` | |
-| Playmaking PRF baseline w/ xTOV | `PRF baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
-| Playmaking points created | `Playmaking PRF w/ TOV penalty - Playmaking PRF baseline w/ xTOV` | → Final output |
-| Playmaking PC/g | `Playmaking points created / GP` | Checksum input |
-| Checksum | `Playmaking PC/g + Scoring PC/g - PC/g` | Should be ≈ 0 |
+| Scoring PC baseline w/ xTOV | `PC baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PC baseline when Total Plays = 0 |
+| Scoring relative points created | `Scoring PC w/ TOV penalty - Scoring PC baseline w/ xTOV` | → Final output |
+| Scoring rPC/g | `Scoring relative points created / GP` | Checksum input |
+| Playmaking PC w/ TOV penalty | `Playmaking Points + CTG_TOV_PENALTY * Playmaking TOVs` | |
+| Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
+| Playmaking relative points created | `Playmaking PC w/ TOV penalty - Playmaking PC baseline w/ xTOV` | → Final output |
+| Playmaking rPC/g | `Playmaking relative points created / GP` | Checksum input |
+| Checksum | `Playmaking rPC/g + Scoring rPC/g - rPC/g` | Should be ≈ 0 |
 
 **Outputs used by Phase 6:**
 
 | Phase 4 output | Internal name in Phase 6 | Used for |
 |----------------|--------------------------|---------|
-| Transition PRF | `tr_prf` | Transition PRF columns |
+| Transition PC | `tr_prf` | Transition PC columns |
 | Transition Total Plays | `tr_plays` | Transition Plays columns |
-| Scoring points created | `tr_sc_pc` | Scoring aggregate (half-court PAB + `tr_sc_pc`) |
-| Playmaking points created | `tr_pm_pc` | Playmaking aggregate (HC PAB + `tr_pm_pc`) |
-| `tr_sc_pc + tr_pm_pc` | `tr_pc` | **Transition PC columns; also feeds `tot_pc`** |
+| Scoring relative points created | `tr_sc_pc` | Scoring aggregate (half-court PAB + `tr_sc_pc`) |
+| Playmaking relative points created | `tr_pm_pc` | Playmaking aggregate (HC PAB + `tr_pm_pc`) |
+| `tr_sc_pc + tr_pm_pc` | `tr_pc` | **Transition rPC columns; also feeds `tot_pc`** |
 
-`tr_pc` is the true total transition PC (scoring + playmaking), parallel to how `ob_pc` combines on-ball scoring and playmaking.
+`tr_pc` is the true total transition rPC (scoring + playmaking), parallel to how `ob_pc` combines on-ball scoring and playmaking.
 
-A player with no Transition row who counts as zero plays (see Phase 1, "Missing rows") gets a zero-play row: no scoring or playmaking plays, and PC = `−0.80 · (lg_tr_avg_ppp + CTG_TOV_PENALTY · lg_tr_tov_rate − OB_NET_PPP) · E`, all in the scoring part.
+A player with no Transition row who counts as zero plays (see Phase 1, "Missing rows") gets a zero-play row: no scoring or playmaking plays, and rPC = `−0.80 · (lg_tr_avg_ppp + CTG_TOV_PENALTY · lg_tr_tov_rate − OB_NET_PPP) · E`, all in the scoring part.
 
 ---
 
@@ -458,15 +458,15 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Any category | OR of all above |
 | All | AND of all above |
 
-**Category groupings** (each gets PRF, Plays, rORTG, PC in /g, /36, /75):
+**Category groupings** (each gets PC, Plays, rORTG, rPC in /g, /36, /75):
 
-| Category | Source playtypes | PRF = | Plays = | PC = |
+| Category | Source playtypes | PC = | Plays = | rPC = |
 |----------|-----------------|-------|---------|------|
 | On-ball | ISO + PNRBH + Post-UP + Misc + HC Playmaking | SUM(PTS) + Est. HC playmaking points | SUM(Scoring Plays) + est HC playmaking plays (final) | SUM(PAB) + HC Playmaking PAB + volume part |
 | Off-ball: Partner | Roll&Pop + Handoffs | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Space | Spot-Up + Off-Screen | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Crash | Open Rim + Putbacks | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
-| Transition | Transition (Phase 4) | Transition PRF | Transition Total Plays | `tr_pc` = Scoring points created + Playmaking points created |
+| Transition | Transition (Phase 4) | Transition PC | Transition Total Plays | `tr_pc` = Scoring relative points created + Playmaking relative points created |
 
 **Aggregates:**
 
@@ -475,19 +475,19 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Total | On-ball + Partner + Space + Crash + Transition |
 | Half court | On-ball + Partner + Space + Crash |
 | Off-ball | Partner + Space + Crash |
-| Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring points created only** (`tr_sc_pc`) for Transition; PC also includes the scoring part of the volume part |
-| Playmaking | PRF = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, PC = HC Playmaking PAB + **Transition Playmaking points created** (`tr_pm_pc`) + the playmaking part of the volume part |
+| Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring relative points created only** (`tr_sc_pc`) for Transition; rPC also includes the scoring part of the volume part |
+| Playmaking | PC = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, rPC = HC Playmaking PAB + **Transition Playmaking relative points created** (`tr_pm_pc`) + the playmaking part of the volume part |
 | % Playmaking | Playmaking Plays / Total Plays |
 
 **Identity (holds exactly):**
 
 ```
-Scoring PC + Playmaking PC = Total PC
+Scoring rPC + Playmaking rPC = Total rPC
 ```
 
 Scoring and Playmaking together cover all five category PCs (On-ball + Partner + Space + Crash + Transition), and the volume part is split between them:
-- Scoring PC = SUM(10 HC scoring PABs) + `tr_sc_pc` + scoring part of the volume part
-- Playmaking PC = `hc_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
+- Scoring rPC = SUM(10 HC scoring PABs) + `tr_sc_pc` + scoring part of the volume part
+- Playmaking rPC = `hc_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
 
 **Creation usage metrics:**
 
@@ -503,8 +503,8 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 
 | Column | Source |
 |--------|--------|
-| On-ball Scoring PC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part |
-| On-ball Playmaking PC | From Phase 3 (half-court portion) + playmaking part of the volume part |
+| On-ball Scoring rPC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part |
+| On-ball Playmaking rPC | From Phase 3 (half-court portion) + playmaking part of the volume part |
 
 **The /g, /36, /75, rORTG pattern** — applied to every metric group:
 
@@ -550,5 +550,5 @@ Compare Python output to a known-good Google Sheets export for the same season:
 
 - Phase 1: PAB per playtype per player
 - Phase 3: HC Playmaking PAB per player
-- Phase 4: Transition Points created, and Checksum ≈ 0 for all players
+- Phase 4: Transition Relative relative points created, and Checksum ≈ 0 for all players
 - Phase 6: Final CSV row/column counts and spot-check values against existing season file
