@@ -38,9 +38,10 @@ TR_REG_HCPCT      = -215.8731256
 # On-ball volume part (docs/2026-12-03_baseline_refinement_plan.md, step 9; scripts/calculate/onball_volume.py).
 # Value of a team's k-th on-ball play per 75 vs the on-ball average, from least to most efficient option,
 # as a cubic in q = k / team load (team load = 5 x equal share). Highest power first (numpy.poly1d order).
-# Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed, each counted by its
-# possessions (scripts/analysis/onball_volume_analysis.py).
-OB_VOLUME_CURVE = (0.4463, -0.6452, 0.4002, -0.1127)
+# Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed (up to three seasons of each
+# player's results, older seasons counting less), each counted by its possessions
+# (scripts/analysis/onball_volume_analysis.py).
+OB_VOLUME_CURVE = (0.5509, -0.8204, 0.4994, -0.1313)
 # Share of his extra or missing on-ball plays due to him: slope of next season's excess on this season's,
 # players who change teams vs players who stay (same script).
 OB_VOLUME_SHARE = 0.93

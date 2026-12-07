@@ -159,7 +159,7 @@ We build the baseline in three steps:
 
 - **Expected plays.** We start from a baseline that each player on the court carries an equal one-fifth share of the league average on-ball load. That works out to 11.34 on-ball plays per 75 possessions.
 - **Fraction due to the player.** When a player has more or less volume than that baseline, part of that is due to his skill and play, and part to the other options the team does (or doesn't) have. As with off-ball, we estimate this fraction by comparing players who change teams with players who stay: 93% of the gap is due to the player.
-- **Value of the displaced plays.** We line up on-ball player-seasons from least to most efficient (accounting for variance in small samples) and assume a team displaces its least efficient options first. Of a team's 57 on-ball plays per 75 (5 × 11.34), the 5th is worth 0.89, the 11th 0.92 and the 30th 0.96; the 38th is about at the on-ball average. (We add the same small amount per possession to every player, 0.06 per 75, so the volume part nets to zero across the league.)
+- **Value of the displaced plays.** We line up on-ball player-seasons from least to most efficient (accounting for variance in small samples) and assume a team displaces its least efficient options first. Of a team's 57 on-ball plays per 75 (5 × 11.34), the 5th is worth 0.88, the 11th 0.91 and the 30th 0.96; the 38th is about at the on-ball average. (We add the same small amount per possession to every player, 0.07 per 75, so the volume part nets to zero across the league.)
 
 The volume part is part of the on-ball baseline. We spread it across his on-ball scoring and passing plays, so Scoring rPC + Playmaking rPC = Total rPC.
 
@@ -169,11 +169,11 @@ The volume part is part of the on-ball baseline. We spread it across his on-ball
 |---|---|---|---|
 | Expected: equal share | 11.34 | 0.975 | 11.05 |
 | Extra, due to the team environment | 1.39 | 0.975 | 1.36 |
-| Extra, due to him: plays taken from the weakest options | 18.48 | 0.945 (rising from 0.924 to 0.961) | 17.46 |
-| Adjustment to match league average to 0 | — | — | −0.06 |
-| **Total** | **31.21** | **0.955** | **29.81** |
+| Extra, due to him: plays taken from the weakest options | 18.48 | 0.944 (rising from 0.920 to 0.961) | 17.44 |
+| Adjustment to match league average to 0 | — | — | −0.07 |
+| **Total** | **31.21** | **0.954** | **29.78** |
 
-His PC on on-ball plays is 35.61 per 75. After the turnover charge, and with his passing padded, that's 34.31 net points, so his rPC is 34.31 − 29.81 = +4.50 per 75.
+His PC on on-ball plays is 35.61 per 75. After the turnover charge, and with his passing padded, that's 34.31 net points, so his rPC is 34.31 − 29.78 = +4.53 per 75.
 
 **Example: Derrick Jones Jr., 3.6 on-ball plays per 75:**
 
@@ -181,11 +181,11 @@ His PC on on-ball plays is 35.61 per 75. After the turnover charge, and with his
 |---|---|---|---|
 | His on-ball plays | 3.62 | 0.975 | 3.52 |
 | Missing, due to the team environment: a random player on his team wouldn't have had these either | 0.54 | — | — |
-| Missing, due to him: plays his teammates took in his place | 7.18 | 0.072 expected value lost on each (0.975 − 0.903) | 0.52 |
-| Adjustment to match league average to 0 | — | — | −0.06 |
-| **Total** | **11.34 expected** | **1.101 per play he had** | **3.98** |
+| Missing, due to him: plays his teammates took in his place | 7.18 | 0.081 expected value lost on each (0.975 − 0.894) | 0.58 |
+| Adjustment to match league average to 0 | — | — | −0.07 |
+| **Total** | **11.34 expected** | **1.113 per play he had** | **4.03** |
 
-His PC on on-ball plays is 3.56 per 75. After the turnover charge, and with his passing padded, that's 3.10 net points, so his rPC is 3.10 − 3.98 = −0.89 per 75.
+His PC on on-ball plays is 3.56 per 75. After the turnover charge, and with his passing padded, that's 3.09 net points, so his rPC is 3.09 − 4.03 = −0.94 per 75.
 
 So the heaviest creators have the lowest baselines per play and low-usage players the highest.
 

@@ -10,7 +10,11 @@ Analysis for step 9 of docs/2026-12-03_baseline_refinement_plan.md (on-ball volu
   2. Fraction of on-ball volume due to the player: covariance of excess volume (plays per 75
      above the equal share) in consecutive seasons, movers vs stayers, as in step 5 (method 1).
   3. What the result implies for PC: the volume part of the on-ball baseline per player,
-     against today's Floor raising PC.
+     against the curve and share the pipeline uses now (scripts/calculate/config.py).
+
+Luck removal combines up to three seasons of a player's on-ball results (LUCK_WEIGHTS); in a held-out test of
+predicting next season's gap, three seasons with these weights did as well as any number of seasons (1 to 5)
+or weights tried.
 
 On-ball plays = ISO, PnR ball handler, post-up and misc scoring plays + half-court passing plays.
 Net value per play = (points + CTG_TOV_PENALTY * turnovers) / plays, actual passing points
@@ -39,7 +43,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 import scripts.calculate.build_season as bs
-from scripts.calculate.config import build_config
+from scripts.calculate.config import build_config, OB_VOLUME_CURVE, OB_VOLUME_SHARE
 
 RESULTS_DOC = os.path.join(REPO_ROOT, "docs", "onball_volume_results.md")
 FIG_DIR = os.path.join(os.path.dirname(__file__), "onball_volume_figures")
@@ -50,6 +54,7 @@ REPORT_SEASON = "2024-25"
 POSS_MIN = 600
 MIN_PLAYS = 50          # player-seasons with fewer on-ball plays are left out of the luck fit and ranking
 TAU_CAP = 20            # real spread narrows with on-ball plays per 75 up to here, flat above
+LUCK_WEIGHTS = (1.0, 0.7, 0.5)   # how much this season, the one before and the one before that count
 N_BOOT = 500
 SEED = 7
 
@@ -156,10 +161,37 @@ def keep_share(lm: dict, n75, plays):
     return t / (t + lm["phi"] / np.clip(np.asarray(plays, float), 1e-9, None))
 
 
+def kept_gap(S: pd.DataFrame, lm: dict) -> pd.Series:
+    """The part of each player-season's gap from the average for his volume that we treat as real.
+
+    His gap = average of his gaps this season and up to two earlier seasons with MIN_PLAYS+ on-ball plays,
+    each weighted by its plays x LUCK_WEIGHTS. Share kept = tau2 / (tau2 + noise of that average), with
+    noise = phi x sum(w^2 x plays) / (sum(w x plays))^2 and tau2 at this season's plays per 75. With one
+    season this is keep_share."""
+    idx = {s: i for i, s in enumerate(SEASONS)}
+    si = S["season"].map(idx).to_numpy()
+    g = (S["rel"] - lm["prior"](S["n75"].clip(upper=45))).to_numpy()
+    plays = S["plays"].to_numpy(float)
+    ok = plays >= MIN_PLAYS
+    hist = pd.DataFrame({"g": g[ok], "plays": plays[ok]},
+                        index=pd.MultiIndex.from_arrays([S["PLAYER_ID"].to_numpy()[ok], si[ok]]))
+    w0 = LUCK_WEIGHTS[0]
+    num, den, sq = w0 * plays * g, w0 * plays, w0 * w0 * plays
+    for lag, w in enumerate(LUCK_WEIGHTS[1:], 1):
+        key = pd.MultiIndex.from_arrays([S["PLAYER_ID"].to_numpy(), si - lag])
+        h = hist.reindex(key)
+        has = h["g"].notna().to_numpy()
+        hp, hg = h["plays"].to_numpy(), h["g"].to_numpy()
+        num[has] += w * hp[has] * hg[has]
+        den[has] += w * hp[has]
+        sq[has] += w * w * hp[has]
+    den = np.clip(den, 1e-9, None)
+    t = lm["tau2"](S["n75"])
+    return pd.Series(t / (t + lm["phi"] * sq / den ** 2) * num / den, index=S.index)
+
+
 def shrink(S: pd.DataFrame, lm: dict) -> pd.Series:
-    lam = keep_share(lm, S["n75"], S["plays"])
-    mu = lm["prior"](S["n75"].clip(upper=45))
-    return mu + lam * (S["rel"] - mu)
+    return lm["prior"](S["n75"].clip(upper=45)) + kept_gap(S, lm)
 
 
 def spread_by_volume(S: pd.DataFrame, lm: dict, bins=(0, 5, 8, 12, 18, 25, 60)) -> pd.DataFrame:
@@ -179,18 +211,17 @@ def spread_by_volume(S: pd.DataFrame, lm: dict, bins=(0, 5, 8, 12, 18, 25, 60)) 
 def persistence_check(S: pd.DataFrame, lm: dict, half: int | None = None) -> pd.DataFrame:
     """Top and bottom fifth by season-1 gap from the average for the player's volume: the part we keep vs the
     gap the next season, by season-1 plays. With half, check on the pairs the model was not fit on."""
-    P = season_pairs(S)
+    P = season_pairs(S.assign(kept=kept_gap(S, lm)))
     if half is not None:
         P = P[P["si"] % 2 != half]
-    P = P.assign(g1=P["rel1"] - lm["prior"](P["n751"]), g2=P["rel2"] - lm["prior"](P["n752"]),
-                 lam=keep_share(lm, P["n751"], P["plays1"]))
+    P = P.assign(g1=P["rel1"] - lm["prior"](P["n751"]), g2=P["rel2"] - lm["prior"](P["n752"]))
     rows = []
     for lo, hi in [(50, 300), (300, 800), (800, 1500), (1500, None)]:
         d = P[(P["plays1"] >= lo) & ((P["plays1"] < hi) if hi else True)]
         t, u = d[d["g1"] >= d["g1"].quantile(0.8)], d[d["g1"] <= d["g1"].quantile(0.2)]
         rows.append({"plays": f"{lo:,}–{hi:,}" if hi else f"{lo:,}+", "pairs": len(d),
-                     "top_s1": t["g1"].mean(), "top_kept": (t["lam"] * t["g1"]).mean(), "top_s2": t["g2"].mean(),
-                     "bot_s1": u["g1"].mean(), "bot_kept": (u["lam"] * u["g1"]).mean(), "bot_s2": u["g2"].mean()})
+                     "top_s1": t["g1"].mean(), "top_kept": t["kept1"].mean(), "top_s2": t["g2"].mean(),
+                     "bot_s1": u["g1"].mean(), "bot_kept": u["kept1"].mean(), "bot_s2": u["g2"].mean()})
     return pd.DataFrame(rows)
 
 
@@ -333,13 +364,17 @@ def main() -> int:
     r["vol75_meas"] += centring(r["vol75_meas"], r["poss"])
     seasons_c = {s: centring(volume_part(d["n75"].to_numpy(), info.loc[s, "E"], f, info.loc[s, "T"], vfun), d["poss"])
                  for s, d in S.groupby("season")}
-    csv = pd.read_csv(os.path.join(REPO_ROOT, "assets", "data", "season", "league-table-2025.csv"))
-    r = r.merge(csv[["Player", "Tm", "Floor raising rPC/75", "On-ball rPC/75", "Total rPC/75 (floor raising adj.)"]],
-                on="Player", how="left")
-    q = r[(r["poss"] >= POSS_MIN) & r["Floor raising rPC/75"].notna()].copy()
-    q["d"] = q["vol75"] - q["Floor raising rPC/75"]
-    TOT = "Total rPC/75 (floor raising adj.)"
-    q["total_new"] = q[TOT] - q["Floor raising rPC/75"].fillna(0.0) + q["vol75"]
+    # The pipeline's volume part today: the curve and share in scripts/calculate/config.py
+    vfun_cfg = np.poly1d(OB_VOLUME_CURVE)
+    r["vol75_cfg"] = volume_part(r["n75"].to_numpy(), i["E"], OB_VOLUME_SHARE, i["T"], vfun_cfg)
+    r["vol75_cfg"] += centring(r["vol75_cfg"], r["poss"])
+    csv = pd.read_csv(os.path.join(REPO_ROOT, "assets", "data", "season",
+                                   f"league-table-{int(REPORT_SEASON[:4]) + 1}.csv"))
+    TOT = "Total rPC/75"
+    r = r.merge(csv[["Player", "Tm", TOT]], on="Player", how="left")
+    q = r[(r["poss"] >= POSS_MIN) & r[TOT].notna()].copy()
+    q["d"] = q["vol75"] - q["vol75_cfg"]
+    q["total_new"] = q[TOT] + q["d"]
     rho = q["total_new"].rank().corr(q[TOT].rank())
 
     # ── Report ──
@@ -383,13 +418,17 @@ def main() -> int:
     for _, x in spread.iterrows():
         a(f"| {x['bin']} | {x['pairs']} | {x['measured']:.3f} | {x['model']:.3f} |")
     a("")
-    a("We keep a share of his gap from the average for his volume: real spread² ÷ (real spread² + single-play "
-      "noise² ÷ plays).")
+    w1, w2 = LUCK_WEIGHTS[1], LUCK_WEIGHTS[2]
+    a("We take his gap from the average for his volume over this season and up to two earlier seasons with at "
+      f"least {MIN_PLAYS} on-ball plays, weighted by plays, with the season before counting {w1:g} as much and the "
+      f"one before that {w2:g}. We keep a share of it: real spread² ÷ (real spread² + the noise of that average). "
+      "For one season the noise is single-play noise² ÷ plays.")
     a("")
-    a("| Plays per 75 | Plays | Share kept |")
-    a("|---|---|---|")
+    n3 = sum(LUCK_WEIGHTS) ** 2 / sum(w * w for w in LUCK_WEIGHTS)   # three equal seasons count like this many
+    a("| Plays per 75 | Plays per season | Share kept, one season | Share kept, three seasons like it |")
+    a("|---|---|---|---|")
     for n, pl in [(3, 120), (6, 250), (i["E"], 500), (20, 1200), (30, 2200)]:
-        a(f"| {n:.4g} | {pl:,} | {float(keep_share(lm, n, pl)):.0%} |")
+        a(f"| {n:.4g} | {pl:,} | {float(keep_share(lm, n, pl)):.0%} | {float(keep_share(lm, n, pl * n3)):.0%} |")
     a("")
     a("**Check.** For the same player in consecutive seasons, the top and bottom fifth by season-1 gap from the "
       "average for his volume: the part we keep against the gap the next season. On held-out pairs, the model is "
@@ -472,33 +511,32 @@ def main() -> int:
       "The volume part and measured-curve columns below are centred this way.")
     a("")
     a(f"Qualified players (Poss ≥ {POSS_MIN}), {len(q)}: volume part mean {q['vol75'].mean():+.2f}, SD "
-      f"{q['vol75'].std():.2f} per 75; today's Floor raising rPC/75 mean {q['Floor raising rPC/75'].mean():+.2f}, "
-      f"SD {q['Floor raising rPC/75'].std():.2f}. Correlation {q['vol75'].corr(q['Floor raising rPC/75']):.2f}.")
+      f"{q['vol75'].std():.2f} per 75. With the curve and share the pipeline uses now (`scripts/calculate/config.py`: "
+      f"share {OB_VOLUME_SHARE:.2f}, curve " + ", ".join(f"{c:+.4f}" for c in OB_VOLUME_CURVE) + "), "
+      f"SD {q['vol75_cfg'].std():.2f}. Change: mean size {q['d'].abs().mean():.3f} per 75, largest "
+      f"{q['d'].abs().max():.3f}.")
     a("")
-    a("Most of the change comes from how today's curve is built, not from luck removal. The middle column uses "
-      "the measured curve, with luck left in, on the same basis (per 75, from the equal share, options counted by possessions). "
-      "Today's curve is per game, measured, weighted by player-season, centred at the unweighted mean of qualified "
-      "players, and judged against a higher baseline (the higher of the play type's and the half-court average); "
-      "the per-game formula is also applied to per-75 volume.")
+    a("The measured-curve column uses the curve with luck left in, on the same basis, to show what luck removal "
+      "changes.")
     a("")
-    a("| On-ball plays per 75 | Players | Volume part per 75 | Measured curve, same basis | Floor raising rPC/75 today |")
+    a("| On-ball plays per 75 | Players | Volume part per 75 | Pipeline today | Measured curve, same basis |")
     a("|---|---|---|---|---|")
     q["bin"] = pd.cut(q["n75"], [0, 5, 10, 15, 20, 25, 30, 100], right=False)
     for b, g in q.groupby("bin", observed=True):
         a(f"| {int(b.left)}–{int(b.right) if b.right < 100 else '+'} | {len(g)} | {g['vol75'].mean():+.2f} | "
-          f"{g['vol75_meas'].mean():+.2f} | {g['Floor raising rPC/75'].mean():+.2f} |")
+          f"{g['vol75_cfg'].mean():+.2f} | {g['vol75_meas'].mean():+.2f} |")
     a("")
-    a("| Player | Tm | On-ball plays per 75 | Volume part per 75 | Floor raising rPC/75 today | Change |")
+    a("| Player | Tm | On-ball plays per 75 | Volume part per 75 | Pipeline today | Change |")
     a("|---|---|---|---|---|---|")
     show = pd.concat([q.nlargest(10, "n75"), q.nsmallest(5, "n75"), q.nlargest(5, "d"), q.nsmallest(5, "d")])
     show = show[~show.index.duplicated()].sort_values("n75", ascending=False)
     for _, x in show.iterrows():
-        a(f"| {x['Player']} | {x['Tm']} | {x['n75']:.1f} | {x['vol75']:+.2f} | {x['Floor raising rPC/75']:+.2f} | "
+        a(f"| {x['Player']} | {x['Tm']} | {x['n75']:.1f} | {x['vol75']:+.2f} | {x['vol75_cfg']:+.2f} | "
           f"{x['d']:+.2f} |")
     a("")
 
-    a(f"**Total rPC/75** with today's Floor raising PC swapped for the volume part: SD {q[TOT].std():.2f} today, "
-      f"{q['total_new'].std():.2f} after; rank correlation {rho:.3f}.")
+    a(f"**Total rPC/75** with the pipeline's volume part swapped for this one: SD {q[TOT].std():.2f} today, "
+      f"{q['total_new'].std():.2f} after; rank correlation {rho:.4f}.")
     a("")
     top = q.nlargest(20, "total_new").copy()
     top["rank_old"] = q[TOT].rank(ascending=False).reindex(top.index).astype(int)
