@@ -12,6 +12,7 @@ from scripts.calculate.config import build_config
 import scripts.calculate.volume_baseline as vb
 import scripts.calculate.onball_volume as ov
 import scripts.calculate.shot_quality as sq
+import scripts.calculate.passer_shooter_split as pss
 
 # ── Playtype definitions ──────────────────────────────────────────────────────
 # 10 non-Transition playtypes processed in Phase 1.
@@ -123,6 +124,7 @@ def phase1b_playtype(
     cfg: dict,
     share: float | None = None,
     expected: pd.Series | None = None,
+    sq_adj: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Phase 1b for one non-Transition playtype.
@@ -146,6 +148,8 @@ def phase1b_playtype(
         On-ball play types (share not given): the on-ball average for every play:
             baseline_pts  = n * OB_AVG_PPP
             xTOVs         = n * OB_TOV_RATE
+        From XFG_FIRST_SEASON on, baseline_pts also adds sq_adj: the quality of the shots his passers
+        set up for him in this play type (passer_shooter_split.py), so he isn't credited with it.
         scoring_ppp_baseline = baseline_pts / n   (tab_avg_scoring_ppp when n = 0)
         tov_penalty          = (scoring_tovs - xTOVs) * CTG_TOV_PENALTY
         pab                  = pts + tov_penalty - baseline_pts
@@ -182,6 +186,14 @@ def phase1b_playtype(
     else:
         baseline_pts = n * ob["OB_AVG_PPP"]
         df["xTOVs"]  = n * ob["OB_TOV_RATE"]
+
+    df["sq_adj"] = 0.0
+    if sq_adj is not None:
+        # One row per player gets the change (zero-play rows only if he has no real row)
+        pid = df["PLAYER_ID"].astype("int64")
+        first = ~pid.duplicated()
+        df.loc[first, "sq_adj"] = pid[first].map(sq_adj).fillna(0.0).to_numpy()
+        baseline_pts = baseline_pts + df["sq_adj"]
 
     df["scoring_ppp_baseline"] = (baseline_pts / n.where(n > 0)).fillna(tab_avg_scoring_ppp)
     df["tov_penalty"] = (df["scoring_tovs"] - df["xTOVs"]) * pen
@@ -587,6 +599,7 @@ def phase4_transition(
     cfg: dict,
     share: float,
     expected: pd.Series,
+    sq_adj: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Phase 4: Transition Playmaking — second pass of Transition.
@@ -608,6 +621,8 @@ def phase4_transition(
     Baseline points and expected TOVs are split between scoring and playmaking by their plays.
     Rows with zero_play = True (no NBA.com row, counted as zero plays) get no playmaking plays,
     and their deduction sits in the scoring part.
+    From XFG_FIRST_SEASON on, the scoring baseline also adds sq_adj: the quality of the transition
+    shots his passers set up for him (passer_shooter_split.py).
 
     Args:
         pt2:      Phase 2 per-player Transition DataFrame (with zero_play rows).
@@ -680,8 +695,13 @@ def phase4_transition(
     df["baseline_ppp"]  = (df["prf_baseline"] / n.where(n > 0)).fillna(tr_avg)
 
     # ── PRF baseline and Points Created ──────────────────────────────────────
+    df["sq_adj"] = 0.0
+    if sq_adj is not None:
+        pid = df["PLAYER_ID"].astype("int64")
+        first = ~pid.duplicated()
+        df.loc[first, "sq_adj"] = pid[first].map(sq_adj).fillna(0.0).to_numpy()
     df["baseline_xtov_penalty"] = df["xtov"] * pen
-    df["prf_baseline_w_xtov"]   = df["prf_baseline"] + df["baseline_xtov_penalty"]
+    df["prf_baseline_w_xtov"]   = df["prf_baseline"] + df["baseline_xtov_penalty"] + df["sq_adj"]
     df["points_created"]        = df["prf_w_tov"] - df["prf_baseline_w_xtov"]
 
     # Baseline and expected TOVs split between scoring and playmaking by their plays
@@ -692,7 +712,8 @@ def phase4_transition(
 
     # ── Scoring decomposition ─────────────────────────────────────────────────
     df["scoring_prf_w_tov"]          = df["pts"] + pen * df["scoring_tovs"]
-    df["scoring_prf_baseline_w_xtov"] = df["prf_baseline"] * sc_share + pen * df["x_scoring_tovs"]
+    df["scoring_prf_baseline_w_xtov"] = (df["prf_baseline"] * sc_share + pen * df["x_scoring_tovs"]
+                                          + df["sq_adj"])
     df["scoring_points_created"] = df["scoring_prf_w_tov"] - df["scoring_prf_baseline_w_xtov"]
 
     # ── Playmaking decomposition ──────────────────────────────────────────────
@@ -1134,8 +1155,15 @@ def main() -> int:
     # Phase 3a (from XFG_FIRST_SEASON on, padded PPPA pulls toward each passer's shot quality)
     print("[INFO] Running Phase 3a (Passing)...")
     shot_q = None
+    sq_split = None
     if season >= cfg["XFG_FIRST_SEASON"]:
-        shot_q = sq.shot_quality_estimate(sq.load_shot_quality(sq_path), cfg)
+        shots = sq.load_shot_quality(sq_path)
+        sq_split = pss.split(shots, cfg)
+        si = sq_split["info"]
+        print(f"[OK]   Passer/shooter split of shot quality: {si['makes']} assisted makes; "
+              f"SD {si['sd_from_passers']:.2f} pts from passers per shooter, "
+              f"{si['sd_shooters_part']:.2f} pts from shooters per passer")
+        shot_q = sq.shot_quality_estimate(shots, cfg, shooters_part=sq_split["shooters_part"])
         print(f"[OK]   Shot quality estimates for {len(shot_q[0])} passers "
               f"(padding {cfg['XFG_PADDING_VOLUME']} plays toward each passer's estimate)")
     pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg, shot_quality=shot_q)
@@ -1181,30 +1209,58 @@ def main() -> int:
     # Off-ball play types and putbacks: per-player baseline from expected plays, with zero-play
     # rows for missing NBA.com rows. On-ball play types: the on-ball average.
     print("[INFO] Running Phase 1b...")
-    pt1b: dict[str, pd.DataFrame] = {}
+    rows_by_slug: dict[str, pd.DataFrame] = {}
     for pt in PLAYTYPES:
         slug = pt["slug"]
         rows = pt1a[slug].assign(zero_play=False)
         if slug in vb.OFFBALL_KEYS:
             z = vb.zero_play_rows(vol, slug, names).assign(zero_play=True)
             rows = pd.concat([rows, z], ignore_index=True)
-            pt1b[slug] = phase1b_playtype(rows, ob, cfg,
-                                          share=cfg["VOLUME_SHARE"][slug], expected=expected[slug])
+        rows_by_slug[slug] = rows
+    tr_zero = vb.zero_play_rows(vol, "transition", names)
+
+    # From XFG_FIRST_SEASON on: each shooter's baseline adds the shot quality his passers set up for
+    # him, spread across his play types (passer_shooter_split.py)
+    sq_adj = pd.DataFrame()
+    if sq_split is not None:
+        w8 = pss.playtype_weights(_pct_ast_data["intermediate"]["transition_cs_fraction"])
+        stg1 = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+        stg1 = stg1.set_index(stg1["PLAYER_ID"].astype("int64"))
+        fgm = pd.DataFrame({s: stg1[f"nba_pt_{s}__FGM"] for s in w8})
+        ids = {s: (rows_by_slug[s]["PLAYER_ID"] if s != "transition"
+                   else pd.concat([pt2["PLAYER_ID"], tr_zero["PLAYER_ID"]])).astype("int64") for s in w8}
+        has_row = pd.DataFrame({s: pd.Series(True, index=pd.Index(ids[s].unique())) for s in w8}).fillna(False)
+        sq_adj, sq_lost = pss.spread(sq_split["from_passers"], fgm, has_row, w8)
+        print(f"[OK]   Shot quality from passers spread across play types: "
+              f"{sq_adj.abs().sum().sum():.0f} pts moved, {sq_lost:.1f} pts dropped (players with no "
+              f"play-type row)")
+
+    def _adj(slug: str) -> pd.Series | None:
+        return sq_adj[slug] if slug in sq_adj.columns else None
+
+    pt1b: dict[str, pd.DataFrame] = {}
+    for pt in PLAYTYPES:
+        slug = pt["slug"]
+        rows = rows_by_slug[slug]
+        if slug in vb.OFFBALL_KEYS:
+            pt1b[slug] = phase1b_playtype(rows, ob, cfg, share=cfg["VOLUME_SHARE"][slug],
+                                          expected=expected[slug], sq_adj=_adj(slug))
         else:
-            pt1b[slug] = phase1b_playtype(rows, ob, cfg)
+            pt1b[slug] = phase1b_playtype(rows, ob, cfg, sq_adj=_adj(slug))
         print(f"[OK]   {pt['name']:14s} ({slug}): PAB range "
               f"[{pt1b[slug]['pab'].min():.1f}, {pt1b[slug]['pab'].max():.1f}]")
     print("[OK] Phase 1b complete.")
 
     # Phase 4 — Transition Playmaking (depends on Phase 2 + Phase 3b)
     print("[INFO] Running Phase 4 (Transition Playmaking)...")
-    z = vb.zero_play_rows(vol, "transition", names)
+    z = tr_zero.copy()
     z["transition_playmaking_tovs"] = 0.0
     z["poss_played"] = df.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["pbp__OffPoss"].reindex(
         z["PLAYER_ID"]).to_numpy()
     pt2_all = pd.concat([pt2.assign(zero_play=False), z.assign(zero_play=True)], ignore_index=True)
     pt4 = phase4_transition(pt2_all, pt3b, ob, cfg,
-                            share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"])
+                            share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"],
+                            sq_adj=_adj("transition"))
     pc_range = pt4["points_created"]
     checksum = (pt4["scoring_points_created"] + pt4["playmaking_points_created"] - pt4["points_created"]).abs().max()
     print(f"[OK]   Phase 4: {len(pt4)} players  "

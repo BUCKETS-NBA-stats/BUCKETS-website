@@ -523,6 +523,7 @@ run_check("2", "2za", "League PC nets to zero per category (points per team game
 # 2x–2z. Shot-quality padding for PPPA (seasons from XFG_FIRST_SEASON on). Uses the current season
 # from config/buckets.json, whose raw files the daily run ingests before this suite.
 import scripts.calculate.shot_quality as sq
+import scripts.calculate.passer_shooter_split as pss
 with open(os.path.join(REPO_ROOT, "config", "buckets.json"), encoding="utf-8") as _f:
     _cur = json.load(_f)["current_season"]
 if _cur >= _cfg["XFG_FIRST_SEASON"]:
@@ -538,7 +539,9 @@ if _cur >= _cfg["XFG_FIRST_SEASON"]:
             REPO_ROOT, "assets", "data", "staging", f"{_cur}__regular.parquet")))
         _pt1a_c = {pt["slug"]: bs.phase1a_playtype(_stg_c, pt["slug"]) for pt in bs.PLAYTYPES}
         _pt2_c, _ = bs.phase2_transition(_stg_c, _cfg_c)
-        _sqe = sq.shot_quality_estimate(sq.load_shot_quality(_sq_path), _cfg_c)
+        _shots_c = sq.load_shot_quality(_sq_path)
+        _spl = pss.split(_shots_c, _cfg_c)
+        _sqe = sq.shot_quality_estimate(_shots_c, _cfg_c, shooters_part=_spl["shooters_part"])
         _p3c, _a3c = bs.phase3a_passing(_stg_c, _pt1a_c, _pt2_c, _cfg_c, shot_quality=_sqe)
         _p3c = _p3c[_p3c["playmaking_plays_ex_tov"] > 0]
         _w = _p3c["playmaking_plays_ex_tov"]
@@ -555,6 +558,29 @@ if _cur >= _cfg["XFG_FIRST_SEASON"]:
         run_check("2", "2z", f"{_cur} padded PPPA lies between actual PPPA and the shot-quality target; "
                   "target spread (SD, Poss >= 600) in [0.005, 0.15]",
                   _out == 0 and 0.005 <= _tsd <= 0.15, f"outside={_out}, target SD={_tsd:.4f}")
+
+        # 2zb. Passer/shooter split: each part nets to zero across the league
+        _fp = float(_spl["from_passers"].to_numpy().sum())
+        _sp = float(_spl["shooters_part"].sum())
+        run_check("2", "2zb", f"{_cur} passer and shooter parts of shot quality each net to zero",
+                  abs(_fp) < 1e-6 and abs(_sp) < 1e-6, f"passers' parts {_fp:+.2e}, shooters' parts {_sp:+.2e}")
+
+        # 2zc. Spreading across play types keeps each shooter's points (up to players with no row)
+        _w8 = pss.playtype_weights(json.load(open(os.path.join(_raw_cur, "pct_ast_pts_in_pa.json"),
+                                                  encoding="utf-8"))["intermediate"]["transition_cs_fraction"])
+        _s1 = _stg_c.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+        _s1 = _s1.set_index(_s1["PLAYER_ID"].astype("int64"))
+        _fgm = pd.DataFrame({s: _s1[f"nba_pt_{s}__FGM"] for s in _w8})
+        _adj, _lost = pss.spread(_spl["from_passers"], _fgm, _fgm.notna(), _w8)
+        _diff = (_adj.sum(axis=1) - _spl["from_passers"].sum(axis=1)).abs()
+        _norow = ~_fgm.notna().reindex(_diff.index).fillna(False).any(axis=1)
+        _moved = float(_spl["from_passers"].abs().to_numpy().sum())
+        _bad = float(_diff[~_norow].max()) if (~_norow).any() else 0.0
+        _ok = _bad < 1e-6 and float(_diff[_norow].sum()) <= 0.10 * _moved
+        run_check("2", "2zc", f"{_cur} shot quality from passers is kept when spread across play types "
+                  "(players with no play-type row: under 10%)",
+                  _ok, f"players with rows: max gap {_bad:.2e}; unspread (no rows) "
+                       f"{float(_diff[_norow].sum()):.2f} of {_moved:.1f} pts")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

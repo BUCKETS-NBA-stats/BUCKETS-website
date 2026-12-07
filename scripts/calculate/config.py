@@ -18,6 +18,11 @@ XFG_FLOOR           = 0.40     # xFG below this counts as this (a make stands fo
 XFG_PRIOR_MAKES     = 50       # extra assisted makes at the league's shot quality
 XFG_DRIBBLE_WORDS   = ("pullup", "step back", "driving", "fadeaway", "turnaround", "floating")
 
+# Splitting the quality of shots set up by a pass between passer and shooter (same seasons;
+# scripts/calculate/passer_shooter_split.py, tested in scripts/analysis/shot_quality_split.py)
+SQ_CLOSE_FT         = 10       # shots inside this distance are one kind; farther jump shots are catch-and-shoot
+SQ_PUTBACK_WORDS    = ("tip", "putback")
+
 # HC playmaking regression coefficients
 HC_REG_INTERCEPT  = -165.3686815
 HC_REG_PLAYMAKING =    0.815899448
@@ -116,6 +121,8 @@ def build_config(ctg_json_path: str) -> dict:
         "XFG_FLOOR":           XFG_FLOOR,
         "XFG_PRIOR_MAKES":     XFG_PRIOR_MAKES,
         "XFG_DRIBBLE_WORDS":   XFG_DRIBBLE_WORDS,
+        "SQ_CLOSE_FT":         SQ_CLOSE_FT,
+        "SQ_PUTBACK_WORDS":    SQ_PUTBACK_WORDS,
         "HC_CLAMP_MAX":        HC_CLAMP_MAX,
         "HC_CLAMP_MIN":        HC_CLAMP_MIN,
         "HC_REG_INTERCEPT":    HC_REG_INTERCEPT,

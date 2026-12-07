@@ -392,16 +392,50 @@ Sum player PC by team and compare with each team's points above baseline (explai
 
 ---
 
-## Step 12 — Later
+## Step 12 — Shot quality between passer and shooter
 
-- Shot quality by play type. Goal: judge each shooter against the quality of the shots he receives, the way we already do for passers from 2025-26 on. NBA.com tags each shot with descriptors (pull-up, driving, step-back, cutting, putback, tip, alley-oop) and qualifiers (fast break, second chance), but not a play type.
-  - First pass, 2025-26, 236 players with 300+ play-type shots: player by player, counts built from descriptors correlate 0.81 (catch-and-shoot) to 0.98 (putbacks) with play-type shot counts.
-  - Totals don't match. We tag 77k shots as on-ball against 44k in play-type data, because drives out of spot-ups and handoffs carry the "driving" tag. We tag 18k shots as fast break against 29k transition shots. We have no way yet to pick out roll-man shots.
-  - Next:
-    - refine the mapping;
-    - test, with split halves of the season, whether shot quality received varies between players by more than noise;
-    - rerun once 2026-27 is complete, for a year-to-year check.
-  - Write up in `docs/xfg_playtype_mapping_results.md`.
+**The problem.** A passer controls how good a shot he sets up, not whether it goes in, so from 2025-26 on we pull his passing toward the quality of the shots his passes set up. The shooter is judged against the play-type average, so a shooter who gets better-than-average shots from his passers gets credit for that too. Across the league this nets out, but it moves credit between teammates: shooters next to good passers look better than they are, and shooters next to poor passers look worse. The step 10 team check can't see this, because it doesn't change team totals.
+
+**The logic.**
+
+- **Shots set up by a pass.** We separate how good a shot the shooter got from how well he shot it. How well he shot it is his. How good a shot he got is split between him and his passer, by a measured share. He creates some of it himself (relocating, timing a cut, spacing), and his passer creates the rest. We count each shot's quality once.
+- **Shots he made for himself** (on-ball plays, putbacks, pull-ups after a dribble move): no change.
+- **Seasons:** 2025-26 on, where NBA.com has per-shot xFG. Earlier seasons keep the current method (as for item G).
+
+**How we measure it.**
+
+1. **Misses.** We see the passer on made shots only. As for the passer's shot-quality estimate (`scripts/calculate/shot_quality.py`), each assisted make with an xFG of q stands in for 1/q attempts of that quality, so points ÷ estimated attempts gives the expected points per attempt of the shots he got, misses included. His own shot-making mostly drops out: if he makes 20% more than xFG on every kind of shot, each make stands for 20% fewer attempts and the average comes out the same. Same rules as the passer side: shots after a dribble move left out, xFG floored at 0.40, extra makes at the league's quality for players with few makes.
+2. **Kinds of shot.** We compare each shooter with the league within the kinds of shot from NBA.com's tracking data that can follow a pass within one dribble: catch-and-shoot (twos and threes apart), one-dribble pull-ups, and finishes inside 10 feet. We sort each shot from distance, the three-point flag and its play-by-play description, and check the counts player by player against his tracking totals.
+3. **The share.** Each assisted make names both players, and most players pass to and receive from several teammates. So we split each shot's quality into a passer part and a shooter part, and measure how much of the variation between players belongs to each.
+4. **Passers.** Each passer's shot-quality estimate drops his shooters' parts.
+5. **Play types.** We spread a shooter's change across his play types with the table of play types by kind of shot in `docs/pct_ast_pts_in_pa_spec.md`, applied to his own makes by play type. Errors in that table move the change between his play types (and between Off-ball and Transition PC), not his total.
+
+**Tests before adopting**, on 2025-26:
+
+1. Does the quality of shots a shooter gets from passes differ between shooters by more than noise? Compare the first and second halves of the season.
+2. How much of it is the shooter's own: the split between passer and shooter.
+3. How well the shot sorting matches each player's tracking totals.
+
+Then rerun once 2026-27 is complete, for a year-to-year check. Write up in `docs/shot_quality_split_results.md`.
+
+**Status: built 2026-12-07.** Tests on 2025-26 in `docs/shot_quality_split_results.md` (`scripts/analysis/shot_quality_split.py`).
+
+- **Pipeline:** `scripts/calculate/passer_shooter_split.py`. Each shooter's baseline adds the shot quality his passers set up for him, spread across his play types (Phases 1b and 4); each passer's shot-quality estimate leaves out his shooters' part (`shot_quality.py`). Seasons from 2025-26 on; columns unchanged. Players with no play-type row get no change (15 points of 348 moved in 2025-26).
+- **Rebuild:** 2025-26 and 2026-27. Among qualified players in 2025-26, Total PC/75 moves by SD 0.03 (largest 0.11); rank correlation with before 0.9996; every category still nets to zero. Tests 2zb and 2zc added; 1427/1427 pass.
+- **Docs:** spec (Phase 3 split, Phase 1b and 4 baselines, constants), explainer section 2.1 and item G.
+
+The test results:
+
+- **Test 1.** Shooters do get different quality from passes, beyond noise: correlation 0.51 between alternate games, 0.41 between the first and second halves. The spread beyond noise is small: 0.02 points per attempt.
+- **Test 2.** About 90% of that variation belongs to the shooter (0.89 to 0.92, with finer kinds of shot too). Where a shooter stands, how he moves and how he finishes set most of the quality of the shots he gets; his passers set about 10%.
+- **Size.** Splitting it would move shooters by SD 0.03 PC/75 (largest 0.10) and passers by about the same, against a spread in Total PC/75 of about 1.6. The largest moves are Lakers shooters (good looks from Doncic and Reaves) and Kings and Wizards shooters (poor looks).
+- **Test 3.** Sorting shots by distance, three-point flag and description matches NBA.com's tracking totals player by player (correlation 0.99 to 1.00; totals within 4% to 11%), so the sorting would work if we needed it.
+- **For item G (passer shot-quality padding).** Across passers, most of the variation in the shot-quality estimate is the passer's own; about a third comes from the shooters he passes to, partly offset. Worth keeping in mind at the end-of-2026-27 recheck; no change now.
+
+Earlier attempt: tagging each shot with a play type from its description. Player by player, those counts correlate 0.81 (catch-and-shoot) to 0.98 (putbacks) with play-type shot counts, but the totals don't match: drives out of spot-ups and handoffs carry the "driving" tag, and nothing picks out roll-man shots. The logic above doesn't need a play type for each shot.
+
+## Step 13 — Later
+
 - Hoops Junkie: conversation with Glenn on the two hosting models (direction notes, section 3D). Include the position index question from step 2.
 - Off-ball passing (explainer, section 3, item I): revisit if we find a source that tags passes by dribbles or touch time.
 

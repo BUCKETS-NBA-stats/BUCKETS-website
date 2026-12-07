@@ -18,6 +18,9 @@ The estimate is the expected points per attempt of the shots his passes created:
       attempt, v = league points per assisted make) pull passers with few assisted makes toward
       the league. A passer with no assisted makes gets the league value.
 
+From XFG_FIRST_SEASON on, the part of the shot quality his shooters created is taken out of the
+points (passer_shooter_split.py), so the estimate keeps only the quality he created.
+
 Phase 3a rescales the estimate so its league average (weighted by playmaking plays) equals
 LG_AVG_PPPA, which absorbs free-throw assists, and-ones and the one-dribble share.
 
@@ -34,13 +37,19 @@ def load_shot_quality(path: str) -> pd.DataFrame:
     """Per-shot xFG with assisters (scripts/ingest/nba_shot_quality.py)."""
     if not os.path.exists(path):
         raise FileNotFoundError(f"Missing shot quality file: {path}. Run scripts/ingest/nba_shot_quality.py first.")
-    return pd.read_parquet(path, columns=["xfg", "made", "three", "assist_id", "descriptor"])
+    return pd.read_parquet(path, columns=["xfg", "made", "three", "assist_id", "descriptor", "shooter_id",
+                                          "sub_type", "shot_distance"])
 
 
-def shot_quality_estimate(shots: pd.DataFrame, cfg: dict) -> tuple[pd.Series, float]:
+def shot_quality_estimate(shots: pd.DataFrame, cfg: dict,
+                          shooters_part: pd.Series | None = None) -> tuple[pd.Series, float]:
     """
     Returns (estimate by passer PLAYER_ID, league value for passers with no assisted makes),
     both in expected points per attempt (before Phase 3a's rescale to PPPA units).
+
+    shooters_part: points by passer from passer_shooter_split.split(), the part of his passes' shot
+    quality that his shooters created. Taken out of the points on his assisted makes, so the
+    estimate keeps only the quality he created.
     """
     a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
     desc = a["descriptor"].fillna("").str.lower()
@@ -52,5 +61,8 @@ def shot_quality_estimate(shots: pd.DataFrame, cfg: dict) -> tuple[pd.Series, fl
     x_lg = g["v"].sum() / g["w"].sum()
     v_lg = g["v"].sum() / g["n"].sum()
     m = cfg["XFG_PRIOR_MAKES"]
-    est = (g["v"] + m * v_lg) / (g["w"] + m * v_lg / x_lg)
+    own = g["v"]
+    if shooters_part is not None:
+        own = own - shooters_part.reindex(g.index).fillna(0.0)
+    est = (own + m * v_lg) / (g["w"] + m * v_lg / x_lg)
     return est, float(x_lg)

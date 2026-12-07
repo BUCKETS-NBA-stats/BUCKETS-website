@@ -46,6 +46,8 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | XFG_FLOOR | 0.40 | xFG below this counts as this in the shot-quality estimate |
 | XFG_PRIOR_MAKES | 50 | Extra assisted makes at the league's shot quality in the shot-quality estimate |
 | XFG_DRIBBLE_WORDS | pullup, step back, driving, fadeaway, turnaround, floating | Play-by-play shot descriptors left out of the shot-quality estimate (shots after a dribble move) |
+| SQ_CLOSE_FT | 10 | Passer/shooter split: shots inside this distance are one kind of shot; farther jump shots are catch-and-shoot (twos and threes apart) |
+| SQ_PUTBACK_WORDS | tip, putback | Passer/shooter split: descriptors left out (putbacks) |
 | HC_CLAMP_MAX | 0.86859 | Upper bound for half-court scoring % |
 | HC_CLAMP_MIN | 0.7234 | Lower bound for half-court scoring % |
 
@@ -150,7 +152,7 @@ These depend on the data and are computed at specific points in the pipeline. Li
 ### Shot quality (xFG)
 **Source:** NBA.com, from 2025-26 on (`scripts/ingest/nba_shot_quality.py`): per game, the shot log (`stats.nba.com/stats/shotqualityshotlog`) joined on event number to the live play-by-play (`cdn.nba.com/static/json/liveData/playbyplay/`)
 **Key columns:** one row per field-goal attempt: shooter, xFG, made, 2pt/3pt, assister (`assist_id`, made shots only), play-by-play shot descriptor
-**Provides:** Each passer's shot-quality estimate, the padding target for PPPA. Read from `assets/data/raw/{season}/{type}/nba_shot_quality.parquet`; build_season fails if the file is missing for a season from XFG_FIRST_SEASON on. Each game is cached under `shot_quality_games/` so daily runs fetch only new games.
+**Provides:** Each passer's shot-quality estimate, the padding target for PPPA, and the passer/shooter split of shot quality. Read from `assets/data/raw/{season}/{type}/nba_shot_quality.parquet`; build_season fails if the file is missing for a season from XFG_FIRST_SEASON on. Each game is cached under `shot_quality_games/` so daily runs fetch only new games.
 
 ### BBI stuff
 **Source:** bball-index (manual paste)
@@ -196,7 +198,7 @@ These depend on the data and are computed at specific points in the pipeline. Li
 |------|---------|-------------|
 | Expected plays (E) | See "Expected plays" below | Off-ball play types and putbacks only |
 | Extra plays | `share * (n - E)` | Off-ball play types and putbacks only: plays above (or, if negative, below) E due to him |
-| Baseline points | Off-ball and putbacks: `(n - Extra) * tab_avg_scoring_ppp + Extra * OB_AVG_PPP`. On-ball (ISO, PNRBH, Post-Up, Misc): `n * OB_AVG_PPP` | |
+| Baseline points | Off-ball and putbacks: `(n - Extra) * tab_avg_scoring_ppp + Extra * OB_AVG_PPP`. On-ball (ISO, PNRBH, Post-Up, Misc): `n * OB_AVG_PPP`. From XFG_FIRST_SEASON on, plus his shot quality from passers for this play type (Phase 3) | |
 | xTOVs | Off-ball and putbacks: `(n - Extra) * tab_tov_rate + Extra * OB_TOV_RATE`. On-ball: `n * OB_TOV_RATE` | Expected turnovers |
 | Volume credit | `Extra * (tab_avg_scoring_ppp + CTG_TOV_PENALTY * tab_tov_rate - OB_NET_PPP)` | Off-ball and putbacks only; reported, already inside the baseline |
 | Scoring PPP baseline | `Baseline points / n` (`tab_avg_scoring_ppp` when n = 0) | Reported per player |
@@ -278,8 +280,19 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 - Each assisted make with xFG q stands in for 1/q attempts of that quality, so the sum estimates all the attempts his passes led to, misses included, and teammates' shooting luck mostly cancels out. Points count 2 or 3 per make.
 - Makes whose play-by-play descriptor contains one of XFG_DRIBBLE_WORDS are left out, to match the one-dribble rule for potential assists.
 - m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league points ÷ league SUM of 1/xFG, v = league points per assisted make). A passer with no assisted makes gets x.
+- The points on his assisted makes leave out his shooters' part of their shot quality (passer/shooter split, below).
 - PPPA target rescales the estimate to PPPA units (league average = LG_AVG_PPPA), which absorbs free-throw assists, and-ones and the one-dribble share.
 - Settings and XFG_PADDING_VOLUME were chosen in `scripts/analysis/xfg_prior_test.py`: the least padding whose year-over-year RMSE is within 0.3% of the best, the same rule used for PADDING_VOLUME.
+
+**Passer/shooter split of shot quality (from XFG_FIRST_SEASON on; `scripts/calculate/passer_shooter_split.py`).** The quality of a shot set up by a pass comes partly from the passer and partly from the shooter (where he stands, how he moves, how he finishes). We split it so each gets credit only for his part:
+
+- **Shots:** assisted makes that can follow a pass within one dribble: catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out) and shots inside SQ_CLOSE_FT feet. Shots after a dribble move (XFG_DRIBBLE_WORDS) and putbacks (SQ_PUTBACK_WORDS) are left out.
+- **Weights:** each make stands for w = 1 / max(xFG, XFG_FLOOR) attempts, as in the shot-quality estimate.
+- **Quality:** y = expected points of the shot (2 or 3 × xFG) − the league average for its kind (SUM points ÷ SUM w).
+- **Split:** weighted ridge regression, y = passer part + shooter part, with each player once as passer and once as shooter and the equivalent of XFG_PRIOR_MAKES makes at the league average for every player. Each part is then centred within each kind so both net to zero across the league. In 2025-26 about 90% of the variation is the shooter's (`docs/shot_quality_split_results.md`).
+- **Shot quality from passers** (by shooter): SUM over his makes of w × passer part, in points, split into catch-and-shoot and close shots. Added to his scoring baseline (Phases 1b and 4).
+- **Shooters' part** (by passer): SUM over his assisted makes of w × shooter part. Taken out of the points in his shot-quality estimate.
+- **Spreading across play types.** A shooter's catch-and-shoot and close points go to his play types in proportion to his FGM in each × the share of that play type's makes in that kind of shot × the share of those that are assisted, from the table in `docs/pct_ast_pts_in_pa_spec.md` (transition's catch-and-shoot share from `pct_ast_pts_in_pa.json`). A player with no FGM in those play types gets the league's proportions among the play types where he has a row; a player with no row in any of them gets no change.
 
 **Calculations (dependency order):**
 
@@ -351,7 +364,7 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 | Volume credit | `Extra * (lg_tr_avg_ppp + CTG_TOV_PENALTY * lg_tr_tov_rate - OB_NET_PPP)` | Reported; already inside the baseline |
 | Baseline PPP | `PRF baseline / Transition Total Plays` (`lg_tr_avg_ppp` when there are no plays) | Same formula as the off-ball play types |
 | baseline xTOV penalty | `xTOV * CTG_TOV_PENALTY` | |
-| PRF baseline w/ xTOV | `PRF baseline + baseline xTOV penalty` | |
+| PRF baseline w/ xTOV | `PRF baseline + baseline xTOV penalty + shot quality from passers` (the last from XFG_FIRST_SEASON on, Phase 3) | |
 | Points created | `PRF w/ TOV penalty - PRF baseline w/ xTOV` | Value added |
 | PC/g | `Points created / GP` | Checksum input |
 
@@ -362,7 +375,7 @@ Second pass of Transition. Adds playmaking columns and computes Points Created w
 | Scoring PRF w/ TOV penalty | `PTS + CTG_TOV_PENALTY * Scoring TOVs` | |
 | xPlaymaking TOVs | `xTOV * Playmaking Plays / Total Plays` | Expected TOVs split by plays, like PRF baseline |
 | xScoring TOVs | `xTOV - xPlaymaking TOVs` | |
-| Scoring PRF baseline w/ xTOV | `PRF baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs` | All of PRF baseline when Total Plays = 0 |
+| Scoring PRF baseline w/ xTOV | `PRF baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PRF baseline when Total Plays = 0 |
 | Scoring points created | `Scoring PRF w/ TOV penalty - Scoring PRF baseline w/ xTOV` | → Final output |
 | Scoring PC/g | `Scoring points created / GP` | Checksum input |
 | Playmaking PRF w/ TOV penalty | `Playmaking Points + CTG_TOV_PENALTY * Playmaking TOVs` | |
@@ -519,11 +532,13 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
                (TOV Total, Scoring TOVs, Scoring Plays only; no xTOVs or PAB yet)
  3.  Phase 2:   Transition scoring + tab-level aggregates
  4.  Phase 3a:  Passing — through clamped regression + HC Playmaking TOVs + padded PPPA
+               (from XFG_FIRST_SEASON on, after the passer/shooter split of shot quality)
  5.  Phase 3b:  Passing — normalized regression, PPPA estimates, point estimates
  6.  Compute OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP
  7.  HC Playmaking PAB (against the on-ball average)
  8.  Expected plays for the off-ball play types, putbacks and transition (needs Phase 3b's transition playmaking plays)
- 9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB; zero-play rows for missing off-ball rows)
+ 9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB; zero-play rows for missing off-ball rows;
+               shot quality from passers spread across play types, from XFG_FIRST_SEASON on)
 10.  Phase 4:   Transition playmaking (volume-credit baseline; zero-play rows for missing transition rows)
 11.  Phase 5:   On-ball volume part (inside Phase 6)
 12.  Phase 6:   Assemble final output

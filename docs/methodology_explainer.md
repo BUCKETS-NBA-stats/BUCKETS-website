@@ -69,11 +69,13 @@ We add up PC across all of a player's plays, scoring and passing, for Total PC, 
 
 **What the player can control.** A passer controls how good a shot he sets up, not whether it goes in. So we pull his points per passing play (turnovers left out) toward an estimate of the shot quality he created, by adding extra plays at that estimate (padding):
 
-- **From 2025-26 on:** 600 plays at his own shot-quality estimate: the expected value of the shots after his passes, from NBA.com's expected-make probability (xFG) on each shot. We count a make with an xFG of 0.5 as two attempts of that quality, so misses are included, and leave out shots after a dribble move to match the one-dribble rule. We count any xFG below 0.40 as 0.40, add 50 makes at the league's shot quality to every passer's estimate, and scale the estimates so their league average equals the league's points per passing play.
+- **From 2025-26 on:** 600 plays at his own shot-quality estimate: the expected value of the shots after his passes, from NBA.com's expected-make probability (xFG) on each shot.
 - **Before 2025-26:** without that shot data, 400 plays at the league average.
 - This level of padding is reasonably predictive, but imperfect. If we had access to better passing quality data, that would improve our estimates.
 
-We don't adjust scoring this way: a scorer's makes and misses are his own.
+We don't pad scoring: a scorer's makes and misses are his own.
+
+**Splitting shot quality between passer and shooter (from 2025-26 on).** We fit a model that assesses how much the shooter vs the passer drives the quality of the shot, and distribute the credit accordingly. (Generally it's 90% the shooter, 10% the passer).
 
 **Example: Tyrese Haliburton (2024-25).**
 
@@ -219,7 +221,7 @@ For each rule below, we handle one part of the system differently from the rest.
 | D | For extra off-ball and transition plays due to the player, we expect the on-ball turnover rate rather than the play type's own | Same principle as for points. **Keep** | — |
 | E | Passer and shooter can both claim the same advantage | No sign of it in team totals. **Keep** | Team PC moves 0.85 per point of team scoring |
 | F | We pad passing but not scoring | Same principle. **Keep** | — |
-| G | We use xFG padding only from 2025-26 on | Same measure, different padding target. **Keep**; recheck after 2026-27 | Typical 0.07 PC/75 |
+| G | We use xFG only from 2025-26 on | Same measures, better baselines where the data exists. **Keep**; recheck after 2026-27 | Padding typical 0.07 PC/75; passer/shooter split 0.03 |
 | H | We estimate transition passing quality and the half-court/transition split | Data limits. **Keep and document** | — |
 | I | We count off-ball passing as on-ball | Data limit; no clean split in NBA.com data. **Acknowledge as a weakness** | Bigs and connectors |
 
@@ -317,11 +319,11 @@ So we may be counting some advantages more than once. To check, we add up player
 
 **Same principle.** We remove luck only where the result depends on someone other than the player. A passer doesn't control whether teammates make shots. A scorer's makes and misses are his own. **Keep.**
 
-### G. Shot-quality padding only from 2025-26 on
+### G. xFG only from 2025-26 on
 
-From 2025-26 on, we pad passing toward each passer's own shot quality. For earlier seasons, we pad toward the league average.
+From 2025-26 on, we pad passing toward each passer's own shot quality, and split the quality of shots after a pass between passer and shooter. For earlier seasons, we pad toward the league average and judge the shooter against the play-type average.
 
-**Same measure, different padding target.** Points per passing play means the same thing in every season. Only the value we pull it toward differs, and only where the data exists. Typical difference 0.07 PC/75. **Keep**, and recheck the amount of padding at the end of 2026-27, the first full season pair.
+**Same measures, better baselines where the data exists.** Points per passing play and points per scoring play mean the same thing in every season. Only the baselines differ, and only where the data exists. Typical differences: 0.07 PC/75 for the padding, 0.03 for the split. **Keep**, and recheck the amount of padding and the split at the end of 2026-27, the first full season pair.
 
 ### H. Data limits
 
@@ -353,7 +355,7 @@ For transition and on-ball, we count scoring and passing plays; for off-ball, sc
 
 ### Suggested order
 
-1. **G:** recheck the amount of shot-quality padding at the end of 2026-27.
+1. **G:** recheck the amount of shot-quality padding and the passer/shooter split at the end of 2026-27.
 2. **I:** revisit if we find a data source that tags passes by dribbles or touch time.
 
 ---
