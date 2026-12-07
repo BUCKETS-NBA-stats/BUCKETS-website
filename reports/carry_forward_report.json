@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-04T09:00:46.348924+00:00",
+  "generated_at_utc": "2026-12-07T03:12:20.685130+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -7,16 +7,14 @@
     {
       "source_prefix": "nba_pass__",
       "missing_player_ids": [
-        1631215,
-        1643113
+        1643640
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1631215,
-        1643113
+        1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 2
+      "missing_count": 1
     },
     {
       "source_prefix": "nba_pt_",
@@ -88,7 +86,6 @@
         1641869,
         1641871,
         1641989,
-        1642066,
         1642260,
         1642261,
         1642262,
@@ -163,6 +160,7 @@
         1643591,
         1643621,
         1643633,
+        1643640,
         1643717,
         1643721,
         1643738,
@@ -237,7 +235,6 @@
         1641869,
         1641871,
         1641989,
-        1642066,
         1642260,
         1642261,
         1642262,
@@ -312,6 +309,7 @@
         1643591,
         1643621,
         1643633,
+        1643640,
         1643717,
         1643721,
         1643738,
@@ -323,26 +321,20 @@
     {
       "source_prefix": "pbp__",
       "missing_player_ids": [
-        1631215,
-        1643113
+        1643640
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1631215,
-        1643113
+        1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 2
+      "missing_count": 1
     }
   ],
   "impacted_players": [
     {
-      "PLAYER_ID": 1631215,
-      "Player": "Khalifa Diop"
-    },
-    {
-      "PLAYER_ID": 1643113,
-      "Player": "Zack Austin"
+      "PLAYER_ID": 1643640,
+      "Player": "Ernest Udeh Jr."
     }
   ],
   "pbp_unmatched_names": [],
