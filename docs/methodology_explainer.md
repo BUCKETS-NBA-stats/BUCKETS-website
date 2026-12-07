@@ -124,7 +124,7 @@ We build the baseline in three steps:
 The expected value added per extra play is the fraction due to the player × (play-type average − on-ball average), both after the turnover charge. We lower his baseline by this amount for each play above expected, and raise it by this amount for each play below.
 
 - **Missing rows.** How we handle play types missing from NBA.com's data is in the appendix.
-- **Passing.** We include passing in transition but not in off-ball, because we can't separate off-ball passes from on-ball passes in NBA.com's data (section 3, item J).
+- **Passing.** We include passing in transition but not in off-ball, because we can't separate off-ball passes from on-ball passes in NBA.com's data (section 3, item I).
 
 **Example: a shooter with 400 spot-ups against 250 expected (2024-25).** After the turnover charge, the league average is 1.079 for a spot-up (1.087 points, 2.6% turnovers) and 0.983 for an on-ball play. Of his 150 extra spot-ups, 79% are due to him.
 
@@ -165,31 +165,32 @@ We build the baseline in three steps:
 2. We then compare his plays with the expected plays, and work out how many of his extra or missing plays are due to him.
 3. Finally, we value those plays. For each extra play due to him, we use the value of the play it displaced instead of the on-ball average. For each missing play due to him, we add the gap between the on-ball average and the play a teammate took in his place.
 
-- **Expected plays.** We start from a baseline that each player on the court carries an equal one-fifth share of the league average on-ball load. That works out to 11.3 on-ball plays per 75 possessions.
-- **Fraction due to the player.** When a player has more or less volume than that baseline, part of that is due to his skill and play, and part to the other options the team does (or doesn't) have. As with off-ball, we estimate this fraction by comparing players who change teams with players who stay.
-- **Value of the displaced plays.** We rank on-ball player-seasons from least to most efficient, with luck removed, and assume a team displaces its least efficient options first. The first displaced plays are worth well below the on-ball average. The value rises toward the on-ball average at very high volume.
+- **Expected plays.** We start from a baseline that each player on the court carries an equal one-fifth share of the league average on-ball load. That works out to 11.45 on-ball plays per 75 possessions.
+- **Fraction due to the player.** When a player has more or less volume than that baseline, part of that is due to his skill and play, and part to the other options the team does (or doesn't) have. As with off-ball, we estimate this fraction by comparing players who change teams with players who stay: 93% of the gap is due to the player.
+- **Value of the displaced plays.** We line up on-ball player-seasons from least to most efficient (with luck removed) and assume a team displaces its least efficient options first. Of a team's 57 on-ball plays per 75 (5 × 11.45), the 5th is worth 0.90, the 11th 0.93 and the 30th 0.97; the 37th is about at the on-ball average. (We add the same small amount per possession to every player, 0.06 per 75 in 2024-25, so the volume part nets to zero across the league.)
+- **Missing rows.** As for off-ball (appendix).
 
-On the site, we currently show the gap between this baseline and the on-ball average as its own column, Floor raising PC. It is part of the on-ball baseline (section 3, item K).
+The volume part is part of the on-ball baseline. We spread it across his on-ball scoring and passing plays, so Scoring PC + Playmaking PC = Total PC.
 
-We haven't yet estimated the fraction or the value of displaced plays in these units, so the numbers in these examples are illustrative: a fraction of 0.8, and a displaced play worth 0.75 + 0.004 × n, where n is the player's on-ball plays per 75.
-
-**Example: Trae Young, 33.7 on-ball plays per 75 (2024-25).** Of his 22.4 extra plays, 80% are due to him.
-
-| | Plays per 75 | Net points per play | Baseline points per 75 |
-|---|---|---|---|
-| Expected: equal share | 11.3 | 0.98 | 11.1 |
-| Extra, due to the team environment | 4.5 | 0.98 | 4.4 |
-| Extra, due to him: plays taken from the weakest options | 17.9 | 0.85 (rising from 0.81 to 0.88) | 15.2 |
-| **Total** | **33.7** | **0.91** | **30.7** |
-
-**Example: a player with 4 on-ball plays per 75.** Of his 7.3 missing plays, 80% are due to him.
+**Example: Trae Young, 33.7 on-ball plays per 75 (2024-25).** Of his 22.3 extra plays, 93% are due to him.
 
 | | Plays per 75 | Net points per play | Baseline points per 75 |
 |---|---|---|---|
-| His on-ball plays | 4.0 | 0.98 | 3.9 |
-| Missing, due to the team environment: a random player on his team wouldn't have had these either | 1.5 | — | — |
-| Missing, due to him: plays his teammates took in his place | 5.8 | 0.21 expected value lost on each (0.98 − 0.78) | 1.2 |
-| **Total** | **11.3 expected** | **1.28 per play he had** | **5.1** |
+| Expected: equal share | 11.45 | 0.983 | 11.26 |
+| Extra, due to the team environment | 1.56 | 0.983 | 1.53 |
+| Extra, due to him: plays taken from the weakest options | 20.71 | 0.956 (rising from 0.933 to 0.974) | 19.79 |
+| Netting to zero: the same for every player | — | — | −0.06 |
+| **Total** | **33.72** | **0.964** | **32.52** |
+
+**Example: Derrick Jones Jr., 2.4 on-ball plays per 75 (2024-25).** Of his 9.1 missing plays, 93% are due to him.
+
+| | Plays per 75 | Net points per play | Baseline points per 75 |
+|---|---|---|---|
+| His on-ball plays | 2.36 | 0.983 | 2.32 |
+| Missing, due to the team environment: a random player on his team wouldn't have had these either | 0.64 | — | — |
+| Missing, due to him: plays his teammates took in his place | 8.45 | 0.075 expected value lost on each (0.983 − 0.908) | 0.64 |
+| Netting to zero: the same for every player | — | — | −0.06 |
+| **Total** | **11.45 expected** | **1.226 per play he had** | **2.90** |
 
 So the heaviest creators have the lowest baselines per play and low-usage players the highest.
 
@@ -212,27 +213,23 @@ For each rule below, we handle one part of the system differently from the rest.
 
 | | Rule that differs | Verdict | Size |
 |---|---|---|---|
-| A | We value extra off-ball plays against an average on-ball play, and extra on-ball plays against the weakest on-ball options | Same principle, different situations. **Keep**; re-estimate the on-ball curve | The on-ball volume part ranges from −1.4 to +2.6 per game |
+| A | We value extra off-ball plays against an average on-ball play, and extra on-ball plays against the weakest on-ball options | Same principle, different situations. **Keep** | The on-ball volume part ranges from −0.7 to +0.6 per 75 |
 | B | We expect the same number of on-ball plays for every position | Same principle, different situation. **Keep** | — |
-| C | For on-ball plays, the code uses the higher of the play type's average and the half-court average | Decided: the on-ball average for every on-ball play. **Change the code** | On-ball PC −2.8 points per team game |
-| D | We expect the on-ball turnover rate for off-ball play types | **Different principle.** Change it | Off-ball overstated by ~0.9 points per team game |
-| E | We make no on-ball volume adjustment for a player with no on-ball row | **Different rule.** Change it | 36 of 431 qualified players |
-| F | Passer and shooter can both claim the same advantage | Check in step 10 | Unknown |
-| G | We pad passing but not scoring | Same principle. **Keep** | — |
-| H | We use xFG padding only from 2025-26 on | Same measure, different padding target. **Keep**; recheck after 2026-27 | Typical 0.07 PC/75 |
-| I | We estimate transition passing quality and the half-court/transition split | Data limits. **Keep and document** | — |
-| J | We count off-ball passing as on-ball | Data limit; no clean split in NBA.com data. **Acknowledge as a weakness** | Bigs and connectors |
-| K | We show part of the on-ball baseline as its own column, Floor raising PC | Presentation only. **Change the site** | Same as A |
-| L | The code measures on-ball volume per game; everything else is per possession or season totals | **Different principle.** Change to per 75 possessions | Largest for low-minute players |
-| M | We split off-ball volume between the player and his team environment, but not on-ball volume | **Different principle.** Change it | Unknown until estimated |
+| C | We judge every on-ball play against one average for all on-ball plays, rather than one per play type | Same principle, different situation. **Keep** | Passing +2.0, scoring −2.1 points per team game |
+| D | For extra off-ball and transition plays due to the player, we expect the on-ball turnover rate rather than the play type's own | Same principle as for points. **Keep** | — |
+| E | Passer and shooter can both claim the same advantage | No sign of it in team totals. **Keep** | Team PC moves 0.85 per point of team scoring |
+| F | We pad passing but not scoring | Same principle. **Keep** | — |
+| G | We use xFG padding only from 2025-26 on | Same measure, different padding target. **Keep**; recheck after 2026-27 | Typical 0.07 PC/75 |
+| H | We estimate transition passing quality and the half-court/transition split | Data limits. **Keep and document** | — |
+| I | We count off-ball passing as on-ball | Data limit; no clean split in NBA.com data. **Acknowledge as a weakness** | Bigs and connectors |
 
 ### A. Different counterfactuals for off-ball and on-ball
 
-**The rule that differs.** We value extra off-ball and transition plays against an average on-ball play. We value extra on-ball plays against the least efficient on-ball options first, rising toward the on-ball average at very high volume.
+**The rule that differs.** We value extra off-ball and transition plays against an average on-ball play. We value extra on-ball plays against the least efficient on-ball options first, rising toward the on-ball average at high volume.
 
 | How much we lower the baseline for one play above expected | |
 |---|---|
-| On-ball | Most for the first extra plays, shrinking toward zero at very high volume |
+| On-ball | 0.05 at the equal share, 0.03 at 20 plays per 75, 0.01 at 30, none from about 37 |
 | Cut | 0.26 |
 | Spot-up | 0.08 |
 | Handoff | 0.00 |
@@ -242,9 +239,7 @@ For each rule below, we handle one part of the system differently from the rest.
 - **Off-ball and transition: he changes the size of the on-ball pie.** A player who creates more of these chances leaves his team fewer on-ball plays; one who creates fewer leaves more. Every on-ball player's share shrinks or grows a little, so the plays affected are average on-ball plays.
 - **On-ball: he changes his share of the pie.** The amount of on-ball play is about fixed. A player who takes more pushes out other players' plays, and a smart team pushes out its weakest options first. A player who takes less leaves plays that the team gives to its best remaining options.
 
-**It's replacement-like for each extra on-ball play, not in total.** The baseline equals the on-ball average at the expected volume, so the volume part nets to about zero across the league.
-
-**The on-ball curve is probably too steep.** We built it by ranking player-seasons by measured on-ball rORTG. Measured rORTG includes small-sample luck, so the players at the bottom of the ranking look worse than they really are. As a result, the first displaced plays look worse, and the baseline for heavy creators is lower, than it should be. We estimated the off-ball fractions due to the player with this kind of noise removed, but never the on-ball curve. **Recommendation:** re-estimate it with the luck removed, in plays per 75 possessions (item L), together with the team-environment share (item M).
+**It's replacement-like for each extra on-ball play, not in total.** We judge each extra on-ball play against a below-average option, but the volume part nets to zero across the league (section 2.2).
 
 ### B. Expected on-ball plays are the same for every position
 
@@ -261,9 +256,9 @@ Because we set the equal share at the league's on-ball plays per 75 possessions,
 
 ### C. The on-ball baseline
 
-**The rule:** we judge every on-ball play, scoring or passing, against the league average for all on-ball plays. On-ball play types are fungible ways of attacking a set defense, so the situation is having the ball in the half court, not the play type, and a random player in his place would have produced an average on-ball play. That way we also put scoring and passing on the same baseline, in line with principle 1.
+**The rule:** we judge every on-ball play, scoring or passing, against the league average for all on-ball plays, while each off-ball play type has its own average. On-ball play types are fungible ways of attacking a set defense, so the situation is having the ball in the half court, not the play type, and a random player in his place would have produced an average on-ball play. That way we also put scoring and passing on the same baseline, in line with principle 1.
 
-**We haven't made this change in the code yet.** For on-ball scoring, the code uses, per play type, the higher of its own average and the half-court average (0.978). For half-court passing, it uses the half-court average. Before the turnover charge:
+The on-ball play types differ a lot. In 2024-25, before the turnover charge:
 
 | | Points per play | Plays per team game |
 |---|---|---|
@@ -274,74 +269,61 @@ Because we set the equal share at the league's on-ball plays per 75 possessions,
 | Half-court passing | 1.07 | 44.9 |
 | **All on-ball plays (the baseline)** | **1.02** | **75.3** |
 
-Moving to the on-ball average lowers on-ball PC by about 2.8 points per team game before turnovers: −0.9 for scoring and −1.9 for passing. Heavy on-ball players lose the most. **Change the code.**
+**Same principle, different situation. Keep.**
 
-**What remains after the change.** On-ball plays net to zero across the league, but an average passer still comes out ahead of an average scorer: on-ball scoring −2.2 points per team game against the baseline, half-court passing +2.2.
+**What remains.** On-ball plays net to zero across the league, but an average passer still comes out ahead of an average scorer: on-ball scoring −2.1 points per team game against the baseline, half-court passing +2.0.
 
-Part of the reason is how we count: a pass and the shot after it are the same possession, and we count it once for the passer and once for the shooter. In item F we check whether that adds up to more than the team actually scored.
+Part of the reason is how we count: a pass and the shot after it are the same possession, and we count it once for the passer and once for the shooter. In item E we check whether that adds up to more than the team actually scored.
 
 ### D. Expected turnovers
 
-For every half-court play type, we expect turnovers at the on-ball rate (8.9%), but each play type's own rate differs a lot:
+**The rule:** we split turnovers the same way as points. Each off-ball play type and transition expects its own league rate, and all on-ball plays share one rate. In 2024-25, per scoring or passing play:
 
-| Play type | Own turnover rate | League effect, points per team game |
-|---|---|---|
-| Spot-up | 2.6% | +0.46 |
-| Cut | 3.0% | +0.13 |
-| Off-screen | 3.7% | +0.06 |
-| Roll and pop | 4.1% | +0.09 |
-| Putbacks | 4.4% | +0.08 |
-| Handoff | 5.2% | +0.06 |
-| Isolation | 5.1% | +0.09 |
-| Pick-and-roll ball handler | 7.5% | +0.11 |
-| Post-up | 7.1% | +0.02 |
-| Miscellaneous | 39.8% | −0.33 |
-| Half-court passing | 12.5% | −0.51 |
+| Play type | Turnover rate |
+|---|---|
+| Spot-up | 2.6% |
+| Cut | 3.0% |
+| Off-screen | 3.7% |
+| Roll and pop | 4.1% |
+| Putbacks | 4.4% |
+| Handoff | 5.2% |
+| Transition | 8.5% |
+| Isolation | 5.1% |
+| Pick-and-roll ball handler | 7.5% |
+| Post-up | 7.1% |
+| Miscellaneous | 39.8% |
+| Half-court passing | 12.5% |
+| **All on-ball plays** | **11.9%** |
 
-**Off-ball: different principle.** A random player on spot-ups turns it over 2.6% of the time, not 8.9%. By expecting the on-ball rate, we give every average spot-up shooter a bonus of about 0.02 per spot-up. For transition, we already use its own rate. Together the off-ball play types gain about 0.9 points per team game.
+So each category nets to zero across the league on points and turnovers together.
 
-**On-ball: right idea, wrong number.** Under item C, all on-ball plays are one situation, so one shared rate is the right expectation for scoring and passing alike, and on-ball turnovers should net to zero. But in the code we compute the 8.9% without miscellaneous plays, which turn over 40% of the time, and count passing plays slightly differently from the plays we charge it on. Across all on-ball plays, the rate is 11.9%. Today on-ball turnovers net about −0.7 points per team game.
+The one exception: for extra off-ball and transition plays due to the player, we expect the on-ball rate, because we compare those plays with the on-ball plays they displaced. An extra spot-up gets credit for the turnovers the on-ball play it replaced would have had. **Same principle as for points. Keep.**
 
-**Recommendation:**
-
-- For each off-ball play type, expect its own turnover rate. Count it the same way as a player's own: turnovers while trying to score, with each player's bad passes taken out using his own split.
-- For on-ball plays, expect the league rate across all on-ball plays (11.9%), so they net to zero.
-- For extra off-ball and transition plays due to the player, expect the on-ball rate, the same way we compare their points with on-ball plays.
-
-**What else changes:**
-
-- Each off-ball play type nets to zero across the league, so off-ball PC drops by about 0.9 points per team game, about 0.02 per spot-up for an average shooter.
-- An extra off-ball play now also gets credit for the turnovers the on-ball play it replaced would have had.
-- Do it together with C, so on-ball plays net to zero on points and turnovers at the same time.
-
-### E. No on-ball row means no on-ball volume adjustment
-
-In 2024-25, 36 of 431 qualified players had no on-ball play-type row: fewer than 10 plays in each of isolation, pick-and-roll, post-up and miscellaneous. We don't adjust their on-ball baseline for volume at all. Players with a few on-ball plays get the raised baseline for low volume. For example, Keegan Murray (3.3 on-ball plays per 75) loses 1.25 PC per 75 to the raised baseline, while Jeff Green (no row) loses nothing.
-
-**Different rule.** For off-ball, we count a missing row as zero plays, with the raised baseline, unless the data has a visible hole. We should do the same for on-ball.
-
-**Recommendation:** apply the off-ball missing-row rule (appendix). These low-usage role players would lose about 2 PC per 75, so do it together with item A's re-estimate of the on-ball curve, since we take from that curve how much to raise the baseline for low volume.
-
-### F. Passer and shooter can both claim the same advantage
+### E. Passer and shooter can both claim the same advantage
 
 A spot-up after a pass:
 
 - **The passer's** PC includes the gap between that shot and the on-ball baseline.
 - **The shooter,** if he's above his expected spot-up volume, also has his baseline lowered: we treat the extra spot-ups due to him as replacing an average on-ball play.
 
-We may be counting some advantages more than once. This is the double-counting check already planned for step 10: add up player PC by team and compare with the team's actual points above baseline.
+So we may be counting some advantages more than once. To check, we add up player PC by team and compare it with the team's points above the league average for its possessions, over 390 team-seasons from 2013-14 to 2025-26:
 
-### G. Passing is padded, scoring isn't
+- **Level:** across the league, player PC adds up to within 0.13 points per 100 team possessions of zero in every season.
+- **Spread:** team PC moves 0.85 points for each point of team scoring above average (correlation 0.77). If we counted advantages twice, team PC would spread teams out more than their scoring does, with a slope above 1.
+
+**No sign of double counting. Keep.** Team PC moves a little less than team scoring: some of what separates teams' offenses doesn't show up in PC.
+
+### F. Passing is padded, scoring isn't
 
 **Same principle.** We remove luck only where the result depends on someone other than the player. A passer doesn't control whether teammates make shots. A scorer's makes and misses are his own. **Keep.**
 
-### H. Shot-quality padding only from 2025-26 on
+### G. Shot-quality padding only from 2025-26 on
 
 From 2025-26 on, we pad passing toward each passer's own shot quality. For earlier seasons, we pad toward the league average.
 
 **Same measure, different padding target.** Points per passing play means the same thing in every season. Only the value we pull it toward differs, and only where the data exists. Typical difference 0.07 PC/75. **Keep**, and recheck the amount of padding at the end of 2026-27, the first full season pair.
 
-### I. Data limits
+### H. Data limits
 
 These are simplifications we make because of the data, not different principles:
 
@@ -350,7 +332,7 @@ These are simplifications we make because of the data, not different principles:
 
 **Keep, and document.**
 
-### J. Off-ball passing counts as on-ball
+### I. Off-ball passing counts as on-ball
 
 For transition and on-ball, we count scoring and passing plays; for off-ball, scoring plays only. We treat every half-court pass as an on-ball play, including a roll man's short-roll pass, a handoff, and a swing pass from a spot-up shooter.
 
@@ -369,48 +351,10 @@ For transition and on-ball, we count scoring and passing plays; for off-ball, sc
 
 **Recommendation:** acknowledge this as a known weakness for now. Revisit if we find a source that tags passes by dribbles or touch time.
 
-### K. Floor raising PC is shown as its own column
-
-On the site, we show the on-ball baseline's volume part as its own column, Floor raising PC. So there Scoring PC + Passing PC + Floor raising PC = Total PC.
-
-**Presentation only, but it should change.** By principle 2, the volume part is part of the on-ball baseline, like any other part of a baseline. Showing it separately makes it look like a third kind of contribution alongside scoring and passing.
-
-**Recommendation:** fold it into the on-ball baseline on the site, spread across his on-ball scoring and passing plays, so Scoring PC + Passing PC = Total PC. Do it with or after item A's re-estimate of the on-ball curve, since that changes the numbers.
-
-### L. On-ball volume is per game
-
-How each part of the system handles totals and rates:
-
-- **PC:** we add it up over the season's plays.
-- **Off-ball expected plays:** we set them per possession and add them up to season totals.
-- **Padding:** we add a fixed number of plays to his season totals.
-- **rORTG and the per-game, per-36 and per-75 figures:** for reporting only; we compute nothing from them.
-- **On-ball expected plays and the curve:** the code measures these per game.
-
-**Different principle.** Per game mixes volume with minutes. A bench player looks like a low-volume player even if he creates at a starter's rate while he's on the floor:
-
-| Possessions per game | On-ball plays per game | On-ball plays per 75 |
-|---|---|---|
-| Under 25 | 2.4 | 7.9 |
-| 25–40 | 3.6 | 8.3 |
-| 40–60 | 6.6 | 9.9 |
-| 60+ | 14.3 | 15.6 |
-
-**Recommendation:** measure on-ball volume per 75 possessions, with 11.3 per 75 expected (section 2.2), and re-estimate the curve in those units (item A).
-
-### M. No team-environment share for on-ball volume
-
-For off-ball, we split a player's extra or missing plays between him and his team environment, by comparing players who change teams with players who stay. For on-ball, we credit or charge him for all of it.
-
-**Different principle.** A team's roster shapes on-ball volume too: on a team short of other creators, a random player would also absorb more than an equal share. **Recommendation:** estimate the share the same way as for off-ball, together with item A's re-estimate of the on-ball curve.
-
 ### Suggested order
 
-1. **C and D together:** the on-ball baseline code change and matching turnover expectations. Clear changes for every player.
-2. **A, L and M together, then E:** re-estimate the on-ball curve with luck removed, per 75 possessions, with a team-environment share; then apply the missing-row rule to on-ball.
-3. **F,** in the step 10 double-counting check.
-4. **K:** fold Floor raising PC into Scoring PC and Passing PC on the site, with or after A.
-5. **J:** revisit if we find a data source.
+1. **G:** recheck the amount of shot-quality padding at the end of 2026-27.
+2. **I:** revisit if we find a data source that tags passes by dribbles or touch time.
 
 ---
 
@@ -421,4 +365,4 @@ NBA.com drops a player's row for a play type he ran fewer than 10 times.
 - **Normally, we count a missing row as zero plays.** He still has expected plays for that play type, so we judge it as plays below expected.
 - **The exception is when the data has a visible hole:** he was expected to run 20 or more of those plays, and his box score has at least that many possessions missing from the play-type data. Then we treat the row as unknown, with no expected plays.
 
-Today we apply this rule to off-ball and transition only. Section 3, item E recommends applying it to on-ball too.
+For on-ball, we apply the rule to his on-ball scoring rows (isolation, pick-and-roll ball handler, post-up and miscellaneous) together. With no row in any of them, he has zero on-ball scoring plays, unless he was expected to run 20 or more of them and his box score has at least that many possessions missing from the play-type data.

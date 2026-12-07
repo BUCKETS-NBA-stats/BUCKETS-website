@@ -197,7 +197,7 @@
 										  <th colspan="3" title="Spot-Up and Off-screen plays">Off-ball: Space</th>
 										  <th colspan="3" title="Basket cut and Putback plays">Off-ball: Crash</th>
 										  <th colspan="2">Transition</th>
-										  <th colspan="5" title="Contributions to points created from scoring, playmaking, and floor-raising" class="unit-components" data-base="Components of Total PC">Components of Total PC</th>
+										  <th colspan="4" title="Contributions to points created from scoring and playmaking" class="unit-components" data-base="Components of Total PC">Components of Total PC</th>
 										</tr>
 										<tr>
 										  <!-- Total -->
@@ -244,7 +244,6 @@
 										  <th class="pc-col unit-components" title="Points created: Total points added vs. baseline efficiency" data-base="On-ball Scoring PC">Score</th>
 										  <th class="pc-col unit-components" title="Points created: Total points added vs. baseline efficiency" data-base="Playmaking PC">Pass</th>
 										  <th class="pc-col unit-components" title="Points created: Total points added vs. baseline efficiency" data-base="On-ball Playmaking PC">Pass</th>
-										  <th class="pc-col unit-components" title="Points created: Total points added vs. baseline efficiency" data-base="Floor raising PC">Floor</th>
 										</tr>
 									  </thead>
 									  
@@ -312,8 +311,7 @@
 									Comp_Score: 30,
 									Comp_OnballScore: 31,
 									Comp_Pass: 32,
-									Comp_OnballPass: 33,
-									Comp_Floor: 34
+									Comp_OnballPass: 33
 								};
 
 								/* =============================================================== *
@@ -344,7 +342,6 @@
 									add(COLUMN_INDEX.Comp_OnballScore  ,'pc', PC.OnballScore);
 									add(COLUMN_INDEX.Comp_Pass         ,'pc', PC.Pass);
 									add(COLUMN_INDEX.Comp_OnballPass   ,'pc', PC.OnballPass);
-									add(COLUMN_INDEX.Comp_Floor        ,'pc', PC.Floor);
 
 									/* ----- PRF family (simple  white ➜ green) -------------------- */
 									add(COLUMN_INDEX.Total_PRF     ,'prf', PRF.Total);
@@ -391,8 +388,8 @@
 
 									return {
 										// Overall
-										Total: `Total PC${unit} (floor raising adj.)`,
-										Onball: `On-ball PC${unit} (floor raising adj.)`,
+										Total: `Total PC${unit}`,
+										Onball: `On-ball PC${unit}`,
 										Offball: `Off-ball PC${unit}`,
 										Transition: `Transition PC${unit}`,
 
@@ -405,8 +402,7 @@
 										Score: `Scoring PC${unit}`,
 										OnballScore: `On-ball Scoring PC${unit}`,
 										Pass: `Playmaking PC${unit}`,
-										OnballPass: `On-ball Playmaking PC${unit}`,
-										Floor: `Floor raising PC${unit}`
+										OnballPass: `On-ball Playmaking PC${unit}`
 									};
 								}
 								function convertUnitToPRFUnit(unit) {
@@ -499,8 +495,7 @@
 										parseFloat(r[pcKeys.Score]),       // Component: Score
 										parseFloat(r[pcKeys.OnballScore]), // Component: Onball Score
 										parseFloat(r[pcKeys.Pass]),        // Component: Pass
-										parseFloat(r[pcKeys.OnballPass]),  // Component: Onball Pass
-										parseFloat(r[pcKeys.Floor])        // Component: Floor
+										parseFloat(r[pcKeys.OnballPass])  // Component: Onball Pass
 									]);
 
 
@@ -535,13 +530,13 @@
 											COLUMN_INDEX.Onball_PRF, COLUMN_INDEX.Onball_PC,
 											COLUMN_INDEX.Offball_PRF, COLUMN_INDEX.Offball_PC,
 											COLUMN_INDEX.Transition_PRF, COLUMN_INDEX.Transition_PC,
-											COLUMN_INDEX.Comp_Score, COLUMN_INDEX.Comp_Pass, COLUMN_INDEX.Comp_Floor
+											COLUMN_INDEX.Comp_Score, COLUMN_INDEX.Comp_Pass
 										],
 										onball: [
 											COLUMN_INDEX.Rk, COLUMN_INDEX.Player, COLUMN_INDEX.Season, COLUMN_INDEX.Tm, COLUMN_INDEX.G,
 											COLUMN_INDEX.Onball_PC, COLUMN_INDEX.Onball_PRF, COLUMN_INDEX.Onball_cUSG, COLUMN_INDEX.Onball_rORTG,
 											COLUMN_INDEX.Onball_Share, COLUMN_INDEX.Onball_Ratio,
-											COLUMN_INDEX.Comp_OnballScore, COLUMN_INDEX.Comp_OnballPass, COLUMN_INDEX.Comp_Floor
+											COLUMN_INDEX.Comp_OnballScore, COLUMN_INDEX.Comp_OnballPass
 										],
 										offball: [
 											COLUMN_INDEX.Rk, COLUMN_INDEX.Player, COLUMN_INDEX.Season, COLUMN_INDEX.Tm, COLUMN_INDEX.G,
@@ -575,13 +570,12 @@
 										'Transition PRF/g'
 									],
 									pc: [
-										'Total PC/g (floor raising adj.)', 
-										'On-ball PC/g (floor raising adj.)', 
+										'Total PC/g', 
+										'On-ball PC/g', 
 										'Off-ball PC/g', 
 										'Transition PC/g',
 										'Scoring PC/g',
-										'Playmaking PC/g',
-										'Floor raising PC/g'
+										'Playmaking PC/g'
 									],
 									rortg: [
 										'Total rORTG', 
@@ -695,15 +689,14 @@
 									$("#playerTable thead th.unit-prf").text(`PRF${suffix}`);
 									$("#playerTable thead th.unit-cusg").text("cUSG%");
 
-									// Update component data columns (Score, Pass, Floor)
+									// Update component data columns (Score, Pass)
 									$("#playerTable thead th.unit-components").each(function () {
 										const base = $(this).attr("data-base");
 										const known = {
 											"Scoring PC": "Score",
 											"On-ball Scoring PC": "Score",
 											"Playmaking PC": "Pass",
-											"On-ball Playmaking PC": "Pass",
-											"Floor raising PC": "Floor"
+											"On-ball Playmaking PC": "Pass"
 										};
 
 										if (known[base]) {
@@ -730,8 +723,7 @@
 											'Scoring PC'                : k.Score,
             								'On-ball Scoring PC'        : k.OnballScore,
             								'Playmaking PC'             : k.Pass,
-           									'On-ball Playmaking PC'     : k.OnballPass,
-            								'Floor raising PC'          : k.Floor
+           									'On-ball Playmaking PC'     : k.OnballPass
 										}[shortKey];
 									}
 									if (fam === 'prf') {
@@ -880,7 +872,7 @@
 												if ([COLUMN_INDEX.Total_PC, COLUMN_INDEX.Onball_PC, COLUMN_INDEX.Offball_PC, COLUMN_INDEX.Transition_PC,
 													COLUMN_INDEX.Partner_PC, COLUMN_INDEX.Space_PC, COLUMN_INDEX.Crash_PC,
 													COLUMN_INDEX.Comp_Score, COLUMN_INDEX.Comp_OnballScore, COLUMN_INDEX.Comp_Pass,
-													COLUMN_INDEX.Comp_OnballPass, COLUMN_INDEX.Comp_Floor].includes(colIdx)) {
+													COLUMN_INDEX.Comp_OnballPass].includes(colIdx)) {
 													return parseFloat(data).toFixed(2);
 												} else if ([COLUMN_INDEX.Total_PRF, COLUMN_INDEX.Onball_PRF, COLUMN_INDEX.Offball_PRF, COLUMN_INDEX.Transition_PRF,
 													COLUMN_INDEX.Partner_PRF, COLUMN_INDEX.Space_PRF, COLUMN_INDEX.Crash_PRF].includes(colIdx)) {

@@ -11,9 +11,9 @@
 Every possession is judged against what it would otherwise have been worth. That covers two questions:
 
 - **Situation difficulty.** What would a typical team score in this kind of possession? For off-ball play types, putbacks and transition, we use the play type's league average. For on-ball plays (ISO, PNRBH, Post-Up, Misc and half-court playmaking), which are interchangeable ways of attacking a set defense, we use one league average across all on-ball plays.
-- **Opportunity cost.** If this player hadn't used the possession, what would his team have done with it instead? On-ball plays answer this with the floor raising curve (Phase 5). Off-ball play types, putbacks and transition answer it with the volume credit (Phases 1 and 4): plays beyond the volume expected for a player's position are partly his own doing, and his share of them is valued against the on-ball average (the on-ball play each one displaced) instead of the play type's average.
+- **Opportunity cost.** If this player hadn't used the possession, what would his team have done with it instead? On-ball plays answer this with the on-ball volume part (Phase 5): a player who takes more on-ball plays than a random player pushes out his teammates' weakest options, and one who takes fewer leaves plays for the team's best remaining options. Off-ball play types, putbacks and transition answer it with the volume credit (Phases 1 and 4): plays beyond the volume expected for a player's position are partly his own doing, and his share of them is valued against the on-ball average (the on-ball play each one displaced) instead of the play type's average.
 
-All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own PBPStats split), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league (on-ball apart from floor raising).
+All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own PBPStats split), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league. The on-ball volume part is centred so it also nets to zero.
 
 ---
 
@@ -62,14 +62,12 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | TR_REG_PLAYMAKING | 0.166406246 | ... coefficient on total playmaking plays |
 | TR_REG_HCPCT | -215.8731256 | ... coefficient on clamped HC% |
 
-### Floor raising regression coefficients
+### On-ball volume part
 
 | Name | Value | Description |
 |------|-------|-------------|
-| FR_INTERCEPT | 0.189572 | Quadratic regression intercept |
-| FR_LINEAR | 0.227392 | Coefficient on on-ball plays |
-| FR_QUADRATIC | -0.003175 | Coefficient on on-ball plays² |
-| FR_MIN_POSS | 600 | Minimum possessions for baseline average |
+| OB_VOLUME_CURVE | (0.4463, −0.6452, 0.4002, −0.1127) | Value of a team's k-th on-ball play per 75 vs the on-ball average, from least to most efficient option: cubic in q = k ÷ team load, highest power first. Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed, each counted by its possessions (`scripts/analysis/onball_volume_analysis.py`) |
+| OB_VOLUME_SHARE | 0.93 | Share of his extra or missing on-ball plays due to him (players who change teams vs players who stay, same script) |
 
 ### Volume credit (off-ball play types, putbacks, transition)
 
@@ -121,6 +119,7 @@ These depend on the data and are computed at specific points in the pipeline. Li
 | TR_OVERALL_TOV_RATE | `= SUM(Transition TOV Total) / SUM(Transition Poss)` (not used in PC) | Phase 2 |
 | TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` (not used in PC) | Phase 2 |
 | TR_PPP_RATIO | `= TR_AVG_PPP / CTG_HC_PPP` — transition playmaking quality as a multiple of half-court quality | Phase 2 |
+| OB_EQUAL_SHARE (E) | `= 75 * SUM(on-ball plays) / SUM(Possessions)` over players with possessions — on-ball plays per 75 for each player on the court | Phase 5 |
 | PCT_AST_PTS_IN_PA | See docs/pct_ast_pts_in_pa_spec.md | Computed after: staging + tracking shots ingest |
 
 ---
@@ -388,44 +387,31 @@ A player with no Transition row who counts as zero plays (see Phase 1, "Missing 
 
 ---
 
-### Phase 5: Floor Raising
+### Phase 5: On-ball volume part
 
-Quadratic regression bonus for on-ball players based on play volume.
+Every on-ball play starts at the on-ball average (OB_NET_PPP). The volume part credits a player for the plays he took from his teammates' weakest options, and charges him for the plays the team gave to others when he took fewer than his share. Code: `scripts/calculate/onball_volume.py`, called from Phase 6.
 
-**Inputs:** Phase 1 on-ball Scoring Plays (ISO + PNRBH + Post-UP + Misc), Phase 3 est HC playmaking plays (final), General PBP (Possessions), Per Game general (Games, Minutes)
-
-**Step 1 — On-ball Plays** (independent of Floor raising):
+**Inputs:** Phase 1 on-ball Scoring Plays (ISO + PNRBH + Post-UP + Misc), Phase 3 est HC playmaking plays (final), General PBP (Possessions)
 
 ```python
-on_ball_plays_total = SUM(ISO + PNRBH + PostUp + Misc Scoring Plays) + est HC playmaking plays (final)  # per player
-on_ball_plays_per_g  = on_ball_plays_total / Games
-on_ball_plays_per_36 = (on_ball_plays_per_g * Games) / (Minutes / 36)
-on_ball_plays_per_75 = (on_ball_plays_per_g * Games) / (Possessions / 75)
+on_ball_plays = SUM(ISO + PNRBH + PostUp + Misc Scoring Plays) + est HC playmaking plays (final)   # per player
+n   = 75 * on_ball_plays / Possessions                     # his on-ball plays per 75, capped at T
+E   = 75 * SUM(on_ball_plays) / SUM(Possessions)           # equal share, players with possessions
+T   = 5 * E                                                # a team's on-ball load per 75
+E'  = E + (1 - OB_VOLUME_SHARE) * (n - E)                  # his expected plays
+v(q) = poly(OB_VOLUME_CURVE)(q)                            # value of the k-th play vs the on-ball average, q = k / T
+V   = antiderivative of v
+volume_part_per_75 = -T * (V(n / T) - V(E' / T)) + c       # positive above E, negative below
+volume_part_total  = volume_part_per_75 * Possessions / 75
 ```
 
-**Step 2 — Gate:** Only compute for players who exist in at least one on-ball playtype (ISO, PNRBH, Post-UP, Misc).
+`c` is the same amount per 75 possessions for every player, set each season so the volume part nets to zero across the league. The curve rises, so each extra play earns less credit than each missing play costs, and without `c` the total would be negative even though extra and missing plays balance (about +0.06 to +0.09 per 75).
 
-**Step 3 — Regression** (same formula applied to /g, /36, /75 inputs):
+**Who gets one:** every player with possessions who appears in at least one category. A missing NBA.com on-ball row counts as zero plays (NBA.com drops rows under 10 possessions), so a player with no on-ball scoring row or passing plays still gets the charge for missing plays. As for off-ball, the missing on-ball rows are treated as unknown instead (no volume part) when his expected on-ball scoring plays (the equal share of on-ball scoring plays × Possessions ÷ 75) are at least MISSING_MIN_EXPECTED and his unrecorded possessions are at least that many. Players without pbpstats possessions get no volume part.
 
-```python
-raw_floor_raising = FR_INTERCEPT + FR_LINEAR * on_ball_plays + FR_QUADRATIC * on_ball_plays**2
-```
+**Split:** between on-ball scoring and on-ball playmaking by his share of on-ball plays (scoring plays ÷ on-ball plays; the league share when he has none).
 
-**Step 4 — Baseline** (mean of raw values for players with ≥ FR_MIN_POSS possessions):
-
-```python
-baseline = mean(raw_floor_raising where Possessions >= FR_MIN_POSS)
-```
-
-Computed separately for /g, /36, /75.
-
-**Step 5 — Over-baseline:**
-
-```python
-floor_raising_pc = raw_floor_raising - baseline
-```
-
-**Outputs used by Phase 6:** Floor raising PC per /g, /36, /75.
+**Outputs used by Phase 6:** `volume_part_total`, its scoring and playmaking parts.
 
 ---
 
@@ -450,12 +436,12 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 
 | Flag | True if player exists in… |
 |------|---------------------------|
-| On-ball | any of ISO, PNRBH, Post-UP, Misc |
+| On-ball | any of ISO, PNRBH, Post-UP, Misc, or half-court passing plays > 0, or an on-ball volume part (Phase 5) |
 | Off-ball: Partner | any of Roll&Pop, Handoffs (including zero-play rows) |
 | Off-ball: Space | any of Spot-Up, Off-Screen (including zero-play rows) |
 | Off-ball: Crash | any of Open Rim, Putbacks (including zero-play rows) |
 | Transition | Transition (including zero-play rows) |
-| Passing | Passing |
+| Passing | half-court or transition passing plays > 0 |
 | Any category | OR of all above |
 | All | AND of all above |
 
@@ -463,7 +449,7 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 
 | Category | Source playtypes | PRF = | Plays = | PC = |
 |----------|-----------------|-------|---------|------|
-| On-ball | ISO + PNRBH + Post-UP + Misc + HC Playmaking | SUM(PTS) + Est. HC playmaking points | SUM(Scoring Plays) + est HC playmaking plays (final) | SUM(PAB) + HC Playmaking PAB |
+| On-ball | ISO + PNRBH + Post-UP + Misc + HC Playmaking | SUM(PTS) + Est. HC playmaking points | SUM(Scoring Plays) + est HC playmaking plays (final) | SUM(PAB) + HC Playmaking PAB + volume part |
 | Off-ball: Partner | Roll&Pop + Handoffs | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Space | Spot-Up + Off-Screen | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Crash | Open Rim + Putbacks | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
@@ -476,29 +462,19 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Total | On-ball + Partner + Space + Crash + Transition |
 | Half court | On-ball + Partner + Space + Crash |
 | Off-ball | Partner + Space + Crash |
-| Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring points created only** (`tr_sc_pc`) for Transition |
-| Playmaking | PRF = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, PC = HC Playmaking PAB + **Transition Playmaking points created** (`tr_pm_pc`) |
+| Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring points created only** (`tr_sc_pc`) for Transition; PC also includes the scoring part of the volume part |
+| Playmaking | PRF = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, PC = HC Playmaking PAB + **Transition Playmaking points created** (`tr_pm_pc`) + the playmaking part of the volume part |
 | % Playmaking | Playmaking Plays / Total Plays |
 
 **Identity (holds exactly):**
 
 ```
-Scoring PC + Playmaking PC + Floor raising PC = Total PC (floor raising adj.)
+Scoring PC + Playmaking PC = Total PC
 ```
 
-This holds because Scoring and Playmaking together cover all five category PCs (On-ball + Partner + Space + Crash + Transition), which sum to Total PC before the floor-raising adjustment:
-- Scoring PC = SUM(10 HC scoring PABs) + `tr_sc_pc`
-- Playmaking PC = `hc_playmaking_pab` + `tr_pm_pc`
-- Scoring + Playmaking = Total (ex. floor raising)
-- Adding Floor raising PC to both sides gives the adjusted identity.
-
-**Floor raising adjustments:**
-
-| Column | Formula |
-|--------|---------|
-| Floor raising PC | Phase 5 output (per /g, /36, /75) |
-| On-ball PC (floor raising adj.) | Floor raising PC + On-ball PC |
-| Total PC (floor raising adj.) | On-ball PC adj. + Partner PC + Space PC + Crash PC + Transition PC |
+Scoring and Playmaking together cover all five category PCs (On-ball + Partner + Space + Crash + Transition), and the volume part is split between them:
+- Scoring PC = SUM(10 HC scoring PABs) + `tr_sc_pc` + scoring part of the volume part
+- Playmaking PC = `hc_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
 
 **Creation usage metrics:**
 
@@ -514,8 +490,8 @@ This holds because Scoring and Playmaking together cover all five category PCs (
 
 | Column | Source |
 |--------|--------|
-| On-ball Scoring PC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) |
-| On-ball Playmaking PC | From Phase 3 (half-court portion) |
+| On-ball Scoring PC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part |
+| On-ball Playmaking PC | From Phase 3 (half-court portion) + playmaking part of the volume part |
 
 **The /g, /36, /75, rORTG pattern** — applied to every metric group:
 
@@ -526,7 +502,7 @@ per_75   = (per_game * games) / (possessions / 75)
 rORTG    = 100 * pc_total / plays_total
 ```
 
-All gated by the corresponding "Has data?" flag — null if no data for that category.
+All gated by the corresponding "Has data?" flag — null if no data for that category. Playmaking (half-court plus transition passing) is gated on On-ball OR Transition.
 
 ---
 
@@ -549,7 +525,7 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
  8.  Expected plays for the off-ball play types, putbacks and transition (needs Phase 3b's transition playmaking plays)
  9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB; zero-play rows for missing off-ball rows)
 10.  Phase 4:   Transition playmaking (volume-credit baseline; zero-play rows for missing transition rows)
-11.  Phase 5:   Floor raising
+11.  Phase 5:   On-ball volume part (inside Phase 6)
 12.  Phase 6:   Assemble final output
 ```
 

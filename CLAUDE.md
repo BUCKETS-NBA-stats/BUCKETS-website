@@ -20,7 +20,7 @@ scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.par
 ↓
 scripts/qa/validate_stage_season.py (QA gate)
 ↓
-scripts/calculate/build_season.py → assets/data/season/league-table-{year}.csv (151 cols)
+scripts/calculate/build_season.py → assets/data/season/league-table-{year}.csv (139 cols)
 ↓
 scripts/build_master.py → assets/data/league-table-combined.csv
 ↓
@@ -32,7 +32,7 @@ GitHub Pages serves the website
 - rORTG = points per 100 plays above baseline
 - cUSG% = total creation usage
 - On-ball / Off-ball / Transition splits
-- Components of Total PC: Score / Pass / Floor
+- Components of Total PC: Score / Pass
 
 ## Multi-Phase Plan
 

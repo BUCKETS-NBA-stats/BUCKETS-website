@@ -354,19 +354,41 @@ Missing play-type rows are handled as described under "Missing play-type rows" b
 
 **Effort:** large.
 
+**Status: done 2026-12-06.** Analysis in `docs/onball_volume_results.md` (`scripts/analysis/onball_volume_analysis.py`); before/after in `docs/onball_volume_before_after.md` (`scripts/analysis/onball_volume_before_after.py`).
+- Luck removal: real spread in on-ball net value per play around the average for a player's volume (efficiency rises with volume) is wider among low-usage players: SD 0.064 at 3 plays per 75, 0.053 at the equal share, 0.039 from 20 up, measured from the same player's gaps in consecutive seasons. Single-play noise 1.25 points. On held-out season pairs, the part we keep matches the gap the next season at every volume.
+- Displaced plays: every player on the floor is an option, so player-seasons count by possessions, not plays. 2024-25 scale: the 5th play per 75 of a team's on-ball load is worth 0.90, the 11th 0.93, the 20th 0.95, the 30th 0.97; the curve reaches the on-ball average (0.98) around the 37th of 57.
+- Fraction due to the player: 0.93 (slope ratio, movers vs stayers; covariance ratio 0.73).
+- The volume part shrinks from today's ±2 per 75 to about −0.7 to +0.6. Most of that comes from the units and construction of today's curve, not luck removal. Total PC/75 SD 1.98 → 1.68; rank correlation 0.943.
+- Centring: extra and missing plays balance across the league, but the curve rises, so each extra play earns less credit than each missing play costs (−0.53 points per 100 team possessions before centring). Every player gets the same amount per possession so the volume part nets to zero each season: +0.08 per 75 (+0.07 to +0.09 across seasons), computed over all players, including those with no on-ball plays.
+- Equal share for 2024-25 is now 11.45 per 75 (11.3 before the step 11 fix).
+- Pipeline: `scripts/calculate/onball_volume.py`, called from `phase6_assemble`; config `OB_VOLUME_CURVE` and `OB_VOLUME_SHARE` replace the Floor raising coefficients. The volume part is computed per 75, centred over the players who get one, turned into season totals, and added to On-ball PC, split between on-ball scoring and playmaking by his share of on-ball plays. Phase 5 and its test are gone.
+- Missing rows: everyone with possessions who appears in a category gets a volume part. No on-ball scoring row counts as zero plays, unless the off-ball data-gap test flags it (expected on-ball scoring plays and unrecorded possessions both 20 or more): 22 to 63 players a season, mostly players with no play-type rows at all. Players without pbpstats possessions (under about 160 minutes) get none.
+- Columns: 151 → 139. Total PC/g, /36, /75 now include the volume part; the Floor raising, "(ex. floor raising)" and "(floor raising adj.)" columns are gone. The site's leaders, league, player and team pages read the new columns and drop the Floor component. The 2025 playoffs page reads its own static CSV and is unchanged.
+- Rebuilt all 14 seasons and the master. Qualified players' Total PC/75 SD falls from 1.83–2.19 to 1.50–1.84 by season; rank correlation with before 0.936–0.971. Tests 1425/1425 pass.
+- Analysis scripts that read the Floor raising columns (`onball_volume_analysis.py`, `onball_volume_steps.py`, `onball_volume_before_after.py` and older ones) need the pre-step-9 season CSVs to rerun. `tests/test_phase6.py` and `scripts/diagnostics/playmaking_trace.py` still call phase 5; like the other per-phase tests, they already didn't run.
+- Explainer: section 2.2 has the real numbers (Trae Young and Derrick Jones Jr. examples) and no notes; section 3 drops the resolved items (old E, K, L, M) and reletters the rest (old F–J are now E–I).
+
 ---
 
 ## Step 10 — Double counting
 
-Sum player PC by team and compare with each team's points above baseline (explainer, section 3, item F). After steps 8 and 9, since both move the league totals.
+Sum player PC by team and compare with each team's points above baseline (explainer, section 3, item E). After steps 8 and 9, since both move the league totals.
+
+**Status: done 2026-12-06** (`docs/team_pc_check.md`, `scripts/analysis/team_pc_check.py`), on the rebuilt season CSVs.
+- League totals: on-ball, off-ball and transition PC each add up to within ±0.13 per 100 team possessions in every season. The old Floor raising column added +0.14 to +0.44 on top; the centred volume part adds nothing.
+- Team totals against team points above average, 390 team-seasons: slope 0.85, correlation 0.77. The volume part on its own has a slope of 0.00. No sign of advantages counted twice: team PC moves a little less than team scoring, not more.
 
 ---
 
 ## Step 11 — Small fixes (independent)
 
 - **Explainer gaps.** Expected off-ball plays also scale by coverage, the share of his possessions that NBA.com records in play-type data. Expected transition plays include transition passing. Shot-quality padding rescales each passer's estimate so the league average matches, counts xFG below 0.40 as 0.40, and adds 50 assisted makes at league quality.
-- **Status:** the explainer gaps are filled (2026-12-06); the blank columns remain.
 - **Blank columns.** A player with passing plays but no on-ball scoring row shows blank On-ball and Playmaking columns, although his passing PC counts in Total PC (the `has_ob` mask in `phase6_assemble`).
+
+**Status: done 2026-12-06.**
+- Explainer gaps filled.
+- `phase6_assemble`: a player has on-ball data if he has an on-ball scoring row or half-court passing plays. Playmaking PRF and plays come from half-court passing plus his transition passing in phase 4, and show when he has on-ball or transition data. On-ball PC is now filled for 488 players in 2024-25, up from 408.
+- Test 2f (On-ball PC = scoring + playmaking) now runs on every row. All 14 seasons rebuilt; tests 1482/1482 pass.
 
 ---
 
@@ -381,7 +403,7 @@ Sum player PC by team and compare with each team's points above baseline (explai
     - rerun once 2026-27 is complete, for a year-to-year check.
   - Write up in `docs/xfg_playtype_mapping_results.md`.
 - Hoops Junkie: conversation with Glenn on the two hosting models (direction notes, section 3D). Include the position index question from step 2.
-- Off-ball passing (explainer, section 3, item J): revisit if we find a source that tags passes by dribbles or touch time.
+- Off-ball passing (explainer, section 3, item I): revisit if we find a source that tags passes by dribbles or touch time.
 
 ## Settled
 

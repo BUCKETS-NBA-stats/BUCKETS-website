@@ -58,9 +58,7 @@ CATEGORY_GATE = {
 }
 
 ANY_CAT_METRIC_COLS = [
-    "Total PRF/g", "Total Plays/g", "Total PC/g (ex. floor raising)",
-    "Total PC/g (floor raising adj.)", "Scoring PC/g", "Playmaking PC/g",
-    "Floor raising PC/g",
+    "Total PRF/g", "Total Plays/g", "Total PC/g", "Scoring PC/g", "Playmaking PC/g",
 ]
 
 
@@ -153,9 +151,9 @@ print("\n[Section 1] Structural checks...", flush=True)
 for season, yr in SEASONS:
     df = season_dfs[season]
 
-    # 1a. Column count = 151
-    ok = len(df.columns) == 151
-    run_check("1", "1a", f"{season} column count=151", ok,
+    # 1a. Column count = 139
+    ok = len(df.columns) == 139
+    run_check("1", "1a", f"{season} column count=139", ok,
               f"got {len(df.columns)}" if not ok else "")
 
     # 1b. No duplicate players (known exception: 2013-14 has two real players named Tony Mitchell)
@@ -261,40 +259,24 @@ for season, yr in SEASONS:
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
                   "\n" + fmt_failures(rows, ["Player", "Total Plays/g"]) if n else ""))
 
-    # 2c. Total PC/g (ex floor raising) = sum of category PC/g
-    max_e, n, rows = identity_check(df_all_cats, "Total PC/g (ex. floor raising)",
+    # 2c. Total PC/g = sum of category PC/g
+    max_e, n, rows = identity_check(df_all_cats, "Total PC/g",
         ["On-ball PC/g", "Off-ball: Partner PC/g", "Off-ball: Space PC/g",
          "Off-ball: Crash PC/g", "Transition PC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2c", f"{season} Total PC/g (ex FR) = Σ category PC/g",
+    run_check("2", "2c", f"{season} Total PC/g = Σ category PC/g",
               n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Total PC/g (ex. floor raising)"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "Total PC/g"]) if n else ""))
 
-    # 2d. Total PC/g (floor raising adj.) = Total PC/g (ex FR) + Floor raising PC/g
-    max_e, n, rows = identity_check(df, "Total PC/g (floor raising adj.)",
-        ["Total PC/g (ex. floor raising)", "Floor raising PC/g"],
-        tol=TOL, fillna_zero=True)
-    run_check("2", "2d", f"{season} Total PC/g (adj.) = (ex FR) + FR",
-              n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Total PC/g (floor raising adj.)", "Total PC/g (ex. floor raising)", "Floor raising PC/g"]) if n else ""))
-
-    # 2e. On-ball PC/g (floor raising adj.) = On-ball PC/g + Floor raising PC/g
-    max_e, n, rows = identity_check(df, "On-ball PC/g (floor raising adj.)",
-        ["On-ball PC/g", "Floor raising PC/g"],
-        tol=TOL, fillna_zero=True)
-    run_check("2", "2e", f"{season} On-ball PC/g (adj.) = On-ball PC/g + FR",
-              n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player"]) if n else ""))
-
-    # 2f. Total PC/g (floor raising adj.) = Scoring + Playmaking + Floor raising
-    # Only check rows where has_ob=True (PM and FR columns are gated on has_ob)
     df_ob = df[df.get("Has data? On-ball", pd.Series("", index=df.index)) == "True"]
-    max_e, n, rows = identity_check(df_ob, "Total PC/g (floor raising adj.)",
-        ["Scoring PC/g", "Playmaking PC/g", "Floor raising PC/g"],
+
+    # 2d. Total PC/g = Scoring PC/g + Playmaking PC/g (blank counts as 0)
+    max_e, n, rows = identity_check(df, "Total PC/g",
+        ["Scoring PC/g", "Playmaking PC/g"],
         tol=TOL, fillna_zero=True)
-    run_check("2", "2f", f"{season} Total PC/g (adj.) = SC + PM + FR",
+    run_check("2", "2d", f"{season} Total PC/g = Scoring + Playmaking",
               n == 0, f"max_err={max_e:.6f}, n_fail={n}" + (
-                  "\n" + fmt_failures(rows, ["Player", "Scoring PC/g", "Playmaking PC/g", "Floor raising PC/g", "Total PC/g (floor raising adj.)"]) if n else ""))
+                  "\n" + fmt_failures(rows, ["Player", "Scoring PC/g", "Playmaking PC/g", "Total PC/g"]) if n else ""))
 
     # 2g–2i. Half court = On-ball + Partner + Space + Crash
     # Only check rows where all 4 HC category flags are True
@@ -611,9 +593,9 @@ for season, yr in SEASONS:
 
         # Build column names: some prefixes have special PC column names
         if prefix == "Total":
-            pg_col  = "Total PC/g (ex. floor raising)"
-            p36_col = "Total PC/36 (ex. floor raising)"
-            p75_col = "Total PC/75 (ex. floor raising)"
+            pg_col  = "Total PC/g"
+            p36_col = "Total PC/36"
+            p75_col = "Total PC/75"
         else:
             pg_col  = f"{prefix} PC/g"
             p36_col = f"{prefix} PC/36"
@@ -731,10 +713,9 @@ def range_check(col: str, lo: float, hi: float, label: str) -> None:
         details = "; ".join(parts)
     run_check("5", "5_range", label, ok, details)
 
-range_check("Total PC/g (floor raising adj.)",  -5,  12,  "5a Total PC/g (adj.) in [-5, 12]")
+range_check("Total PC/g",                       -5,  12,  "5a Total PC/g in [-5, 12]")
 range_check("Scoring PC/g",                     -5,   6,  "5b Scoring PC/g in [-5, 6]")
 range_check("Playmaking PC/g",                  -3,   6,  "5c Playmaking PC/g in [-3, 6]")
-range_check("Floor raising PC/g",             -1.5,   3,  "5d Floor raising PC/g in [-1.5, 3]")
 range_check("Total creation usage",              0,    65, "5f Total creation usage in [0, 65]")
 range_check("% Playmaking",                      0,  1.0, "5g % Playmaking in [0, 1.0]")
 
@@ -817,9 +798,9 @@ if ok:
               f"missing: {sorted(missing)}" if missing else "")
 
     # 6d. Column count matches individual season CSVs
-    run_check("6", "6d", "Master column count = 151",
-              len(master.columns) == 151,
-              f"got {len(master.columns)}" if len(master.columns) != 151 else "")
+    run_check("6", "6d", "Master column count = 139",
+              len(master.columns) == 139,
+              f"got {len(master.columns)}" if len(master.columns) != 139 else "")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -10,6 +10,7 @@ if REPO_ROOT not in sys.path:
 
 from scripts.calculate.config import build_config
 import scripts.calculate.volume_baseline as vb
+import scripts.calculate.onball_volume as ov
 import scripts.calculate.shot_quality as sq
 
 # ── Playtype definitions ──────────────────────────────────────────────────────
@@ -739,9 +740,9 @@ def phase6_assemble(
     pt1b: dict[str, pd.DataFrame],
     pt3b: pd.DataFrame,
     pt4: pd.DataFrame,
-    pt5: pd.DataFrame,
     df_stg: pd.DataFrame,
     season: str,
+    cfg: dict,
     season_type: str = "RS",
 ) -> pd.DataFrame:
     """
@@ -749,7 +750,7 @@ def phase6_assemble(
 
     Joins all phase outputs into one row per player with PRF/Plays/PC
     for every category in /g, /36, /75 formats, plus aggregates,
-    floor-raising adjustments, creation usage, and Has data? flags.
+    the on-ball volume part, creation usage, and Has data? flags.
 
     Args:
         pt1b:        Phase 1b DataFrames keyed by slug.
@@ -757,10 +758,11 @@ def phase6_assemble(
                      hc_playmaking_pab, total_playmaking_plays, est_tr_pm_pts).
         pt4:         Phase 4 DataFrame (scoring_points_created, transition_prf,
                      total_plays, playmaking_points_created, scoring_plays).
-        pt5:         Phase 5 DataFrame (floor_raising_pc_per_g/36/75).
         df_stg:      Staging DataFrame (Player, PLAYER_ID, nba_trad__GP,
-                     nba_trad__MIN, pbp__OffPoss, nba_trad__TEAM_ABBREVIATION).
+                     nba_trad__MIN, pbp__OffPoss, nba_trad__TEAM_ABBREVIATION,
+                     nba_trad__FGA/FTA/TOV, nba_pt_*__POSS).
         season:      Season string, e.g. "2024-25".
+        cfg:         Config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE, MISSING_MIN_EXPECTED).
         season_type: "RS" or "Playoffs".
 
     Returns:
@@ -825,7 +827,7 @@ def phase6_assemble(
     tr4 = pt4.set_index("PLAYER_ID")[
         ["transition_prf", "total_plays", "scoring_points_created",
          "playmaking_points_created", "scoring_plays",
-         "scoring_prf_w_tov", "pts"]
+         "scoring_prf_w_tov", "pts", "playmaking_plays", "playmaking_pts"]
     ].rename(columns={
         "scoring_points_created":    "tr_sc_pc",
         "playmaking_points_created": "tr_pm_pc",
@@ -834,10 +836,57 @@ def phase6_assemble(
         "total_plays":               "tr_plays",
         "scoring_prf_w_tov":         "tr_scoring_prf",
         "pts":                       "tr_pts",
+        "playmaking_plays":          "tr_pm_plays",
+        "playmaking_pts":            "tr_pm_pts",
     })
     base = base.join(tr4, how="left")
     for c in tr4.columns:
         base[c] = base[c].fillna(0.0)
+
+    # Has data? flags (player appears in at least one slug of the category). Off-ball categories
+    # and transition include zero-play rows: a missing NBA.com row counts as zero plays and
+    # carries the volume deduction.
+    def has_any(slugs: list[str]) -> pd.Series:
+        pids = set()
+        for s in slugs:
+            if s in pt1b:
+                pids.update(pt1b[s]["PLAYER_ID"].astype(int).tolist())
+        return pd.Series(base.index.isin(pids), index=base.index)
+
+    # On-ball includes half-court playmaking, so a player with HC playmaking plays but no on-ball
+    # scoring row still has on-ball data.
+    has_ob  = has_any(_ON_BALL_SLUGS) | (base["est_hc_pm_plays_final"] > 0)
+    # Passing: anyone with playmaking plays (half court or transition)
+    has_pass = base["total_playmaking_plays"] > 0
+    has_pt  = has_any(_PARTNER_SLUGS)
+    has_sp  = has_any(_SPACE_SLUGS)
+    has_cr  = has_any(_CRASH_SLUGS)
+    has_tr  = base.index.isin(pt4["PLAYER_ID"].astype(int).tolist())
+    has_tr  = pd.Series(has_tr, index=base.index)
+
+    # ── On-ball volume part (onball_volume.py) ───────────────────────────────
+    # Everyone with possessions who appears in a category gets one, including players with no on-ball
+    # plays (a missing NBA.com row counts as zero plays), unless the missing on-ball rows look like a
+    # data gap. Those players then have on-ball data: zero plays, PC = the volume part.
+    ob_sc_plays = ob_plays.reindex(base.index).fillna(0.0)
+    has_sc_row = has_any(_ON_BALL_SLUGS)
+    ob_unknown = ov.unknown_onball_rows(df_stg, ob_sc_plays, has_sc_row, poss, cfg)
+    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_tr) & ~ob_unknown & (poss.fillna(0.0) > 0)
+    vol, vol_info = ov.onball_volume(base["ob_plays"], poss, vol_ok, cfg)
+    print(f"[INFO] On-ball volume part: equal share {vol_info['E']:.2f} per 75, {vol_info['players']} players, "
+          f"centring {vol_info['centring']:+.3f} per 75, {int(ob_unknown.sum())} with missing on-ball rows "
+          f"treated as unknown")
+    has_ob = has_ob | vol_ok
+    # Split between on-ball scoring and playmaking by his share of on-ball plays (league share if none)
+    lg_sc_share = ob_sc_plays.sum() / base["ob_plays"].sum()
+    sc_share = (ob_sc_plays / base["ob_plays"].where(base["ob_plays"] > 0)).fillna(lg_sc_share)
+    base["vol_sc"] = vol["vol_total"] * sc_share
+    base["vol_pm"] = vol["vol_total"] - base["vol_sc"]
+    base["ob_pc"] = base["ob_pc"] + vol["vol_total"]
+
+    has_any_cat = has_ob | has_pt | has_sp | has_cr | has_tr
+    has_all_cat = has_ob & has_pt & has_sp & has_cr & has_tr
+
 
     # ── Aggregates ────────────────────────────────────────────────────────────
     # Total (all categories)
@@ -862,20 +911,14 @@ def phase6_assemble(
     all_pab    = _sum_pt1b(pt1b, _ALL_SCORING_SLUGS, "pab")
     base["sc_prf"]   = all_pts.reindex(base.index).fillna(0.0) + base["tr_pts"]
     base["sc_plays"] = all_splays.reindex(base.index).fillna(0.0) + base["tr_scoring_plays"]
-    base["sc_pc"]    = all_pab.reindex(base.index).fillna(0.0) + base["tr_sc_pc"]
+    base["sc_pc"]    = all_pab.reindex(base.index).fillna(0.0) + base["tr_sc_pc"] + base["vol_sc"]
 
     # Playmaking
-    base["pm_prf"]   = base["est_hc_pm_pts"] + base["est_tr_pm_pts"]
-    base["pm_plays"] = base["total_playmaking_plays"]
-    base["pm_pc"]    = base["hc_playmaking_pab"] + base["tr_pm_pc"]
-
-    # Floor raising (Phase 5)
-    fr5 = pt5.set_index("PLAYER_ID")[
-        ["floor_raising_pc_per_g", "floor_raising_pc_per_36", "floor_raising_pc_per_75",
-         "on_ball_plays_per_g", "on_ball_plays_per_36", "on_ball_plays_per_75",
-         "on_ball_plays_total"]
-    ]
-    base = base.join(fr5, how="left")
+    # Half-court playmaking plus the transition playmaking counted in Phase 4 (a player with no
+    # transition row has none there), so playmaking PRF and plays match playmaking PC.
+    base["pm_prf"]   = base["est_hc_pm_pts"] + base["tr_pm_pts"]
+    base["pm_plays"] = base["est_hc_pm_plays_final"] + base["tr_pm_plays"]
+    base["pm_pc"]    = base["hc_playmaking_pab"] + base["tr_pm_pc"] + base["vol_pm"]
 
     # ── Compute /g, /36, /75 for each category ────────────────────────────────
     def cat_cols(prefix: str, prf_raw: str, plays_raw: str, pc_raw: str,
@@ -903,25 +946,6 @@ def phase6_assemble(
             out[f"{prefix} PC/{rate}"] = (base[pc_raw] / divisor).where(has_mask)
         return out
 
-    # Has data? flags (player appears in at least one slug of the category). Off-ball categories
-    # and transition include zero-play rows: a missing NBA.com row counts as zero plays and
-    # carries the volume deduction.
-    def has_any(slugs: list[str]) -> pd.Series:
-        pids = set()
-        for s in slugs:
-            if s in pt1b:
-                pids.update(pt1b[s]["PLAYER_ID"].astype(int).tolist())
-        return pd.Series(base.index.isin(pids), index=base.index)
-
-    has_ob  = has_any(_ON_BALL_SLUGS)
-    has_pt  = has_any(_PARTNER_SLUGS)
-    has_sp  = has_any(_SPACE_SLUGS)
-    has_cr  = has_any(_CRASH_SLUGS)
-    has_tr  = base.index.isin(pt4["PLAYER_ID"].astype(int).tolist())
-    has_tr  = pd.Series(has_tr, index=base.index)
-    has_any_cat = has_ob | has_pt | has_sp | has_cr | has_tr
-    has_all_cat = has_ob & has_pt & has_sp & has_cr & has_tr
-
     # Individual playtype flags: an NBA.com row for the play type (zero-play rows added for the
     # volume deduction don't count)
     def has_row(slug: str) -> pd.Series:
@@ -942,8 +966,6 @@ def phase6_assemble(
     has_os    = has_row("offscreen")
     has_cut   = has_row("cut")
     has_putb  = has_row("offrebound")
-    # Passing: anyone with nba_pass data (non-zero playmaking_plays_ex_tov)
-    has_pass  = base["total_playmaking_plays"] > 0
 
     # Build output dict
     cols: dict[str, pd.Series] = {}
@@ -965,21 +987,10 @@ def phase6_assemble(
     cols.update(cat_cols("Off-ball: Crash",   "cr_prf",   "cr_plays",  "cr_pc",   has_cr))
     cols.update(cat_cols("Transition",        "tr_prf",   "tr_plays",  "tr_pc",         has_tr))
     cols.update(cat_cols("Total",             "tot_prf",  "tot_plays", "tot_pc",  has_any_cat))
-    # The plain "Total PC" rates are replaced by the qualified (ex. floor raising) versions;
-    # remove them so only the qualified names appear in the output.
-    for _rate in ["g", "36", "75"]:
-        cols.pop(f"Total PC/{_rate}", None)
-
-    # Total PC ex. floor raising (already computed above as tot_pc)
-    for rate, divisor in [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
-                           ("75", poss.clip(lower=1e-9) / 75)]:
-        cols[f"Total PC/{rate} (ex. floor raising)"] = (
-            (base["tot_pc"] / divisor).where(has_any_cat)
-        )
 
     # Scoring and Playmaking aggregates
     cols.update(cat_cols("Scoring",    "sc_prf",   "sc_plays", "sc_pc",   has_any_cat))
-    cols.update(cat_cols("Playmaking", "pm_prf",   "pm_plays", "pm_pc",   has_ob))
+    cols.update(cat_cols("Playmaking", "pm_prf",   "pm_plays", "pm_pc",   has_ob | has_tr))
 
     # % Playmaking
     cols["% Playmaking"] = (
@@ -989,32 +1000,8 @@ def phase6_assemble(
         .where(has_any_cat)
     )
 
-    # Floor raising
-    fr_mask = base["floor_raising_pc_per_g"].notna()
-    cols["Floor raising PC/g"]   = base["floor_raising_pc_per_g"].where(fr_mask)
-    cols["Floor raising PC/36"]  = base["floor_raising_pc_per_36"].where(fr_mask)
-    cols["Floor raising PC/75"]  = base["floor_raising_pc_per_75"].where(fr_mask)
-
-    # Floor raising adjustments
-    _fr_rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
-                 ("75", poss.clip(lower=1e-9) / 75)]
-    for rate, divisor in _fr_rates:
-        fr_rate = base[f"floor_raising_pc_per_{rate}"].fillna(0.0)
-        ob_pc_rate = (base["ob_pc"] / divisor).where(has_ob)
-        cols[f"On-ball PC/{rate} (floor raising adj.)"] = (ob_pc_rate + fr_rate).where(has_ob)
-    for rate, divisor in _fr_rates:
-        fr_rate = base[f"floor_raising_pc_per_{rate}"].fillna(0.0)
-        tot_pc_rate = (base["tot_pc"] / divisor).where(has_any_cat)
-        cols[f"Total PC/{rate} (floor raising adj.)"] = (tot_pc_rate + fr_rate).where(has_any_cat)
-
     # Half court
     cols.update(cat_cols("Half court", "hc_prf", "hc_plays", "hc_pc", has_ob | has_pt | has_sp | has_cr))
-    for rate, divisor in [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
-                           ("75", poss.clip(lower=1e-9) / 75)]:
-        fr_col = f"floor_raising_pc_per_{rate}"
-        hc_pc_rate = (base["hc_pc"] / divisor).where(has_ob | has_pt | has_sp | has_cr)
-        fr_rate = base[fr_col].fillna(0.0)
-        cols[f"Half court PC/{rate} (floor raising adj.)"] = (hc_pc_rate + fr_rate).where(has_ob | has_pt | has_sp | has_cr)
 
     # Off-ball
     cols.update(cat_cols("Off-ball", "offb_prf", "offb_plays", "offb_pc", has_pt | has_sp | has_cr))
@@ -1040,8 +1027,8 @@ def phase6_assemble(
     )
 
     # On-ball Scoring / Playmaking decomposition
-    ob_sc_pab = ob_pab.reindex(base.index).fillna(0.0)
-    ob_pm_pab = base["hc_playmaking_pab"]
+    ob_sc_pab = ob_pab.reindex(base.index).fillna(0.0) + base["vol_sc"]
+    ob_pm_pab = base["hc_playmaking_pab"] + base["vol_pm"]
     _ob_rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
                  ("75", poss.clip(lower=1e-9) / 75)]
     for rate, divisor in _ob_rates:
@@ -1070,100 +1057,6 @@ def phase6_assemble(
     cols["Has data? Transition"]      = has_tr
 
     return pd.DataFrame(cols)
-
-
-# ── Phase 5 ──────────────────────────────────────────────────────────────────
-
-
-def phase5_floor_raising(
-    pt1b: dict[str, pd.DataFrame],
-    pt3b: pd.DataFrame,
-    df_stg: pd.DataFrame,
-    cfg: dict,
-) -> pd.DataFrame:
-    """
-    Phase 5: Floor Raising — quadratic regression bonus for on-ball players
-    based on play volume.
-
-    Only computed for players who appear in at least one on-ball playtype
-    (ISO, PNRBH, Post-Up, Misc).  Players without on-ball data receive NaN.
-
-    Args:
-        pt1b:   Dict of Phase 1b DataFrames keyed by slug.
-                Each has PLAYER_ID and scoring_plays columns.
-        pt3b:   Phase 3b DataFrame; provides est_hc_pm_plays_final per player.
-        df_stg: Staging DataFrame; provides nba_trad__GP, nba_trad__MIN,
-                pbp__OffPoss per player.
-        cfg:    Config dict (FR_INTERCEPT, FR_LINEAR, FR_QUADRATIC, FR_MIN_POSS).
-
-    Returns:
-        DataFrame with columns:
-            PLAYER_ID,
-            on_ball_plays_total, on_ball_plays_per_g,
-            on_ball_plays_per_36, on_ball_plays_per_75,
-            raw_fr_per_g, raw_fr_per_36, raw_fr_per_75,
-            fr_baseline_per_g, fr_baseline_per_36, fr_baseline_per_75,
-            floor_raising_pc_per_g, floor_raising_pc_per_36, floor_raising_pc_per_75
-        One row per player who appears in at least one on-ball playtype.
-    """
-    # ── On-ball scoring plays (sum across ISO, PNRBH, Post-Up, Misc) ─────────
-    frames = [
-        pt1b[s][["PLAYER_ID", "scoring_plays"]].rename(columns={"scoring_plays": f"sp_{s}"})
-        for s in _ON_BALL_SLUGS
-        if s in pt1b
-    ]
-    ob = frames[0]
-    for f in frames[1:]:
-        ob = ob.merge(f, on="PLAYER_ID", how="outer")
-    ob = ob.fillna(0.0)
-    ob["ob_scoring_plays"] = sum(ob[f"sp_{s}"] for s in _ON_BALL_SLUGS if f"sp_{s}" in ob.columns)
-
-    # ── HC Playmaking plays (from Phase 3b) ───────────────────────────────────
-    pm = pt3b[["PLAYER_ID", "est_hc_pm_plays_final"]].copy()
-    ob = ob.merge(pm, on="PLAYER_ID", how="left")
-    ob["est_hc_pm_plays_final"] = ob["est_hc_pm_plays_final"].fillna(0.0)
-
-    ob["on_ball_plays_total"] = ob["ob_scoring_plays"] + ob["est_hc_pm_plays_final"]
-
-    # ── Player-level stats from staging ──────────────────────────────────────
-    stg_cols = df_stg[["PLAYER_ID", "nba_trad__GP", "nba_trad__MIN", "pbp__OffPoss"]].copy()
-    stg_cols = stg_cols.dropna(subset=["PLAYER_ID"]).drop_duplicates(subset=["PLAYER_ID"])
-    ob = ob.merge(stg_cols, on="PLAYER_ID", how="left")
-
-    # ── Per-game, per-36, per-75 on-ball plays ────────────────────────────────
-    gp   = ob["nba_trad__GP"]
-    mins = ob["nba_trad__MIN"]
-    poss = ob["pbp__OffPoss"]
-
-    ob["on_ball_plays_per_g"]  = ob["on_ball_plays_total"] / gp
-    ob["on_ball_plays_per_36"] = (ob["on_ball_plays_total"] / mins.clip(lower=1e-9)) * 36
-    ob["on_ball_plays_per_75"] = (ob["on_ball_plays_total"] / poss.clip(lower=1e-9)) * 75
-
-    # ── Raw floor raising regression ──────────────────────────────────────────
-    a = cfg["FR_INTERCEPT"]
-    b = cfg["FR_LINEAR"]
-    c = cfg["FR_QUADRATIC"]
-
-    for rate in ("per_g", "per_36", "per_75"):
-        x = ob[f"on_ball_plays_{rate}"]
-        ob[f"raw_fr_{rate}"] = a + b * x + c * x ** 2
-
-    # ── Baseline: mean raw_fr for players with ≥ FR_MIN_POSS possessions ─────
-    qual = ob[poss >= cfg["FR_MIN_POSS"]]
-    for rate in ("per_g", "per_36", "per_75"):
-        baseline = qual[f"raw_fr_{rate}"].mean()
-        ob[f"fr_baseline_{rate}"] = baseline
-        ob[f"floor_raising_pc_{rate}"] = ob[f"raw_fr_{rate}"] - baseline
-
-    keep_cols = [
-        "PLAYER_ID",
-        "on_ball_plays_total", "on_ball_plays_per_g",
-        "on_ball_plays_per_36", "on_ball_plays_per_75",
-        "raw_fr_per_g", "raw_fr_per_36", "raw_fr_per_75",
-        "fr_baseline_per_g", "fr_baseline_per_36", "fr_baseline_per_75",
-        "floor_raising_pc_per_g", "floor_raising_pc_per_36", "floor_raising_pc_per_75",
-    ]
-    return ob[keep_cols].reset_index(drop=True)
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -1319,19 +1212,10 @@ def main() -> int:
           f"checksum max={checksum:.4f}")
     print("[OK] Phase 4 complete.")
 
-    # Phase 5 — Floor Raising
-    print("[INFO] Running Phase 5 (Floor Raising)...")
-    pt5 = phase5_floor_raising(pt1b, pt3b, df, cfg)
-    fr_range = pt5["floor_raising_pc_per_g"]
-    print(f"[OK]   Phase 5: {len(pt5)} players  "
-          f"floor raising PC/g range [{fr_range.min():.3f}, {fr_range.max():.3f}]  "
-          f"baseline={pt5['fr_baseline_per_g'].iloc[0]:.4f}")
-    print("[OK] Phase 5 complete.")
-
     # Phase 6 — Assemble final output
     print("[INFO] Running Phase 6 (Assemble)...")
     season_type_label = "RS" if season_type == "Regular Season" else "Playoffs"
-    out_df = phase6_assemble(pt1b, pt3b, pt4, pt5, df, season, season_type_label)
+    out_df = phase6_assemble(pt1b, pt3b, pt4, df, season, cfg, season_type_label)
     print(f"[OK]   Phase 6: {len(out_df)} players × {len(out_df.columns)} columns")
 
     # Write output CSV
