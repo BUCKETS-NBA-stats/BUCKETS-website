@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-07T09:00:10.613411+00:00",
+  "generated_at_utc": "2026-12-08T09:00:48.714938+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "assets/data/raw/2026-27/regular",
@@ -7,8 +7,24 @@
     {
       "id": "nba_playtypes",
       "path": "assets/data/raw/2026-27/regular/nba_playtypes.parquet",
-      "rows": 1799,
+      "rows": 1807,
       "cols": 24,
+      "ok": true,
+      "error": null
+    },
+    {
+      "id": "nba_playtypes_team",
+      "path": "assets/data/raw/2026-27/regular/nba_playtypes_team.parquet",
+      "rows": 330,
+      "cols": 22,
+      "ok": true,
+      "error": null
+    },
+    {
+      "id": "nba_player_team_games",
+      "path": "assets/data/raw/2026-27/regular/nba_player_team_games.parquet",
+      "rows": 496,
+      "cols": 7,
       "ok": true,
       "error": null
     }

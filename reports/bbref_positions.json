@@ -1,15 +1,15 @@
 {
-  "generated_at_utc": "2026-12-07T09:00:24.850070+00:00",
+  "generated_at_utc": "2026-12-08T09:01:04.828524+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
   "source": "basketball-reference.com (Sports Reference LLC)",
-  "rows": 496,
-  "player_seasons": 490,
+  "rows": 497,
+  "player_seasons": 491,
   "traded_players": 3,
   "match_rate": 1.0,
   "matched_by": {
-    "name": 483,
+    "name": 484,
     "suffix": 6,
     "override": 1
   },

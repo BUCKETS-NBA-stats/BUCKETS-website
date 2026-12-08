@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-07T09:00:15.630926+00:00",
+  "generated_at_utc": "2026-12-08T09:00:55.443857+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "assets/data/raw/2026-27/regular",
@@ -7,7 +7,7 @@
     {
       "id": "nba_pbpstats",
       "path": "assets/data/raw/2026-27/regular/nba_pbpstats.parquet",
-      "rows": 490,
+      "rows": 491,
       "cols": 243,
       "ok": true,
       "error": null

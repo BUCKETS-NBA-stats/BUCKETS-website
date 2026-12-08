@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-07T09:00:31.246006+00:00",
+  "generated_at_utc": "2026-12-08T09:04:54.600960+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -7,11 +7,11 @@
     {
       "source_prefix": "nba_pass__",
       "missing_player_ids": [
-        1643640
+        1643548
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1643640
+        1643548
       ],
       "carried_forward_count": 0,
       "missing_count": 1
@@ -25,7 +25,6 @@
         203903,
         203937,
         203991,
-        203994,
         1626172,
         1627742,
         1627747,
@@ -41,6 +40,7 @@
         1629622,
         1629645,
         1629651,
+        1630164,
         1630192,
         1630208,
         1630256,
@@ -147,6 +147,7 @@
         1643538,
         1643542,
         1643547,
+        1643548,
         1643551,
         1643552,
         1643555,
@@ -166,7 +167,9 @@
         1643738,
         1643813
       ],
-      "carried_forward_player_ids": [],
+      "carried_forward_player_ids": [
+        1630164
+      ],
       "not_found_in_prev_player_ids": [
         201144,
         201599,
@@ -174,7 +177,6 @@
         203903,
         203937,
         203991,
-        203994,
         1626172,
         1627742,
         1627747,
@@ -296,6 +298,7 @@
         1643538,
         1643542,
         1643547,
+        1643548,
         1643551,
         1643552,
         1643555,
@@ -315,17 +318,17 @@
         1643738,
         1643813
       ],
-      "carried_forward_count": 0,
-      "missing_count": 146
+      "carried_forward_count": 1,
+      "missing_count": 147
     },
     {
       "source_prefix": "pbp__",
       "missing_player_ids": [
-        1643640
+        1643548
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1643640
+        1643548
       ],
       "carried_forward_count": 0,
       "missing_count": 1
@@ -333,8 +336,8 @@
   ],
   "impacted_players": [
     {
-      "PLAYER_ID": 1643640,
-      "Player": "Ernest Udeh Jr."
+      "PLAYER_ID": 1643548,
+      "Player": "Tyler Bilodeau"
     }
   ],
   "pbp_unmatched_names": [],
