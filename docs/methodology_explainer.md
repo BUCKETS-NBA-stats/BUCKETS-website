@@ -6,22 +6,78 @@ Numbers are from 2025-26 unless noted.
 
 ## Overview
 
-BUCKETS measures how well NBA players create offensive advantages and help their teams cash them in. It's driven by two principles:
+BUCKETS measures how well NBA players create offensive advantages and help their teams cash them in.
+
+We built it based on two key principles that we didn't see reflected in any other public stats:
 
 - **Measure scoring and passing together.** Once a player has created an advantage, the best way to cash it in may be to shoot or to pass, depending on how the defense reacts. The best offensive players blend both. To account for this, we must measure scoring and passing in the same units, against the same baselines, and add them together.
 - **Measure every advantage against what would have happened otherwise.** The natural flow of a game produces some good shot chances and some poor ones, so scoring 1.0 points per play is very good in some situations and poor in others. To measure the advantage a player created on a given play, we have to estimate what would have happened instead with a random player in their place.
 
-**How the numbers are built.** For every play a player finishes or sets up, we build a baseline. The baseline is our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role. Points created (PC) are the points a player scored or set up. Relative points created (rPC) is the difference between those points and that baseline, summed up across all plays:
+**How the numbers are built.** For every play a player finishes or sets up, we build a baseline: our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role. That gives four core stats:
 
-```
-rPC = plays × (net points per play − baseline points per play)
-```
+- **Plays: volume.** The possessions he used trying to score or set up a teammate: his shots, free-throw trips and turnovers, plus his passes that led right to a shot or free throws, and his bad-pass turnovers. **Creation usage** is his plays per 100 possessions while he's on the court.
+- **PC (points created): production.** The points from those plays: every point he scored, free throws included, plus the points his teammates scored right after his passes.
+- **rPC (relative points created): value added.** His points created minus the baseline, accounting for turnovers and teammate shooting luck.
+- **rORTG (relative offensive rating): efficiency.** rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation.
 
-We add up rPC across all of a player's plays, scoring and passing, for Total rPC, and show it per game, per 36 minutes and per 75 possessions. rORTG is rPC per 100 plays — you can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation.
+We can break these stats down in different ways:
+
+- by game, per minute (usually per 36), or per possession (usually per 75)
+- by context: on ball, off ball, and transition. We can further subdivide off ball into situations like crashing or spacing.
+- by component: scoring vs playmaking.
 
 ---
 
-## Approach
+## What these stats are useful for
+
+### Understand players' roles and effectiveness
+
+The stats we usually look at can make two very different players look alike. In 2017-18, Anthony Davis averaged 28.1 points and 2.3 assists for New Orleans on 61% true shooting. In 2018-19, Kawhi Leonard averaged 26.6 points and 3.3 assists for Toronto on 61% true shooting.
+
+Watch them play, though, and you see two different jobs. Leonard created most of his offense himself, with the ball in his hands against a set defense. Davis got much of his without the ball: rolling to the rim after a screen, cutting and cleaning up misses.
+
+Our stats show that difference. Both added a lot of value, but in different places:
+
+| | Davis, 2017-18 | Leonard, 2018-19 |
+|---|---|---|
+| Creation usage | 38.0% | 43.2% |
+| PC per 75 | 32.4 | 35.6 |
+| **rPC per 75** | **+3.00** | **+3.65** |
+| On-ball rPC per 75 | +0.61 | +2.04 |
+| Off-ball rPC per 75 | +1.64 | +0.55 |
+| Transition rPC per 75 | +0.75 | +1.07 |
+| rORTG | +10.5 | +11.3 |
+
+In our stats you can see that, despite scoring less, Leonard contributed a bit more offense than Davis when you include playmaking. We can also see the difference in where they drove their value between on ball and off ball.
+
+You can explore more players on our [Player overview](player.html) page.
+
+### Analyze how team offenses fit together
+
+Looking across a team's players shows who fills which roles and how well the pieces fit. Take the [2016-17 Houston Rockets](team.html?team=HOU&season=2016-17):
+
+- The offense ran through James Harden. He used 39.8 on-ball plays per 75 possessions, nearly two-thirds of a team's on-ball load, and added +4.34 per 75 on them, second in the league behind Chris Paul.
+- Lou Williams gave them a second on-ball scorer: +2.74 per 75 on the ball, at +13.3 rORTG.
+- Around them were players who added value off the ball. Ryan Anderson spaced the floor (+1.01 per 75 in Off-ball: Space, at +17.1 rORTG). Eric Gordon and Patrick Beverley added a little as spacers (+0.38 and +0.40) and as secondary creators (+0.30 and +0.73 on-ball).
+- Clint Capela and Montrezl Harrell finished at the rim on cuts and putbacks (Off-ball: Crash, +1.24 and +1.38 per 75), and Nene as a roller (Off-ball: Partner, +1.22).
+
+You can explore more on our [Team overview](team.html) page.
+
+### See where players stand in the league
+
+In 2025-26, Nikola Jokic added the most value overall (+7.46 rPC per game), and Shai Gilgeous-Alexander the most on the ball (+5.49 per game). See the [League summary](league.html).
+
+### Compare players across seasons
+
+These stats aren't the final word on offense. But the players with the highest regular-season peaks since 2013-14 (the average of their five best seasons of rPC per game) are a who's who of the best offensive players of the era: Stephen Curry, Nikola Jokic, Chris Paul, LeBron James, Kevin Durant, James Harden and Damian Lillard. See [All-time peaks](all%20time%20peaks.html).
+
+### Do deeper research
+
+Our [All-time leaders](leaders.html) page ranks every player-season since 2013-14 by any of our stats, per game, per 36 minutes or per 75 possessions. That can turn up patterns worth digging into on film.
+
+---
+
+## How the stats are calculated
 
 ### Measure scoring and passing together
 
