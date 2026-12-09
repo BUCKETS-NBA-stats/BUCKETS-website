@@ -1,0 +1,19 @@
+{
+  "generated_at_utc": "2026-12-08T16:58:39.602689+00:00",
+  "season": "2022-23",
+  "season_type": "Regular Season",
+  "ok": true,
+  "source": "basketball-reference.com (Sports Reference LLC)",
+  "rows": 680,
+  "player_seasons": 539,
+  "match_rate": 1.0,
+  "matched_by": {
+    "name": 531,
+    "alias": 5,
+    "suffix": 3
+  },
+  "rows_share_sum_off": 11,
+  "unmatched": [],
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2022-23/regular/bbref_shooting.parquet"
+}

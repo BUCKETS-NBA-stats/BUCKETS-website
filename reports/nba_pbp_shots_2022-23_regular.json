@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-09T17:13:49.768494+00:00",
+  "season": "2022-23",
+  "season_type": "Regular Season",
+  "source": "live",
+  "ok": true,
+  "games": 1230,
+  "games_fetched": 1230,
+  "fetched_this_run": 0,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 217221,
+  "fga_match_rate": 0.9854,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 9e-06,
+  "assisted_share_of_makes": 0.6031,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 135347,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2022-23/regular/nba_pbp_shots.parquet"
+}

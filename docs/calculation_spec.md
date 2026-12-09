@@ -102,9 +102,7 @@ Source: `docs/2026-12-03_baseline_refinement_plan.md`, steps 3 and 5. Code: `scr
 | Name | Value | Description |
 |------|-------|-------------|
 | EXP_RATIO_FLOOR | 0.05 | Lowest expected volume, as a multiple of the league rate |
-| MISSING_MIN_EXPECTED | 20 | A missing play-type row with this many expected plays or more may be a data gap (see Phase 1) |
-| COVERAGE_MIN_POSS | 600 | Players used for the season's median play-type coverage |
-| COVERAGE_MIN_PLAYERS | 50 | Below this many such players (early season), the median uses every player with possessions |
+| POSITION_MIN_POSS | 600 | Players with this many possessions and no position index are reported |
 
 ### Computed parameters (derived during pipeline execution)
 
@@ -149,6 +147,16 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Key columns:** PLAYER_ID, % of minutes at PG / SG / SF / PF / C, position_index = `1*PG% + 2*SG% + 3*SF% + 4*PF% + 5*C%`
 **Provides:** Position index for expected volume (the combined row for traded players). Read from `assets/data/raw/{season}/{type}/bbref_positions.parquet`; build_season fails if the file is missing.
 
+### Shot zones
+**Source:** Basketball-Reference shooting page (`scripts/ingest/bbref_shooting.py`, `/leagues/NBA_{year}_shooting.html`), one request per season, all seasons
+**Key columns:** PLAYER_ID, share of FGA and FG% from 0-3 ft, 3-10 ft, 10-16 ft, 16 ft to the 3-point line, and 3PT (the combined row for traded players); also % of 2s and 3s assisted and average shot distance
+**Provides:** Each player's real shot zones, for the "Total" zone columns and the zone split by context. Staged with the prefix `bbref_sh__`. The page gives shares, not counts; we multiply by his NBA.com FGA. In 2021-22 and 2022-23 about 1-2% of shots have no distance, so shares sum to about 0.985; we rescale them to 1. Players are matched to PLAYER_IDs the same way as for positions. If the file is missing, players carry forward from the previous staging snapshot.
+
+### Shot kinds (tracking)
+**Source:** NBA.com `LeagueDashPlayerPtShot` (`scripts/ingest/nba_tracking_shots.py`), one call each for catch-and-shoot, pull-ups and shots inside 10 ft, all seasons
+**Key columns:** PLAYER_ID, 2PA, 2PM, 3PA, 3PM for each kind (`cs_`, `pu_`, `lt10_`)
+**Provides:** Each player's catch-and-shoot and pull-up twos and threes, for the zone split by context. Written to `nba_tracking_shot_kinds.parquet`, staged with the prefix `nba_trk__`. The three kinds cover about 99% of FGA and 99.7% of 3PA. The same script still writes the league totals used by `compute_pct_ast_pts.py`.
+
 ### Shot quality (xFG)
 **Source:** NBA.com, from 2025-26 on (`scripts/ingest/nba_shot_quality.py`): per game, the shot log (`stats.nba.com/stats/shotqualityshotlog`) joined on event number to the live play-by-play (`cdn.nba.com/static/json/liveData/playbyplay/`)
 **Key columns:** one row per field-goal attempt: shooter, xFG, made, 2pt/3pt, assister (`assist_id`, made shots only), play-by-play shot descriptor
@@ -169,11 +177,26 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Playtypes:** Isolation, PNRBH, Post-UP, Roll and Pop, Spot-Up, Handoffs, Open Rim, Off-Screen, Putbacks, Misc, Transition
 **Shared columns:** Player, Team, GP, Poss, PPP, PTS, FGM, FGA, FG%, eFG%, FT Freq%, TOV Freq%, SF Freq%, And One Freq%, Score Freq%, Percentile
 
-**Team totals and games per team (ingest).** `nba_playtypes.py` also writes `nba_playtypes_team.parquet` (team totals per play type) and `nba_player_team_games.parquet` (each player's games and minutes per team, the date of his first game there, and the team's games), from NBA.com's game log.
+**Whole counts from NBA.com's rates (staging).** NBA.com gives FGM, FGA and eFG% per play type but not 3PM. Since eFG% = (FGM + 0.5 × 3PM) / FGA, 3PM = 2 × (eFG% × FGA − FGM), rounded to a whole make and kept between 0 and FGM. eFG% has 3 decimals, so this is within one make for almost every row. Turnovers = TOV Freq% × Poss, rounded to a whole turnover. These are the only places we round: both recover a real whole count from a rounded rate. Estimates are kept as decimals.
 
-**Traded players' missing team stints (staging).** From 2024-25 on, in some play types NBA.com returns only a traded player's first-team row (spot-up and transition; cut, putbacks and misc; roll and pop in 2025-26). A play type counts as one-team when under 20% of traded players with a row have rows for more than one team (29-85% in every play type through 2023-24). If he had under 10 plays for his first team, he has no row at all. For each team he has no row for, `estimate_missing_stints` averages two estimates: (A) his counts per game in the rows NBA.com has × his games for that team, and (B) the team's total minus the players NBA.com lists, less the normal leftover from players under 10 plays (`NORMAL_LEFTOVER`, median of 2016-17 to 2022-23), split among the team's missing players in proportion to A. A player with no row gets B alone, split by his minutes × the league's plays per minute, and only if his first stint was too short to reach 10 plays. Only stints expected to reach 10 plays are estimated. Rates come from his biggest row (league average with no row). Backtest on seasons with complete rows (`playtype_games_check.py --backtest`): a typical stint is off by 27-33%; totals are 0.89-1.01 of the real rows. Each player's share of estimated play-type plays goes to `nba_pt__EST_SHARE` and the season CSV's "Estimated play-type share"; the website marks those players with a dagger.
+**Team totals, games and box score per team (ingest).** `nba_playtypes.py` also writes `nba_playtypes_team.parquet` (team totals per play type), `nba_player_team_games.parquet` (each player's games, minutes and box score per team, the date of his first game there, and the team's games, from NBA.com's game log) and `nba_playtypes_last_seen.parquet` (every row NBA.com has listed this season, as last listed).
 
-**Games missing from NBA.com's data (staging).** Since 2025-26 each team has play-type data for 77-80 of its 82 games. A team's coverage is its play-type GP / its games. For each player × play type, `scale_playtypes_to_games` multiplies Poss, PTS, FGM and FGA by his games / his games in the data (games with each team he has a row for × that team's coverage). NBA.com's GP on a player's row counts only games in which he had a play-type possession, so we don't use it. Rates are unchanged. Checked in `scripts/analysis/playtype_games_check.py`.
+**Free throws by kind (ingest).** `nba_pbp_shots.py` also writes `nba_pbp_special_ft.parquet`: each player's technical, flagrant, away-from-play, clear-path and transition take-foul free throws per team (attempts, makes, trips), read from the play-by-play. A free throw the feed doesn't label takes the kind of the last non-technical foul before it. Technical free throws are in no play type: in a per-player check (players listed in all 11 play types, 2013-14 to 2024-25) each made technical adds 1.07 points to the gap between box-score and play-type points, against 0.33 for flagrant, 0.37 for away-from-play, 0.69 for clear-path and 0.72 for take-foul free throws, which NBA.com's play types already hold in part. FILL_FT_OUTSIDE (technical) lists the kinds treated as outside the play types.
+
+**Filling the play types NBA.com doesn't list (staging, `scripts/stage/fill_playtypes.py`).** NBA.com lists a player's play type only when he has 10 or more plays; from 2024-25 on it often lists only a traded player's first team in some play types; and it sometimes drops a row it listed earlier. Staging fills every player × team × play type so that each player's play types add up to his box score with that team:
+
+1. **Games missing from NBA.com's data.** Since 2025-26 each team has play-type data for 77-80 of its 82 games. Each team's play-type totals and its players' listed rows are multiplied by the team's games / its games in the play-type data.
+2. **Rows dropped since an earlier day.** A row NBA.com listed earlier this season and doesn't list today keeps its last listed numbers (`nba_playtypes_last_seen.parquet`). For 2025-26 these come from the daily staging copies in git (January 11-14 and March 29 - April 12); earlier seasons have none.
+3. **The grid.** For each team, the rows are its players and the columns the 11 play types; the cells are the plays NBA.com doesn't list.
+   - Column totals: the team's play-type total minus the rows listed or kept.
+   - Row totals: his box score with the team minus his listed or kept rows. Plays aren't in the box score, so his plays are FGA + 0.44 × FTA + TOV. Free throws in no play type (FILL_FT_OUTSIDE) come off his points and free throws first.
+   - Each cell starts at his expected plays: rate × his possessions with the team (his PBPStats possessions split by minutes). Rate = (his plays + K × position rate) / (his possessions + K), from his earlier seasons' filled tables and, for a traded player, this season's rows for his other teams. Earlier seasons used (FILL_HISTORY_SEASONS): last season only for ISO, PnR Ball Handler, Roll/Pop, Post-Up, Handoff and Off-Screen; the last three (weights 1, 0.7 and 0.5) for Spot-Up, Cut, Putbacks, Misc and Transition, where three seasons predict better than one by more than 0.3%. Position rate = the FILL_POSITION_COEFS cubic at his position index × the season's league rate (EXP_VOLUME_COEFS for the off-ball play types, putbacks and transition; the on-ball play types fitted the same way). K = FILL_PADDING_POSS, chosen the way PADDING_VOLUME was: predict each player's rate from earlier seasons, RMSE across players with 600+ possessions in both seasons (each counted once), and the least K within 0.3% of the best (`scripts/analysis/fill_expected_rates.py`, `docs/fill_padding_results.md`). A player with no earlier seasons gets the position rate.
+   - Minimums from the play-by-play (`nba_pbp_shots.parquet`), in attempts, turned into plays at the team's unlisted attempts per play and never above his attempts: Putbacks ≥ his tip and putback shots; Transition ≥ his shots tagged fast break (2019-20 on) or running (2015-16 on) that aren't putbacks; Cut + Off-Screen + Roll/Pop ≥ his cutting shots (2015-16 on).
+   - The cells are scaled to the row and column totals in turn until both match. A cell stays at 10 plays or under (NBA.com lists every player with 10 or more). When the totals can't be met that way, the rest goes to the cells expected furthest above 10 (by expected plays, if none in his row is).
+   - FGA, FGM, 3PM, points and turnovers are each their own grid, starting from the filled plays × the team's unlisted rate per play in that play type. In a filled cell, attempts stay at or below plays, points at or below 3 per play, turnovers at or below plays, makes at or below attempts and 3PM at or below makes.
+4. **The rest of the box score.** Team play-type totals hold a little less than the box score (about 99.8% of FGA), so each player's remainder in each stat is spread over all his play types in proportion (makes only where there's room under attempts).
+
+Outputs: `staging/{season}__{type}__playtypes.parquet`, one row per player × team × play type with SOURCE listed (NBA.com today), kept or filled; and per player in the staging file, summed over teams, `nba_pt_{slug}__POSS, PTS, FGA, FGM, FG3M, TOV, PPP, TOV_POSS_PCT, LISTED`, `nba_ft__OUTSIDE_FTM` (made free throws in no play type) and `nba_pt__EST_SHARE`: his plays given above 10 in the grid / his play-type plays (a traded player's missing stint, or a row NBA.com dropped). The season CSV carries it as "Estimated play-type share"; the website marks players above 10%. Each season's expected rates use only that season and earlier ones, so seasons are built in order.
 
 ---
 
@@ -183,15 +206,32 @@ These depend on the data and are computed at specific points in the pipeline. Li
 
 **One function, called 10 times** — once for each non-Transition playtype.
 
-**Inputs per playtype:** Playtype raw data, ScoringShareOfTOV (joined on Player), on-ball averages (OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP), CTG_TOV_PENALTY
+**Inputs per playtype:** Playtype raw data, ScoringShareOfTOV (joined on Player), NONPASS_TOV_SHARE, on-ball averages (OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP), CTG_TOV_PENALTY
 
 **Per-player calculations (dependency order):**
 
 | Name | Formula | Description |
 |------|---------|-------------|
-| TOV Total | `round(TOV_Freq_Pct / 100 * Poss, 0)` | Total turnovers |
-| Scoring TOVs | `round(TOV Total * ScoringShareOfTOV, 0)` | Scoring-attributed turnovers |
+| TOV Total | Staging `nba_pt_{slug}__TOV` | Total turnovers |
+| Scoring TOVs | His half-court non-pass turnovers spread over his play types (below) | Scoring-attributed turnovers |
 | Scoring Plays | `Poss - TOV Total + Scoring TOVs` | Scoring possessions incl. scoring turnovers |
+
+**Scoring TOVs by play type.** NBA.com files a play by how the possession started for him, not by what he did with the ball, so its play-type turnovers include bad passes: a bad pass after catching a handoff is a handoff turnover. PBPStats tells us how many of his turnovers were bad passes, but not in which play types. Every bad pass counts as passing (On-ball in the half court), so the Scoring TOVs of the 10 half-court play types must add up to his half-court non-pass turnovers:
+
+```
+total           = ScoringShareOfTOV * SUM(TOV Total over the 10 play types)
+Scoring TOVs[t] = total * NONPASS_TOV_SHARE[t] * TOV Total[t] / SUM(NONPASS_TOV_SHARE * TOV Total)
+```
+
+- NONPASS_TOV_SHARE (config.py) is the share of each play type's turnovers that are not bad passes. We fitted it on 2013-14 to 2025-26 player-seasons with 40+ turnovers: for each player, his play-type turnovers times these shares should add up as closely as possible to his non-pass turnovers from PBPStats (scaled to his play-type turnovers, since NBA.com's play types hold about 97% of all turnovers). Shares are kept between 0 and 1 (`scripts/analysis/fit_tov_nonpass_share.py`, results in `docs/tov_nonpass_share_results.md`).
+
+| ISO | PNRBH | Post-Up | Misc | Roll and Pop | Handoff | Spot-Up | Off-Screen | Cut | Putbacks |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.94 | 0.25 | 0.76 | 0.41 | 0.88 | 0.64 | 0.71 | 0.58 | 1.00 | 1.00 |
+
+- These shares predict a player's non-pass share of his play-type turnovers with an error of 0.09, against 0.13 for one league share (0.51) for every play type. Fits on single seasons are noisy for the smaller play types (Handoff, Off-Screen), so we use the pooled fit; 2013-14 to 2018-19 and 2019-20 to 2025-26 agree within 0.05 except Off-Screen (0.53 vs 0.70).
+- A play type never gets more Scoring TOVs than its TOV Total; the excess goes to his other play types in the same proportions. Rounding keeps each player's sum equal to `total`.
+- Example, Stephen Curry 2024-25: 200 turnovers, 140 bad passes (ScoringShareOfTOV 0.30). His half-court play types hold 155 turnovers, so total = 46 (0.30 × 155 = 46.5, rounded to even). With his one share for every play type, On-ball got 27 and Off-ball 20; by play type it is 20 On-ball (ISO 6, PNRBH 9, Misc 5) and 26 Off-ball (Handoff 9, Off-Screen 8, Spot-Up 3, Cut 3, Roll and Pop 2, Putbacks 1).
 
 **Per-playtype aggregates (computed after Scoring Plays for all players):**
 
@@ -227,14 +267,9 @@ p = (PTS + CTG_TOV_PENALTY · Scoring TOVs) / n, net_avg = the play type's net a
 | Step | Formula |
 |------|---------|
 | Ratio | EXP_VOLUME_COEFS cubic at his position index, floored at EXP_RATIO_FLOOR; 1.0 when he has no position index |
-| Used possessions | `FGA + 0.44 * FTA + TOV` (NBA.com box score) |
-| Recorded possessions | Sum of Poss over his 11 play-type rows |
-| Coverage | `(Recorded / Used) / season median(Recorded / Used)`, capped at 1; median over players with Poss ≥ COVERAGE_MIN_POSS. Expected plays only count possessions the play-type data records (mostly matters for traded players with partial rows). |
-| E | `Ratio * Possessions * Coverage`, rescaled per play type so the season's E adds up to its actual plays |
+| E | `Ratio * Possessions`, rescaled per play type so the season's E adds up to its actual plays |
 
-Players covered: everyone with a row in at least one of the seven play types. Transition plays are scoring + playmaking plays (Transition Total Plays).
-
-**Missing rows.** NBA.com drops a player's row for a play type under 10 possessions, so a missing row counts as zero plays and carries the deduction for E (a zero-play row is added). The row is treated as unknown instead, with no expected plays and no deduction, when E ≥ MISSING_MIN_EXPECTED and his unrecorded possessions (Used − Recorded) are at least E: the plays probably happened and NBA.com lost the row (common in 2023-24, and for traded players in later seasons). E is then recomputed without unknown rows so the totals still match.
+Players covered: everyone with plays in staging. Every player has every play type (NBA.com's rows, kept or filled: see "Filling the play types NBA.com doesn't list"), so his volume is measured from his estimated plays where NBA.com lists none. Transition plays are scoring + playmaking plays (Transition Total Plays).
 
 **Outputs used downstream:** PTS, Scoring Plays, PAB, Scoring TOVs — per player per playtype.
 
@@ -250,8 +285,8 @@ First pass of Transition. Computes scoring columns and aggregates needed by Phas
 
 | Name | Formula | Description |
 |------|---------|-------------|
-| TOV Total | `round(TOV_Freq_Pct / 100 * Poss, 0)` | Total turnovers |
-| Scoring TOVs | `round(TOV Total * ScoringShareOfTOV, 0)` | Scoring-attributed turnovers |
+| TOV Total | Staging `nba_pt_transition__TOV` | Total turnovers |
+| Scoring TOVs | `TOV Total * ScoringShareOfTOV` | Scoring-attributed turnovers |
 | Transition Playmaking TOVs | `TOV Total - Scoring TOVs` | Turnovers attributed to playmaking |
 | Possessions Played | `[from General PBP OffPoss]` | Total offensive possessions |
 | Scoring Plays | `Poss - TOV Total + Scoring TOVs` | Scoring possessions incl. scoring turnovers |
@@ -404,8 +439,6 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 
 `tr_pc` is the true total transition rPC (scoring + playmaking), parallel to how `ob_pc` combines on-ball scoring and playmaking.
 
-A player with no Transition row who counts as zero plays (see Phase 1, "Missing rows") gets a zero-play row: no scoring or playmaking plays, and rPC = `−0.80 · (lg_tr_avg_ppp + CTG_TOV_PENALTY · lg_tr_tov_rate − OB_NET_PPP) · E`, all in the scoring part.
-
 ---
 
 ### Phase 5: On-ball volume part
@@ -428,7 +461,7 @@ volume_part_total  = volume_part_per_75 * Possessions / 75
 
 `c` is the same amount per 75 possessions for every player, set each season so the volume part nets to zero across the league. The curve rises, so each extra play earns less credit than each missing play costs, and without `c` the total would be negative even though extra and missing plays balance (about +0.06 to +0.09 per 75).
 
-**Who gets one:** every player with possessions who appears in at least one category. A missing NBA.com on-ball row counts as zero plays (NBA.com drops rows under 10 possessions), so a player with no on-ball scoring row or passing plays still gets the charge for missing plays. As for off-ball, the missing on-ball rows are treated as unknown instead (no volume part) when his expected on-ball scoring plays (the equal share of on-ball scoring plays × Possessions ÷ 75) are at least MISSING_MIN_EXPECTED and his unrecorded possessions are at least that many. Players without pbpstats possessions get no volume part.
+**Who gets one:** every player with possessions who appears in at least one category. His on-ball plays include play types NBA.com doesn't list for him, filled in staging. Players without pbpstats possessions get no volume part.
 
 **Split:** between on-ball scoring and on-ball playmaking by his share of on-ball plays (scoring plays ÷ on-ball plays; the league share when he has none).
 
@@ -453,15 +486,15 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Possessions | General PBP → OffPoss |
 | Years experience | BBI stuff |
 
-**Has data? flags** (boolean, from checking player existence in each source). Individual play-type flags (ISO, Spot-Up, …) are true only for a real NBA.com row. Off-ball categories and Transition also count zero-play rows, so a player with a missing row shows the category with zero plays and the volume deduction.
+**Has data? flags** (boolean, from checking player existence in each source). Individual play-type flags (ISO, Spot-Up, …) are true only for a row NBA.com listed (today or an earlier day). Categories count filled play types too, so every player in the game log has them.
 
 | Flag | True if player exists in… |
 |------|---------------------------|
 | On-ball | any of ISO, PNRBH, Post-UP, Misc, or half-court passing plays > 0, or an on-ball volume part (Phase 5) |
-| Off-ball: Partner | any of Roll&Pop, Handoffs (including zero-play rows) |
-| Off-ball: Space | any of Spot-Up, Off-Screen (including zero-play rows) |
-| Off-ball: Crash | any of Open Rim, Putbacks (including zero-play rows) |
-| Transition | Transition (including zero-play rows) |
+| Off-ball: Partner | any of Roll&Pop, Handoffs |
+| Off-ball: Space | any of Spot-Up, Off-Screen |
+| Off-ball: Crash | any of Open Rim, Putbacks |
+| Transition | Transition |
 | Passing | half-court or transition passing plays > 0 |
 | Any category | OR of all above |
 | All | AND of all above |
@@ -514,6 +547,59 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 | On-ball Scoring rPC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part |
 | On-ball Playmaking rPC | From Phase 3 (half-court portion) + playmaking part of the volume part |
 
+**Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball and Transition.
+
+| Column | Source |
+|--------|--------|
+| {context} Points | SUM(PTS) over the context's play types (free throws included). On-ball is his own scoring in ISO, PNRBH, Post-UP and Misc, plus his made free throws in no play type (technicals, `nba_ft__OUTSIDE_FTM`); points he set up are in Assists. Transition = transition PTS. His contexts add up to his box-score points. Free throws in no play type come from no play of his, so they aren't in PC or rPC |
+| On-ball Assists | His NBA.com assists × est. HC playmaking points / (est. HC + transition playmaking points). Points rather than plays, since assists are made shots and points track them more closely than passes that might lead to a shot. With no playmaking points, the league's half-court share |
+| Transition Assists | His assists − On-ball Assists |
+| {context} Turnovers | SUM(Scoring TOVs) over the context's play types (Phase 1a). On-ball adds his half-court bad-pass turnovers (`hc_playmaking_tovs`); Transition is NBA.com's transition turnovers (`tov_total`, passes included) |
+| {context} eFG% | (SUM(FGM) + 0.5 × SUM(3PM)) / SUM(FGA) over the context's play types |
+| Transition playmaking ratio | Transition playmaking plays / Transition Plays. On-ball playmaking ratio is est. HC playmaking plays / On-ball Plays |
+
+Assists split between On-ball and Transition are estimates; their sum is his real total. Each player's points, assists and turnovers over all contexts add up to his box score (staging fills the play types NBA.com doesn't list).
+
+**Shot zones by context** (`scripts/calculate/shot_zones.py`). Zones: 0-3 ft, 3-10 ft, 10-16 ft, 16 ft-3PT, 3PT. For each context and zone: `{context} {zone} shot share` (share of the context's FGA in that zone) and `{context} {zone} eFG%`. `Total {zone} shot share` and `Total {zone} eFG%` are his real numbers from Basketball-Reference (eFG% = FG% for twos, 1.5 × FG% for threes). The context columns are estimates: NBA.com doesn't say which play type each shot came from.
+
+We know, for each player, his FGA, FGM and 3PM in each play type; his FGA and FG% in each zone; and his catch-and-shoot and pull-up twos and threes. We start from a league-wide table of how each play type's shots usually split, an extension of the play-type table in `compute_pct_ast_pts.py` (docs/pct_ast_pts_in_pa_spec.md), and adjust each player's numbers until they match his own totals:
+
+| Play type | 0-3 | 3-10 | 10-16 | 16-3PT | Catch-and-shoot share of 2-pt jumpers | Catch-and-shoot share of 3s | Why |
+|---|---|---|---|---|---|---|---|
+| ISO | .35 | .25 | .20 | .20 | 0 | 0 | Drives, and pull-ups off the dribble |
+| PNRBH | .35 | .30 | .18 | .17 | 0 | 0 | Drives, floaters, pull-ups |
+| Post-UP | .35 | .40 | .20 | .05 | 0 | 0 | Hooks and short shots; some turnarounds |
+| Misc | .45 | .25 | .15 | .15 | 0 | 0 | Scrambles near the rim, late-clock shots |
+| Roll and Pop | .65 | .22 | .08 | .05 | .80 | .95 | Rollers finish at the rim; poppers catch and shoot |
+| Handoffs | .40 | .25 | .17 | .18 | .10 | .35 | Caught on the move: drives and pull-ups |
+| Spot-Up | .30 | .25 | .22 | .23 | .35 | .92 | Mostly catch-and-shoot threes; twos attack closeouts |
+| Off-Screen | .25 | .25 | .25 | .25 | .35 | .75 | Twos less often at the rim than Spot-Up; more pull-up threes |
+| Open Rim | .80 | .20 | 0 | 0 | – | – | Finishes at the rim |
+| Putbacks | .80 | .20 | 0 | 0 | – | – | Finishes at the rim |
+| Transition | .70 | .20 | .08 | .02 | .05 | .60 | Layups and dunks; pull-up jumpers; trailing threes |
+
+Zone shares are shares of the play type's two-point attempts; his 3PA per play type are worked out first. On-ball play types have no catch-and-shoot shots.
+
+1. **Threes.** We split his 3PM in each play type into catch-and-shoot and pull-up makes, starting from the table and adjusting until his catch-and-shoot and pull-up makes match his tracking totals. We then estimate his 3PA in each play type two ways:
+   - (a) those makes ÷ his own 3P% on each kind of three (the league's only where he has no attempts of that kind);
+   - (b) his FGA there − his 2PM there ÷ the 2P% we expect there: the table's zone mix at his zone FG%, times the play type's league factor (below).
+
+   Each can be off through luck (how many attempts a given number of makes takes: makes × (1 − p) / p²) and because the percentage it uses isn't exactly his in that play type. We blend them, each counting in proportion to 1 / its expected error squared, where expected error squared = luck + (makes / p² × TAU)², TAU = how far the real percentage typically sits from the one we use. We sized TAU from the data (`scripts/analysis/fit_shot_zone_blend.py`, results in `docs/shot_zone_blend_results.md`): over 28,647 player play types from 2013-14 to 2025-26, (a) and (b) disagree only about as much as luck predicts, once the league factor is in. TAU_3PCT = 0 (his catch-and-shoot or pull-up 3P% holds in each play type beyond luck) and TAU_2PCT = 0.022 (the expected 2P% is off by about 2 points). Open Rim and Putbacks use (a) only. 3PA can't be fewer than his 3PM or leave fewer twos than his 2PM, and over all play types they add up to his real 3PA. Each play type's 3PA is split into catch-and-shoot and pull-up to match his tracking 3PA by kind.
+
+   *League factor.* For each play type, the league's 2P% over the 2P% the table's zone mix gives at each player's zone FG% (2PA from (a)). It covers what the table gets wrong for the league and how a zone's FG% differs by play type: a cut at the rim goes in more often than a drive at the rim. 2024-25: ISO 0.83, PNRBH 0.93, Post-UP 0.95, Misc 0.72, Roll and Pop 0.91, Handoffs 0.87, Spot-Up 0.97, Off-Screen 0.85, Open Rim 1.00, Putbacks 0.87, Transition 1.06. Each moves by at most 0.12 across 2013-14 to 2025-26.
+   A player with threes but no 3PM in any play type gets his 3PA spread by each play type's league 3PM per FGA.
+2. **Twos.** His 2PA in each play type (FGA − 3PA) are spread across 0-3, 3-10, 10-16 and 16 ft-3PT, with the two mid-range zones split again into catch-and-shoot and pull-up. We start from the table and, for 30 rounds, scale in turn to his tracking split of catch-and-shoot vs pull-up two-point jumpers, to his real 2PA in each zone, and to his 2PA in each play type; then 30 more rounds without the catch-and-shoot split, ending on the play types. The catch-and-shoot split comes second because it can be impossible to meet: his tracking can show more catch-and-shoot twos than his off-ball play types hold. Zone totals are scaled to his play-type FGA first, because play types miss 1-4% of shots.
+3. **Makes.** 2PM are spread the same way, starting from his FG% in each zone (mid-range split by his catch-and-shoot vs pull-up 2P%) times the play type's league factor, and matching his 2PM by play type and by zone. No cell gets more makes than attempts. We cap each play type's FGM at its FGA and 3PM at its FGM first.
+4. **Contexts.** We add up the play types in each context.
+
+Each player's estimates add up to his real attempts in every zone, except where his play-type numbers can't hold them (for example, more threes than his play-type FGA minus his 2PM allow). That leaves 0.03-0.07% of the league's shots off their real zone, mostly for low-volume players; no player with 200+ play-type FGA is off by more than 2.4% of his shots. Shot shares are null when the context has no shots; eFG% is null when the zone has no shots. A zone with only a few estimated shots in a context can show an extreme eFG%.
+
+*Check (2025-26, `scripts/analysis/shot_zone_check.py`).* NBA.com's per-shot data names the assister on every make. For the 102 players with 100+ assisted and 100+ unassisted makes, we compared his estimated zone mix of makes in the assisted-type play types (Spot-Up, Off-Screen, Roll and Pop, Handoffs, Open Rim) with his real assisted makes, and his on-ball play types plus Putbacks with his real unassisted makes. The estimate puts 7.7% and 6.8% of makes in the wrong zone; giving every play type his overall zone mix puts 13.5% and 16.1% there. Across players, the estimated and real share in each zone correlate at 0.87-0.97. The real groups include transition shots, which our groups leave out, so part of the gap is not error.
+
+*How much the starting table matters (2025-26, `scripts/analysis/shot_zone_sensitivity.py`, results in `docs/shot_zone_sensitivity_results.md`).* We redid the estimate with 10 random tables (each two-point zone share times a random factor of typically ±30%, off-ball catch-and-shoot shares moved by up to ±0.15) and with a flat table (every play type but Open Rim and Putbacks starting from the same zone mix). With random tables, a median of 2-4% of a context's shots move to another zone (players with 100+ FGA in the context), and the check above ranges from 7.0% to 9.6% (assisted) and 7.1% to 10.4% (unassisted). The flat table moves 14% of Transition shots and 3-5% elsewhere; it does better on assisted makes (6.5%) and a little worse on unassisted (7.2%).
+
+*Tested and not used.* Placing each play type's twos by its 2P% (a play type with a higher 2P% keeps more shots in the zones he makes most often) did worse on the check: 9.1-11.1% of assisted makes misplaced, depending on how far we trusted each play type's 2P%. Stephen Curry 2025-26: his real assisted makes were 31 at 0-3 ft and 36 at 3-10 ft; the estimate gives 33 and 36, and 41 and 26 with placement by 2P%. Fitting the two-point zone shares to the per-shot data (`scripts/analysis/fit_shot_zone_table.py`, results in `docs/shot_zone_table_fit.md`; fast break attempts vs Transition, assisted makes vs the assisted-type play types, unassisted makes vs the rest; fit on 2025-26, tested on 2026-27 with players at 25+ makes in a group) does slightly better on 2026-27 than the table above: 7.7% vs 8.2% of assisted makes misplaced, 9.3% vs 9.4% of unassisted, 14.9% vs 15.5% of fast-break shots. We don't use it: the per-shot data shows only the three groups, not play types, so very different tables score about the same (two runs put 32% and 41% of Roll and Pop twos at 0-3 ft), and some fitted shares don't fit how the plays work (53% of Post-UP twos at 10-16 ft, 14% at 3-10 ft). NBA.com's fast-break tag also covers only about 60% of Transition shots (22,800 of 38,400 in 2025-26), the most rim-heavy ones.
+
 **The /g, /36, /75, rORTG pattern** — applied to every metric group:
 
 ```python
@@ -533,7 +619,10 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
 
 ```
  0.  bbref_positions.py — Basketball-Reference positions (raw ingest)
+    bbref_shooting.py — Basketball-Reference shot zones (raw ingest)
+    nba_tracking_shots.py — NBA.com league shot totals and each player's catch-and-shoot / pull-up / inside-10-ft shots (raw ingest)
     nba_shot_quality.py — NBA.com per-shot xFG with assisters (raw ingest; seasons from XFG_FIRST_SEASON on)
+    nba_pbp_shots.py — NBA.com play-by-play shots and free throws by kind (raw ingest; feeds the play-type fill in staging)
     compute_pct_ast_pts.py — compute PCT_AST_PTS_IN_PA (runs after staging validation, before build_season.py)
  1.  Load raw data
  2.  Phase 1a:  Standard playtype scoring — partial
@@ -545,11 +634,11 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
  6.  Compute OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP
  7.  HC Playmaking PAB (against the on-ball average)
  8.  Expected plays for the off-ball play types, putbacks and transition (needs Phase 3b's transition playmaking plays)
- 9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB; zero-play rows for missing off-ball rows;
+ 9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB;
                shot quality from passers spread across play types, from XFG_FIRST_SEASON on)
-10.  Phase 4:   Transition playmaking (volume-credit baseline; zero-play rows for missing transition rows)
+10.  Phase 4:   Transition playmaking (volume-credit baseline)
 11.  Phase 5:   On-ball volume part (inside Phase 6)
-12.  Phase 6:   Assemble final output
+12.  Phase 6:   Assemble final output (box-score stats and shot zones by context: shot_zones.py)
 ```
 
 ## Validation

@@ -75,9 +75,75 @@ EXP_VOLUME_COEFS = {
     "transition": (-0.035677,  0.299962, -0.937901,  2.131304),
 }
 EXP_RATIO_FLOOR      = 0.05   # lowest expected volume, as a multiple of the league rate
-MISSING_MIN_EXPECTED = 20     # a missing row with this many expected plays or more may be a data gap
-COVERAGE_MIN_POSS    = 600    # players used for the season's median play-type coverage
-COVERAGE_MIN_PLAYERS = 50     # below this many, use every player with possessions (early season)
+POSITION_MIN_POSS    = 600    # players with fewer possessions and no position index aren't warned about
+
+# Filling play types NBA.com doesn't list (scripts/stage/fill_playtypes.py,
+# docs/filling_every_cell_plan.md 1a). Expected plays = his rate per possession, padded toward the
+# rate for his position: (his plays + K x position rate) / (his possessions + K), K = possessions below.
+# Position curves: EXP_VOLUME_COEFS for the off-ball play types, putbacks and transition; the on-ball
+# play types are fitted the same way on NBA.com plays (scripts/analysis/fill_expected_rates.py).
+# Fitted on 2013-14 to 2025-26 (scripts/analysis/fill_expected_rates.py, docs/fill_padding_results.md):
+# on-ball curves on players with 600+ possessions. Padding chosen the way PADDING_VOLUME was: predict each
+# player's rate from earlier seasons, RMSE across players with 600+ possessions in both seasons, the least
+# K within 0.3% of the best. Earlier seasons used: 1, or 3 (weights 1, 0.7, 0.5) where three beat one by
+# more than 0.3%.
+FILL_ONBALL_COEFS = {
+    "iso":           (-0.075517, 0.704014, -2.208745, 3.309012),
+    "prballhandler": (-0.039710, 0.486159, -2.335188, 4.484023),
+    "postup":        (-0.024451, 0.442970, -1.275974, 1.119251),
+    "misc":          ( 0.015772, 0.003763, -0.414623, 1.538184),
+}
+FILL_PADDING_POSS = {
+    "iso":           200,
+    "prballhandler": 400,
+    "prrollman":     1500,
+    "postup":        500,
+    "spotup":        1500,
+    "handoff":       1000,
+    "cut":           1250,
+    "offscreen":     600,
+    "offrebound":    1000,
+    "misc":          2000,
+    "transition":    1000,
+}
+FILL_HISTORY_SEASONS = {
+    "iso": 1, "prballhandler": 1, "prrollman": 1, "postup": 1, "spotup": 3, "handoff": 1,
+    "cut": 3, "offscreen": 1, "offrebound": 3, "misc": 3, "transition": 3,
+}
+FILL_HISTORY_WEIGHTS = (1.0, 0.7, 0.5)   # most recent season first
+# Free throws in no play type: they come off a player's box score before the fill, and count in his
+# On-ball points but not in points created (docs/filling_every_cell_plan.md, 1d).
+FILL_FT_OUTSIDE = ["technical"]
+
+
+def fill_config() -> dict:
+    """Settings for scripts/stage/fill_playtypes.py."""
+    return {
+        "FILL_POSITION_COEFS": {**EXP_VOLUME_COEFS, **FILL_ONBALL_COEFS},
+        "FILL_RATIO_FLOOR":    EXP_RATIO_FLOOR,
+        "FILL_PADDING_POSS":   FILL_PADDING_POSS,
+        "FILL_HISTORY_SEASONS": FILL_HISTORY_SEASONS,
+        "FILL_HISTORY_WEIGHTS": FILL_HISTORY_WEIGHTS,
+        "FILL_FT_OUTSIDE":     FILL_FT_OUTSIDE,
+    }
+
+# Share of each half-court play type's NBA.com turnovers that are not bad passes. NBA.com files a play by
+# how the possession started for him, so a bad pass after catching a handoff is a handoff turnover.
+# Used to spread a player's half-court non-pass turnovers over his play types (build_season.py).
+# Fitted on 2013-14 to 2025-26 player-seasons with 40+ turnovers, shares kept between 0 and 1
+# (scripts/analysis/fit_tov_nonpass_share.py; docs/tov_nonpass_share_results.md).
+NONPASS_TOV_SHARE = {
+    "iso":           0.94,
+    "prballhandler": 0.25,
+    "postup":        0.76,
+    "misc":          0.41,
+    "prrollman":     0.88,
+    "handoff":       0.64,
+    "spotup":        0.71,
+    "offscreen":     0.58,
+    "cut":           1.00,
+    "offrebound":    1.00,
+}
 
 
 def load_ctg_constants(ctg_json_path: str) -> dict:
@@ -139,9 +205,8 @@ def build_config(ctg_json_path: str) -> dict:
         "VOLUME_SHARE":         VOLUME_SHARE,
         "EXP_VOLUME_COEFS":     EXP_VOLUME_COEFS,
         "EXP_RATIO_FLOOR":      EXP_RATIO_FLOOR,
-        "MISSING_MIN_EXPECTED": MISSING_MIN_EXPECTED,
-        "COVERAGE_MIN_POSS":    COVERAGE_MIN_POSS,
-        "COVERAGE_MIN_PLAYERS": COVERAGE_MIN_PLAYERS,
+        "POSITION_MIN_POSS":    POSITION_MIN_POSS,
+        "FILL_FT_OUTSIDE":      FILL_FT_OUTSIDE,
         # Season-specific (CTG)
         **load_ctg_constants(ctg_json_path),
     }

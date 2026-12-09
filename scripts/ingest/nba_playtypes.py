@@ -83,11 +83,14 @@ def fetch_play_type(season: str, season_type: str, play_type: str, level: str = 
     return df
 
 
+BOX_COLS = ["FGA", "FGM", "FG3M", "FTA", "FTM", "TOV", "PTS"]
+
+
 def fetch_player_team_games(season: str, season_type: str) -> pd.DataFrame:
-    """Games (GP) and minutes (MIN) each player played for each team, the date of his first game
-    there, and the team's games (TEAM_GP). Staging uses these with the team totals to fill games missing from NBA.com's
-    play-type data and, from 2024-25 on, the play types where NBA.com returns only one team's row
-    for a traded player."""
+    """Games (GP), minutes (MIN) and box score (BOX_COLS) each player had with each team, the date of
+    his first game there, and the team's games (TEAM_GP). Staging uses these with the team totals to
+    fill games missing from NBA.com's play-type data and the plays NBA.com doesn't list for a player
+    (docs/filling_every_cell_plan.md, 1a): his box score with a team minus his listed rows there."""
     def _call() -> pd.DataFrame:
         return leaguegamelog.LeagueGameLog(
             season=season, season_type_all_star=season_type, player_or_team_abbreviation="P",
@@ -95,15 +98,38 @@ def fetch_player_team_games(season: str, season_type: str) -> pd.DataFrame:
 
     log = with_retries(_call, "NBA player game log", attempts=5)
     out = (log.groupby(["PLAYER_ID", "TEAM_ID", "TEAM_ABBREVIATION"], as_index=False)
-              .agg(GP=("GAME_ID", "nunique"), MIN=("MIN", "sum"), FIRST_GAME_DATE=("GAME_DATE", "min")))
+              .agg(GP=("GAME_ID", "nunique"), MIN=("MIN", "sum"), FIRST_GAME_DATE=("GAME_DATE", "min"),
+                   **{c: (c, "sum") for c in BOX_COLS}))
     out["TEAM_GP"] = out["TEAM_ID"].map(log.groupby("TEAM_ID")["GAME_ID"].nunique())
     return out
+
+
+ROW_KEY = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]
+
+
+def update_last_seen(df_today: pd.DataFrame, path: str, today: str) -> pd.DataFrame:
+    """
+    Every play-type row NBA.com has listed this season, as last listed. NBA.com sometimes lists a
+    player's play type one day and drops it later (Russell Westbrook's spot-up and transition rows,
+    April 2026); staging keeps the last listed numbers for a row missing today
+    (docs/filling_every_cell_plan.md, 1b). Columns: today's columns plus LAST_SEEN (date).
+    """
+    cur = df_today.assign(LAST_SEEN=today)
+    if os.path.exists(path):
+        prev = pd.read_parquet(path)
+        have = set(map(tuple, cur[ROW_KEY].to_numpy()))
+        gone = prev[[tuple(k) not in have for k in prev[ROW_KEY].to_numpy()]]
+        cur = pd.concat([cur, gone], ignore_index=True)
+    atomic_write_parquet(cur, path)
+    return cur
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", required=True, help='e.g. "2025-26"')
     parser.add_argument("--season-type", required=True, help='e.g. "Regular Season"')
+    parser.add_argument("--games-only", action="store_true",
+                        help="refresh only nba_player_team_games.parquet (one request)")
     args = parser.parse_args()
 
     season = args.season
@@ -113,6 +139,13 @@ def main() -> int:
     out_dir = os.path.join("assets", "data", "raw", season, season_type_slug)
     ensure_dir(out_dir)
     ensure_dir("reports")
+
+    if args.games_only:
+        df_games = fetch_player_team_games(season, season_type)
+        games_path = os.path.join(out_dir, "nba_player_team_games.parquet")
+        atomic_write_parquet(df_games, games_path)
+        print(f"[OK] Wrote nba_player_team_games: {games_path} ({df_games.shape[0]} rows)")
+        return 0
 
     frames = []
     for play_type in PLAY_TYPES:
@@ -126,6 +159,9 @@ def main() -> int:
     out_path = os.path.join(out_dir, "nba_playtypes.parquet")
     atomic_write_parquet(df_all, out_path)
     print(f"[OK] Wrote nba_playtypes: {out_path} ({df_all.shape[0]} rows, {df_all.shape[1]} cols)")
+    seen_path = os.path.join(out_dir, "nba_playtypes_last_seen.parquet")
+    seen = update_last_seen(df_all, seen_path, datetime.now(timezone.utc).date().isoformat())
+    print(f"[OK] Wrote nba_playtypes_last_seen: {seen_path} ({len(seen) - len(df_all)} rows not listed today)")
 
     df_team = pd.concat([fetch_play_type(season, season_type, pt, level="T") for pt in PLAY_TYPES],
                         ignore_index=True)

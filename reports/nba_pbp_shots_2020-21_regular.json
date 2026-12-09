@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-09T17:13:14.054572+00:00",
+  "season": "2020-21",
+  "season_type": "Regular Season",
+  "source": "live",
+  "ok": true,
+  "games": 1080,
+  "games_fetched": 1080,
+  "fetched_this_run": 0,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 190970,
+  "fga_match_rate": 0.9472,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 6.8e-05,
+  "assisted_share_of_makes": 0.6019,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 116396,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2020-21/regular/nba_pbp_shots.parquet"
+}

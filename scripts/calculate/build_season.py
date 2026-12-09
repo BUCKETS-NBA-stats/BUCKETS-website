@@ -2,17 +2,19 @@ import argparse
 import os
 import sys
 
+import numpy as np
 import pandas as pd
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from scripts.calculate.config import build_config
+from scripts.calculate.config import build_config, NONPASS_TOV_SHARE
 import scripts.calculate.volume_baseline as vb
 import scripts.calculate.onball_volume as ov
 import scripts.calculate.shot_quality as sq
 import scripts.calculate.passer_shooter_split as pss
+import scripts.calculate.shot_zones as sz
 
 # ── Playtype definitions ──────────────────────────────────────────────────────
 # 10 non-Transition playtypes processed in Phase 1.
@@ -69,6 +71,53 @@ def compute_scoring_share_of_tov(df: pd.DataFrame) -> pd.DataFrame:
     ratio = (tov - bad_pass - bad_oob) / tov
     df["ScoringShareOfTOV"] = ratio.where(tov > 0, 0.0).fillna(0.0)
 
+    return split_hc_scoring_tovs(df)
+
+
+def split_hc_scoring_tovs(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Spread each player's half-court non-pass turnovers over his half-court play types.
+
+    NBA.com files a play by how the possession started for him, so its play-type turnovers
+    include bad passes (a bad pass after catching a handoff is a handoff turnover). We know his
+    bad passes in total (PBPStats), not by play type.
+
+        T[t]  = his turnovers in each of the 10 half-court play types (staging, nba_pt_*__TOV)
+        total = ScoringShareOfTOV * SUM(T)                his half-court non-pass turnovers
+        scoring_tovs[t] = total * NONPASS_TOV_SHARE[t] * T[t] / SUM(NONPASS_TOV_SHARE * T),
+                          capped at T[t] (the excess goes to his other play types in the same
+                          proportions). Kept as decimals: this splits an estimate, so it isn't
+                          rounded (docs/filling_every_cell_plan.md, 1e).
+
+    Adds columns hc_scoring_tovs__{slug}, used by phase1a_playtype.
+    """
+    slugs = [p["slug"] for p in PLAYTYPES]
+    T = pd.DataFrame(
+        {s: df[f"nba_pt_{s}__TOV"] for s in slugs},
+        index=df.index,
+    ).fillna(0.0).to_numpy()
+    total = df["ScoringShareOfTOV"].to_numpy() * T.sum(axis=1)
+    weight = T * np.array([NONPASS_TOV_SHARE[s] for s in slugs])
+
+    alloc = np.zeros_like(T)
+    left = total.copy()
+    for _ in range(len(slugs)):
+        room = T - alloc
+        w = np.where(room > 0, weight, 0.0)
+        wsum = w.sum(axis=1)
+        # No weight left (shares of zero): spread by room left instead
+        w = np.where((wsum <= 0)[:, None], room, w)
+        wsum = w.sum(axis=1)
+        add = np.where(wsum[:, None] > 0, left[:, None] * w / np.where(wsum > 0, wsum, 1.0)[:, None], 0.0)
+        add = np.minimum(add, room)
+        alloc += add
+        left = total - alloc.sum(axis=1)
+        if (left <= 1e-9).all():
+            break
+
+    df = df.copy()
+    for j, s in enumerate(slugs):
+        df[f"hc_scoring_tovs__{s}"] = alloc[:, j]
     return df
 
 
@@ -78,12 +127,12 @@ def phase1a_playtype(df: pd.DataFrame, slug: str) -> pd.DataFrame:
     """
     Phase 1a for one non-Transition playtype.
 
-    Computes per-player, for players who have data for this playtype:
-        tov_total     = round(TOV_POSS_PCT * POSS, 0)
-        scoring_tovs  = round(tov_total * ScoringShareOfTOV, 0)
+    Computes per-player, for every player with plays in staging (NBA.com's rows, kept or filled:
+    scripts/stage/fill_playtypes.py):
+        tov_total     = his turnovers in this play type (nba_pt_{slug}__TOV)
+        scoring_tovs  = hc_scoring_tovs__{slug}   (split_hc_scoring_tovs)
         scoring_plays = POSS - tov_total + scoring_tovs
-
-    Note: TOV_POSS_PCT is stored as a decimal (0.102 = 10.2%); no /100 needed.
+        listed        = NBA.com listed the row (today or an earlier day), not filled
 
     This is Phase 1a only — xTOVs, TOV penalty, and PAB are deferred to Phase 1b,
     which runs after Lg Avg On-ball TOV rate is available from Phase 3a.
@@ -94,24 +143,26 @@ def phase1a_playtype(df: pd.DataFrame, slug: str) -> pd.DataFrame:
 
     Returns:
         DataFrame with columns:
-            PLAYER_ID, Player, poss, pts, tov_total, scoring_tovs, scoring_plays
-        Only rows where POSS is not null (player appeared in this playtype).
+            PLAYER_ID, Player, poss, pts, tov_total, scoring_tovs, scoring_plays, listed
+        Only rows where POSS is not null.
     """
     poss_col = f"nba_pt_{slug}__POSS"
     pts_col  = f"nba_pt_{slug}__PTS"
-    tov_col  = f"nba_pt_{slug}__TOV_POSS_PCT"
+    tov_col  = f"nba_pt_{slug}__TOV"
 
     mask = df[poss_col].notna()
-    sub  = df.loc[mask, ["PLAYER_ID", "Player", poss_col, pts_col, tov_col, "ScoringShareOfTOV"]].copy()
+    sc_col   = f"hc_scoring_tovs__{slug}"
+    sub  = df.loc[mask, ["PLAYER_ID", "Player", poss_col, pts_col, tov_col, sc_col]].copy()
 
-    sub["tov_total"]    = (sub[tov_col] * sub[poss_col]).round(0)
-    sub["scoring_tovs"] = (sub["tov_total"] * sub["ScoringShareOfTOV"]).round(0)
+    sub["tov_total"]    = sub[tov_col].astype(float)
+    sub["listed"]       = df.loc[mask, f"nba_pt_{slug}__LISTED"].fillna(False).astype(bool).to_numpy()
+    sub["scoring_tovs"] = sub[sc_col]
     sub["scoring_plays"] = sub[poss_col] - sub["tov_total"] + sub["scoring_tovs"]
 
     return (
         sub
         .rename(columns={poss_col: "poss", pts_col: "pts"})
-        .drop(columns=[tov_col, "ScoringShareOfTOV"])
+        .drop(columns=[tov_col, sc_col])
         .reset_index(drop=True)
     )
 
@@ -209,8 +260,8 @@ def phase2_transition(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict]:
     Phase 2: Transition Scoring + tab-level aggregates.
 
     Per-player (same TOV structure as Phase 1a):
-        tov_total                  = round(TOV_POSS_PCT * POSS, 0)
-        scoring_tovs               = round(tov_total * ScoringShareOfTOV, 0)
+        tov_total                  = his transition turnovers (nba_pt_transition__TOV)
+        scoring_tovs               = tov_total * ScoringShareOfTOV   (not rounded: an estimate)
         transition_playmaking_tovs = tov_total - scoring_tovs
         poss_played                = pbp__OffPoss  (total offensive possessions)
         scoring_plays              = POSS - tov_total + scoring_tovs
@@ -235,7 +286,7 @@ def phase2_transition(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict]:
     slug     = TRANSITION_SLUG
     poss_col = f"nba_pt_{slug}__POSS"
     pts_col  = f"nba_pt_{slug}__PTS"
-    tov_col  = f"nba_pt_{slug}__TOV_POSS_PCT"
+    tov_col  = f"nba_pt_{slug}__TOV"
 
     mask = df[poss_col].notna()
     sub  = df.loc[mask, [
@@ -243,8 +294,8 @@ def phase2_transition(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict]:
         "ScoringShareOfTOV", "pbp__OffPoss",
     ]].copy()
 
-    sub["tov_total"]    = (sub[tov_col] * sub[poss_col]).round(0)
-    sub["scoring_tovs"] = (sub["tov_total"] * sub["ScoringShareOfTOV"]).round(0)
+    sub["tov_total"]    = sub[tov_col].astype(float)
+    sub["scoring_tovs"] = sub["tov_total"] * sub["ScoringShareOfTOV"]
     sub["transition_playmaking_tovs"] = sub["tov_total"] - sub["scoring_tovs"]
     sub["scoring_plays"] = sub[poss_col] - sub["tov_total"] + sub["scoring_tovs"]
 
@@ -619,13 +670,11 @@ def phase4_transition(
         prf_baseline = (n - extra) * lg_tr_avg_ppp  + extra * OB_AVG_PPP
         xtov         = (n - extra) * lg_tr_tov_rate + extra * OB_TOV_RATE
     Baseline points and expected TOVs are split between scoring and playmaking by their plays.
-    Rows with zero_play = True (no NBA.com row, counted as zero plays) get no playmaking plays,
-    and their deduction sits in the scoring part.
     From XFG_FIRST_SEASON on, the scoring baseline also adds sq_adj: the quality of the transition
     shots his passers set up for him (passer_shooter_split.py).
 
     Args:
-        pt2:      Phase 2 per-player Transition DataFrame (with zero_play rows).
+        pt2:      Phase 2 per-player Transition DataFrame.
                   Required columns: PLAYER_ID, poss, pts, poss_played,
                   tov_total, scoring_tovs, transition_playmaking_tovs, scoring_plays.
         pt3b:     Phase 3b output DataFrame.
@@ -657,8 +706,6 @@ def phase4_transition(
     df = df.merge(pm, on="PLAYER_ID", how="left")
     df["est_tr_pm_plays_final"] = df["est_tr_pm_plays_final"].fillna(0.0)
     df["est_tr_pm_pts"]         = df["est_tr_pm_pts"].fillna(0.0)
-    if "zero_play" in df.columns:
-        df.loc[df["zero_play"].astype(bool), ["est_tr_pm_plays_final", "est_tr_pm_pts"]] = 0.0
 
     df["playmaking_plays"] = df["est_tr_pm_plays_final"]
     df["playmaking_pts"]   = df["est_tr_pm_pts"]
@@ -678,10 +725,9 @@ def phase4_transition(
     df["prf_w_tov"]       = df["transition_prf"] + df["tov_penalty_val"]
 
     # ── League transition average and TOV rate (scoring + playmaking plays) ───
-    real = df[~df["zero_play"].astype(bool)] if "zero_play" in df.columns else df
-    tr_plays = real["total_plays"].sum()
-    tr_avg   = real["transition_prf"].sum() / tr_plays
-    tr_rate  = real["tov_total"].sum() / tr_plays
+    tr_plays = df["total_plays"].sum()
+    tr_avg   = df["transition_prf"].sum() / tr_plays
+    tr_rate  = df["tov_total"].sum() / tr_plays
     df["lg_tr_avg_ppp"]  = tr_avg
     df["lg_tr_tov_rate"] = tr_rate
 
@@ -757,6 +803,132 @@ def _rates(base: pd.DataFrame, raw_col: str, gp: pd.Series, mins: pd.Series,
     return per_g, per_36, per_75
 
 
+# Contexts for the box-score and shot-zone columns: output label -> play type slugs
+_CONTEXTS = {
+    "On-ball":           _ON_BALL_SLUGS,
+    "Off-ball":          _PARTNER_SLUGS + _SPACE_SLUGS + _CRASH_SLUGS,
+    "Off-ball: Partner": _PARTNER_SLUGS,
+    "Off-ball: Space":   _SPACE_SLUGS,
+    "Off-ball: Crash":   _CRASH_SLUGS,
+    "Transition":        [TRANSITION_SLUG],
+}
+
+
+def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[str, pd.DataFrame],
+                           pt4: pd.DataFrame, has: dict[str, pd.Series]) -> dict[str, pd.Series]:
+    """
+    Box-score stats, eFG% and shot zones by context. Spec: docs/calculation_spec.md,
+    "Box-score stats by context" and "Shot zones by context".
+
+    Points:    play-type points (free throws included). On-ball is his own scoring only, plus the
+               free throws in no play type (technicals: nba_ft__OUTSIDE_FTM), so his contexts add up
+               to his box-score points; those free throws aren't in points created.
+    Assists:   his NBA.com assists, split between half court (On-ball) and Transition in proportion
+               to his estimated half-court and transition playmaking plays (Phase 3b).
+    Turnovers: scoring turnovers in each play type (Phase 1a); On-ball adds his half-court bad-pass
+               turnovers (PBPStats); Transition is NBA.com's transition turnovers (passes included).
+    eFG%:      (FGM + 0.5 * 3PM) / FGA over the context's play types (3PM from staging).
+    Shot zones: shot_zones.py.
+
+    Args:
+        base: phase6 player base (index PLAYER_ID) with gp, min, poss, est_hc_pm_plays_final,
+              tr_pm_plays, tr_plays, ob_plays.
+        has:  "Has data?" masks by context label.
+    """
+    gp, mins, poss = base["gp"], base["min"], base["poss"]
+    rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36), ("75", poss.clip(lower=1e-9) / 75)]
+    stg = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+    stg.index = stg.index.astype("int64")
+    stg = stg.reindex(base.index)
+
+    def stg_col(slug: str, stat: str) -> pd.Series:
+        c = f"nba_pt_{slug}__{stat}"
+        return stg[c].astype(float) if c in stg.columns else pd.Series(float("nan"), index=base.index)
+
+    # ── Raw totals by context ────────────────────────────────────────────────
+    tr4 = pt4.set_index("PLAYER_ID")
+    tr4.index = tr4.index.astype("int64")
+    pts, tov = {}, {}
+    for ctx, slugs in _CONTEXTS.items():
+        if ctx == "Transition":
+            pts[ctx] = tr4["pts"].reindex(base.index).fillna(0.0)
+            tov[ctx] = tr4["tov_total"].reindex(base.index).fillna(0.0)
+        else:
+            pts[ctx] = _sum_pt1b(pt1b, slugs, "pts").reindex(base.index).fillna(0.0)
+            tov[ctx] = _sum_pt1b(pt1b, slugs, "scoring_tovs").reindex(base.index).fillna(0.0)
+    tov["On-ball"] = tov["On-ball"] + base["hc_playmaking_tovs"]
+    if "nba_ft__OUTSIDE_FTM" in stg.columns:
+        pts["On-ball"] = pts["On-ball"] + stg["nba_ft__OUTSIDE_FTM"].astype(float).fillna(0.0)
+
+    ast = stg["nba_pass__AST"].astype(float).fillna(0.0) if "nba_pass__AST" in stg.columns \
+        else pd.Series(0.0, index=base.index)
+    # Split assists by passing points (assisted points), half court vs transition.
+    pm_hc = base["est_hc_pm_pts"].clip(lower=0.0)
+    pm_tr = base["tr_pm_pts"].clip(lower=0.0)
+    pm_all = pm_hc + pm_tr
+    lg_hc = pm_hc.sum() / pm_all.sum() if pm_all.sum() > 0 else 1.0
+    hc_share = (pm_hc / pm_all.where(pm_all > 0)).fillna(lg_hc)
+    ast_ctx = {"On-ball": ast * hc_share, "Transition": ast * (1 - hc_share)}
+
+    cols: dict[str, pd.Series] = {}
+
+    def add_rates(label: str, raw: pd.Series, mask: pd.Series) -> None:
+        for rate, divisor in rates:
+            cols[f"{label}/{rate}"] = (raw / divisor).where(mask)
+
+    for ctx in _CONTEXTS:
+        add_rates(f"{ctx} Points", pts[ctx], has[ctx])
+        if ctx in ast_ctx:
+            add_rates(f"{ctx} Assists", ast_ctx[ctx], has[ctx])
+        add_rates(f"{ctx} Turnovers", tov[ctx], has[ctx])
+    # Makes can't pass attempts (staging keeps them in order; this guards rounding)
+    shots = {}
+    for slug in sz.SLUGS:
+        a = stg_col(slug, "FGA").fillna(0.0)
+        m = stg_col(slug, "FGM").fillna(0.0).clip(upper=a)
+        shots[slug] = (a, m, stg_col(slug, "FG3M").fillna(0.0).clip(upper=m))
+    for ctx, slugs in _CONTEXTS.items():
+        fga = sum(shots[s][0] for s in slugs)
+        fgm = sum(shots[s][1] for s in slugs)
+        fg3m = sum(shots[s][2] for s in slugs)
+        cols[f"{ctx} eFG%"] = ((fgm + 0.5 * fg3m) / fga).where(fga > 0).where(has[ctx])
+    cols["Transition playmaking ratio"] = (
+        (base["tr_pm_plays"] / base["tr_plays"]).where(base["tr_plays"] > 0).where(has["Transition"])
+    )
+
+    # ── Shot zones ───────────────────────────────────────────────────────────
+    zin = pd.DataFrame(index=base.index)
+    for slug in sz.SLUGS:
+        zin[f"fga_{slug}"] = stg_col(slug, "FGA")
+        zin[f"fgm_{slug}"] = stg_col(slug, "FGM")
+        zin[f"fg3m_{slug}"] = stg_col(slug, "FG3M")
+    for z in sz.BBREF_ZONES:
+        zin[f"share_{z}"] = stg.get(f"bbref_sh__pct_fga_{z}", pd.Series(float("nan"), index=base.index))
+        zin[f"fg_{z}"] = stg.get(f"bbref_sh__fg_pct_{z}", pd.Series(float("nan"), index=base.index))
+    for k in ("cs", "pu"):
+        for st in ("FG2A", "FG2M", "FG3A", "FG3M"):
+            zin[f"{k}_{st}"] = stg.get(f"nba_trk__{k}_{st}", pd.Series(float("nan"), index=base.index))
+    zin = zin.astype(float)
+    est = sz.estimate(zin)
+    ztab = sz.context_table(est, _CONTEXTS).reindex(base.index)
+    print(f"[INFO] Shot zones: estimated for {len(est['att'])} players")
+
+    # Total: his real zone numbers (Basketball-Reference), shares rescaled to sum to 1
+    share = zin[[f"share_{z}" for z in sz.BBREF_ZONES]]
+    share = share.div(share.sum(axis=1).where(share.sum(axis=1) > 0), axis=0)
+    has_zone = share.notna().all(axis=1) & base.index.isin(est["att"].index)
+    for z, bz in zip(sz.ZONES, sz.BBREF_ZONES):
+        cols[f"Total {z} shot share"] = share[f"share_{bz}"].where(has_zone)
+        fg = zin[f"fg_{bz}"] * (1.5 if z == "3PT" else 1.0)
+        cols[f"Total {z} eFG%"] = fg.where(share[f"share_{bz}"] > 0).where(has_zone)
+    for ctx in _CONTEXTS:
+        for z in sz.ZONES:
+            for kind in ("shot share", "eFG%"):
+                c = f"{ctx} {z} {kind}"
+                cols[c] = ztab[c].where(has[ctx]).where(has_zone)
+    return cols
+
+
 def phase6_assemble(
     pt1b: dict[str, pd.DataFrame],
     pt3b: pd.DataFrame,
@@ -783,7 +955,7 @@ def phase6_assemble(
                      nba_trad__MIN, pbp__OffPoss, nba_trad__TEAM_ABBREVIATION,
                      nba_trad__FGA/FTA/TOV, nba_pt_*__POSS).
         season:      Season string, e.g. "2024-25".
-        cfg:         Config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE, MISSING_MIN_EXPECTED).
+        cfg:         Config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE).
         season_type: "RS" or "Playoffs".
 
     Returns:
@@ -820,7 +992,7 @@ def phase6_assemble(
     # On-ball: add HC playmaking from Phase 3b
     pm3 = pt3b.set_index("PLAYER_ID")[
         ["est_hc_pm_plays_final", "est_hc_pm_pts", "hc_playmaking_pab",
-         "total_playmaking_plays", "est_tr_pm_pts"]
+         "total_playmaking_plays", "est_tr_pm_pts", "hc_playmaking_tovs"]
     ]
     base = base.join(pm3, how="left")
     base[pm3.columns] = base[pm3.columns].fillna(0.0)
@@ -864,9 +1036,8 @@ def phase6_assemble(
     for c in tr4.columns:
         base[c] = base[c].fillna(0.0)
 
-    # Has data? flags (player appears in at least one slug of the category). Off-ball categories
-    # and transition include zero-play rows: a missing NBA.com row counts as zero plays and
-    # carries the volume deduction.
+    # Has data? flags (player appears in at least one slug of the category). Every player in the
+    # game log has every play type (NBA.com's rows, kept or filled: scripts/stage/fill_playtypes.py).
     def has_any(slugs: list[str]) -> pd.Series:
         pids = set()
         for s in slugs:
@@ -886,17 +1057,12 @@ def phase6_assemble(
     has_tr  = pd.Series(has_tr, index=base.index)
 
     # ── On-ball volume part (onball_volume.py) ───────────────────────────────
-    # Everyone with possessions who appears in a category gets one, including players with no on-ball
-    # plays (a missing NBA.com row counts as zero plays), unless the missing on-ball rows look like a
-    # data gap. Those players then have on-ball data: zero plays, PC = the volume part.
+    # Everyone with possessions who appears in a category gets one.
     ob_sc_plays = ob_plays.reindex(base.index).fillna(0.0)
-    has_sc_row = has_any(_ON_BALL_SLUGS)
-    ob_unknown = ov.unknown_onball_rows(df_stg, ob_sc_plays, has_sc_row, poss, cfg)
-    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_tr) & ~ob_unknown & (poss.fillna(0.0) > 0)
+    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_tr) & (poss.fillna(0.0) > 0)
     vol, vol_info = ov.onball_volume(base["ob_plays"], poss, vol_ok, cfg)
     print(f"[INFO] On-ball volume part: equal share {vol_info['E']:.2f} per 75, {vol_info['players']} players, "
-          f"centring {vol_info['centring']:+.3f} per 75, {int(ob_unknown.sum())} with missing on-ball rows "
-          f"treated as unknown")
+          f"centring {vol_info['centring']:+.3f} per 75")
     has_ob = has_ob | vol_ok
     # Split between on-ball scoring and playmaking by his share of on-ball plays (league share if none)
     lg_sc_share = ob_sc_plays.sum() / base["ob_plays"].sum()
@@ -967,14 +1133,13 @@ def phase6_assemble(
             out[f"{prefix} rPC/{rate}"] = (base[pc_raw] / divisor).where(has_mask)
         return out
 
-    # Individual playtype flags: an NBA.com row for the play type (zero-play rows added for the
-    # volume deduction don't count)
+    # Individual playtype flags: an NBA.com row for the play type (filled play types don't count)
     def has_row(slug: str) -> pd.Series:
         t = pt1b.get(slug)
         if t is None:
             return pd.Series(False, index=base.index)
-        if "zero_play" in t.columns:
-            t = t[~t["zero_play"].astype(bool)]
+        if "listed" in t.columns:
+            t = t[t["listed"].astype(bool)]
         return pd.Series(base.index.isin(t["PLAYER_ID"].astype(int).tolist()), index=base.index)
 
     has_iso   = has_row("iso")
@@ -1057,6 +1222,11 @@ def phase6_assemble(
     for rate, divisor in _ob_rates:
         cols[f"On-ball Playmaking rPC/{rate}"] = (ob_pm_pab / divisor).where(has_ob)
 
+    # Box-score stats, eFG% and shot zones by context
+    cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
+        "On-ball": has_ob, "Off-ball": has_pt | has_sp | has_cr, "Off-ball: Partner": has_pt,
+        "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Transition": has_tr}))
+
     # Has data? flags
     cols["Has data? All"]             = has_all_cat
     cols["Has data? Any category"]    = has_any_cat
@@ -1077,8 +1247,8 @@ def phase6_assemble(
     cols["Has data? Off-ball: Crash"] = has_cr
     cols["Has data? Transition"]      = has_tr
 
-    # Share of the player's play-type plays that are estimated: NBA.com has no rows for part of a
-    # traded player's season in some play types (from 2024-25 on); staging estimates them.
+    # Share of the player's play-type plays given above NBA.com's 10-play line when staging filled
+    # the play types it doesn't list (a traded player's missing stint, or a row NBA.com dropped).
     est = (df_stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["nba_pt__EST_SHARE"]
            if "nba_pt__EST_SHARE" in df_stg.columns else pd.Series(dtype=float))
     cols["Estimated play-type share"] = est.reindex(base.index).fillna(0.0)
@@ -1191,7 +1361,7 @@ def main() -> int:
 
     # Expected plays for the off-ball play types, putbacks and transition (volume_baseline.py).
     # Transition plays = scoring + playmaking plays, the same total Phase 4 applies its baseline to.
-    print("[INFO] Computing expected plays (position + coverage)...")
+    print("[INFO] Computing expected plays (position)...")
     positions = vb.load_positions(pos_path)
     tr_pm = pt3b.set_index("PLAYER_ID")["est_tr_pm_plays_final"]
     tr_plays = pt2.set_index("PLAYER_ID")["scoring_plays"]
@@ -1201,30 +1371,17 @@ def main() -> int:
     vol = vb.expected_plays(df, vol_plays, positions, cfg)
     vp = vol.drop_duplicates("PLAYER_ID")
     no_pos = int((vp["position_index"].isna() & (df.set_index("PLAYER_ID")["pbp__OffPoss"]
-                  .reindex(vp["PLAYER_ID"]).to_numpy() >= cfg["COVERAGE_MIN_POSS"])).sum())
+                  .reindex(vp["PLAYER_ID"]).to_numpy() >= cfg["POSITION_MIN_POSS"])).sum())
     if no_pos:
-        print(f"[WARN] {no_pos} players with Poss >= {cfg['COVERAGE_MIN_POSS']} have no position index; "
+        print(f"[WARN] {no_pos} players with Poss >= {cfg['POSITION_MIN_POSS']} have no position index; "
               f"they get league-average expected volume")
-    print(f"[OK]   {vp.shape[0]} players; {int((vol['added'] & ~vol['unknown']).sum())} missing rows counted as zero plays, "
-          f"{int(vol['unknown'].sum())} treated as unknown")
+    print(f"[OK]   {vp.shape[0]} players")
     expected = {k: vol[vol["key"] == k].set_index("PLAYER_ID")["expected"] for k in vb.VOLUME_KEYS}
-    names = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
-    names = names.set_index(names["PLAYER_ID"].astype("int64"))["Player"]
 
     # Phase 1b — needs the on-ball averages from Phase 3b.
-    # Off-ball play types and putbacks: per-player baseline from expected plays, with zero-play
-    # rows for missing NBA.com rows. On-ball play types: the on-ball average.
+    # Off-ball play types and putbacks: per-player baseline from expected plays. On-ball play types:
+    # the on-ball average.
     print("[INFO] Running Phase 1b...")
-    rows_by_slug: dict[str, pd.DataFrame] = {}
-    for pt in PLAYTYPES:
-        slug = pt["slug"]
-        rows = pt1a[slug].assign(zero_play=False)
-        if slug in vb.OFFBALL_KEYS:
-            z = vb.zero_play_rows(vol, slug, names).assign(zero_play=True)
-            rows = pd.concat([rows, z], ignore_index=True)
-        rows_by_slug[slug] = rows
-    tr_zero = vb.zero_play_rows(vol, "transition", names)
-
     # From XFG_FIRST_SEASON on: each shooter's baseline adds the shot quality his passers set up for
     # him, spread across his play types (passer_shooter_split.py)
     sq_adj = pd.DataFrame()
@@ -1233,8 +1390,8 @@ def main() -> int:
         stg1 = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
         stg1 = stg1.set_index(stg1["PLAYER_ID"].astype("int64"))
         fgm = pd.DataFrame({s: stg1[f"nba_pt_{s}__FGM"] for s in w8})
-        ids = {s: (rows_by_slug[s]["PLAYER_ID"] if s != "transition"
-                   else pd.concat([pt2["PLAYER_ID"], tr_zero["PLAYER_ID"]])).astype("int64") for s in w8}
+        ids = {s: (pt1a[s]["PLAYER_ID"] if s != "transition" else pt2["PLAYER_ID"]).astype("int64")
+               for s in w8}
         has_row = pd.DataFrame({s: pd.Series(True, index=pd.Index(ids[s].unique())) for s in w8}).fillna(False)
         sq_adj, sq_lost = pss.spread(sq_split["from_passers"], fgm, has_row, w8)
         print(f"[OK]   Shot quality from passers spread across play types: "
@@ -1247,7 +1404,7 @@ def main() -> int:
     pt1b: dict[str, pd.DataFrame] = {}
     for pt in PLAYTYPES:
         slug = pt["slug"]
-        rows = rows_by_slug[slug]
+        rows = pt1a[slug]
         if slug in vb.OFFBALL_KEYS:
             pt1b[slug] = phase1b_playtype(rows, ob, cfg, share=cfg["VOLUME_SHARE"][slug],
                                           expected=expected[slug], sq_adj=_adj(slug))
@@ -1259,12 +1416,7 @@ def main() -> int:
 
     # Phase 4 — Transition Playmaking (depends on Phase 2 + Phase 3b)
     print("[INFO] Running Phase 4 (Transition Playmaking)...")
-    z = tr_zero.copy()
-    z["transition_playmaking_tovs"] = 0.0
-    z["poss_played"] = df.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["pbp__OffPoss"].reindex(
-        z["PLAYER_ID"]).to_numpy()
-    pt2_all = pd.concat([pt2.assign(zero_play=False), z.assign(zero_play=True)], ignore_index=True)
-    pt4 = phase4_transition(pt2_all, pt3b, ob, cfg,
+    pt4 = phase4_transition(pt2, pt3b, ob, cfg,
                             share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"],
                             sq_adj=_adj("transition"))
     pc_range = pt4["points_created"]
@@ -1296,8 +1448,9 @@ def main() -> int:
         "Transition creation usage",
         "On-ball share",
         "On-ball playmaking ratio",
+        "Transition playmaking ratio",
         "Estimated play-type share",
-    ]
+    ] + [c for c in out_df.columns if c.endswith((" shot share", " eFG%"))]
     for col in pct_cols:
         if col in out_df.columns:
             out_df[col] = out_df[col] * 100

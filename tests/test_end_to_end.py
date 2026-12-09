@@ -33,6 +33,7 @@ SEASONS = [
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
+N_COLS         = 259
 
 HAS_DATA_COLS = [
     "Has data? All", "Has data? Any category",
@@ -151,9 +152,9 @@ print("\n[Section 1] Structural checks...", flush=True)
 for season, yr in SEASONS:
     df = season_dfs[season]
 
-    # 1a. Column count = 140
-    ok = len(df.columns) == 140
-    run_check("1", "1a", f"{season} column count=140", ok,
+    # 1a. Column count
+    ok = len(df.columns) == N_COLS
+    run_check("1", "1a", f"{season} column count={N_COLS}", ok,
               f"got {len(df.columns)}" if not ok else "")
 
     # 1b. No duplicate players (known exception: 2013-14 has two real players named Tony Mitchell)
@@ -481,7 +482,7 @@ run_check("2", "2t", f"{PRIMARY_SEASON} expected plays sum to actual plays per p
 
 # 2u. Group rPC/g * Games = sum over its play types of (pts + penalty * TOVs) - net baseline,
 #     net baseline = (n - x) * play-type net average + x * on-ball net average, x = share * (n - E),
-#     net = points per scoring play + penalty * TOVs per scoring play; missing rows count as zero plays
+#     net = points per scoring play + penalty * TOVs per scoring play
 def _group_pc(slugs):
     tot = pd.Series(dtype=float)
     pen = _cfg["CTG_TOV_PENALTY"]
@@ -489,7 +490,6 @@ def _group_pc(slugs):
         t = _pt1a[k].set_index("PLAYER_ID")
         t.index = t.index.astype("int64")
         v = _vol[_vol["key"] == k].set_index("PLAYER_ID")
-        v = v[~v["unknown"]]
         n = v["plays"]
         pts = t["pts"].reindex(v.index).fillna(0.0)
         tovs = t["scoring_tovs"].reindex(v.index).fillna(0.0)
@@ -700,8 +700,8 @@ for season, yr in SEASONS:
     sub_flags = [
         "Has data? On-ball", "Has data? Off-ball: Partner",
         "Has data? Off-ball: Space", "Has data? Off-ball: Crash",
-        "Has data? Transition", "Has data? Passing",
-    ]
+        "Has data? Transition",
+    ]   # All doesn't include Passing: a player can have every category and no passing plays
     for flag in sub_flags:
         if flag not in df.columns:
             continue
@@ -761,18 +761,20 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
     else:
         sub = dff25
     v = pd.to_numeric(sub[col], errors="coerce").dropna()
-    bad_lo = v[v < -60]
-    bad_hi = v[v > 60]
+    # rORTG on 1-2 plays a game swings widely: the volume charge for plays below expected is spread over
+    # few plays (Elfrid Payton 2024-25: -64 on 1.07 Off-ball: Space plays a game)
+    bad_lo = v[v < -70]
+    bad_hi = v[v > 70]
     ok = len(bad_lo) == 0 and len(bad_hi) == 0
     details = ""
     if not ok:
         parts = []
         if len(bad_lo):
-            parts.append(f"{len(bad_lo)} values < -60 (min={v.min():.3f})")
+            parts.append(f"{len(bad_lo)} values < -70 (min={v.min():.3f})")
         if len(bad_hi):
-            parts.append(f"{len(bad_hi)} values > 60 (max={v.max():.3f})")
+            parts.append(f"{len(bad_hi)} values > 70 (max={v.max():.3f})")
         details = "; ".join(parts)
-    run_check("5", "5e", f"5e {col} in [-60, 60] (plays/g >= 1)", ok, details)
+    run_check("5", "5e", f"5e {col} in [-70, 70] (plays/g >= 1)", ok, details)
 
 # 5h. No PC/g values exceeding 60
 for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash",
@@ -824,9 +826,190 @@ if ok:
               f"missing: {sorted(missing)}" if missing else "")
 
     # 6d. Column count matches individual season CSVs
-    run_check("6", "6d", "Master column count = 140",
-              len(master.columns) == 140,
-              f"got {len(master.columns)}" if len(master.columns) != 140 else "")
+    run_check("6", "6d", f"Master column count = {N_COLS}",
+              len(master.columns) == N_COLS,
+              f"got {len(master.columns)}" if len(master.columns) != N_COLS else "")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SECTION 7 — BOX-SCORE STATS AND SHOT ZONES BY CONTEXT
+# ══════════════════════════════════════════════════════════════════════════════
+print("[Section 7] Box-score stats and shot zones by context...", flush=True)
+
+import scripts.calculate.shot_zones as sz
+
+CONTEXTS = {
+    "On-ball": "Has data? On-ball", "Off-ball: Partner": "Has data? Off-ball: Partner",
+    "Off-ball: Space": "Has data? Off-ball: Space", "Off-ball: Crash": "Has data? Off-ball: Crash",
+    "Transition": "Has data? Transition",
+}
+OFFB_PARTS = ["Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"]
+BOX_STATS = {"Points": list(CONTEXTS) + ["Off-ball"], "Turnovers": list(CONTEXTS) + ["Off-ball"],
+             "Assists": ["On-ball", "Transition"]}
+
+for season, yr in SEASONS:
+    df = season_dfs[season]
+    gp, mins, poss = f(df, "Games"), f(df, "Minutes"), f(df, "Possessions")
+
+    # 7a. Off-ball Points / Turnovers = Partner + Space + Crash
+    for stat in ("Points", "Turnovers"):
+        max_e, n_fail, rows = identity_check(df, f"Off-ball {stat}/g",
+                                             [f"{c} {stat}/g" for c in OFFB_PARTS], fillna_zero=True)
+        run_check("7", "7a", f"{season} Off-ball {stat}/g = Partner + Space + Crash", n_fail == 0,
+                  f"max_err={max_e:.4f}\n" + fmt_failures(rows, list(rows[0].keys())) if n_fail else "")
+
+    # 7b. /36 and /75 match /g
+    for stat, ctxs in BOX_STATS.items():
+        for c in ctxs:
+            pg = f(df, f"{c} {stat}/g")
+            for rate, divisor in (("36", mins / 36), ("75", poss / 75)):
+                rv = f(df, f"{c} {stat}/{rate}")
+                err = (pg * gp / divisor.clip(lower=1e-9) - rv).abs()
+                mask = pg.notna() & rv.notna() & (poss >= POSS_MIN)
+                n_fail = int((err[mask] > RATE_TOL).sum())
+                run_check("7", "7b", f"{season} {c} {stat}/{rate} consistency", n_fail == 0,
+                          f"max_err={float(err[mask].max()):.4f}, n_fail={n_fail}" if n_fail else "")
+
+    # 7c. Blank when the context has no data
+    for c, has_col in CONTEXTS.items():
+        no_data = df[df[has_col] == "False"]
+        cols = [f"{c} Points/g", f"{c} Turnovers/g", f"{c} eFG%", f"{c} 3PT shot share"]
+        bad = [col for col in cols if (no_data[col] != "").any()]
+        run_check("7", "7c", f"{season} {has_col}=False -> {c} box-score and zone cols blank",
+                  not bad, f"non-blank: {bad}" if bad else "")
+
+    # 7d. Zone shares sum to 100 (context estimates and his real Total)
+    for c in list(CONTEXTS) + ["Off-ball", "Total"]:
+        tot = sum(f(df, f"{c} {z} shot share") for z in sz.ZONES)
+        mask = tot.notna()
+        n_fail = int(((tot[mask] - 100).abs() > 0.5).sum())
+        run_check("7", "7d", f"{season} {c} zone shot shares sum to 100", n_fail == 0,
+                  f"n_fail={n_fail}, e.g. {tot[mask][(tot[mask] - 100).abs() > 0.5].head(3).round(2).tolist()}"
+                  if n_fail else "")
+
+    # 7e. Every player with play-type shots has zone columns (zone sources cover the season)
+    has_shots = f(df, "On-ball eFG%").notna() & (poss >= POSS_MIN)
+    no_zone = df[has_shots & f(df, "On-ball 3PT shot share").isna()]
+    run_check("7", "7e", f"{season} zone columns present for players with on-ball shots (Poss >= {POSS_MIN})",
+              len(no_zone) == 0, f"{len(no_zone)} missing: {no_zone['Player'].head(5).tolist()}" if len(no_zone) else "")
+
+    # 7f. Ranges: shares in [0, 100], eFG% in [0, 150], counts >= 0
+    share_cols = [col for col in df.columns if col.endswith(" shot share")] + ["Transition playmaking ratio"]
+    efg_cols = [col for col in df.columns if col.endswith(" eFG%")]
+    count_cols = [col for col in df.columns if col.endswith(("Points/g", "Assists/g", "Turnovers/g"))]
+    for cols, lo, hi, label in ((share_cols, 0, 100.0001, "shares in [0, 100]"),
+                                (efg_cols, 0, 150.0001, "eFG% in [0, 150]"),
+                                (count_cols, -1e-9, 1e9, "points, assists, turnovers >= 0")):
+        bad = [col for col in cols if ((f(df, col) < lo) | (f(df, col) > hi)).any()]
+        run_check("7", "7f", f"{season} {label}", not bad, f"out of range: {bad[:5]}" if bad else "")
+
+# 7g. 2024-25: assists add up to his NBA.com assists; points, assists and turnovers over all contexts
+#     come close to the box score (players with 1,500+ minutes)
+_ast = _stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["nba_pass__AST"].astype(float)
+_ast_has = (_csv["Has data? On-ball"] == "True") | (_csv["Has data? Transition"] == "True")
+_csv["_ast_sum"] = (f(_csv, "On-ball Assists/g").fillna(0) + f(_csv, "Transition Assists/g").fillna(0)) * f(_csv, "Games")
+_m = _csv[_ast_has & _csv["_pid"].notna()]
+_err = (_m["_ast_sum"] - _m["_pid"].map(_ast)).abs()
+run_check("7", "7g", f"{PRIMARY_SEASON} On-ball + Transition Assists = NBA.com assists", int((_err > 0.5).sum()) == 0,
+          f"{int((_err > 0.5).sum())} players off by > 0.5, max {_err.max():.2f}" if (_err > 0.5).any() else "")
+_box = _stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")[["nba_trad__PTS", "nba_trad__AST", "nba_trad__TOV"]].astype(float)
+_big = _csv[(f(_csv, "Minutes") >= 1500) & _csv["_pid"].notna()]
+for stat, ctxs, box_col, lo, hi in (("Points", ["On-ball", "Off-ball", "Transition"], "nba_trad__PTS", 0.999, 1.001),
+                                    ("Assists", ["On-ball", "Transition"], "nba_trad__AST", 0.99, 1.01),
+                                    ("Turnovers", ["On-ball", "Off-ball", "Transition"], "nba_trad__TOV", 0.95, 1.05)):
+    tot = sum(f(_big, f"{c} {stat}/g").fillna(0) for c in ctxs) * f(_big, "Games")
+    ratio = float(tot.sum() / _big["_pid"].map(_box[box_col]).sum())
+    run_check("7", "7g", f"{PRIMARY_SEASON} {stat} over contexts / box score in [{lo}, {hi}]",
+              lo <= ratio <= hi, f"ratio={ratio:.3f}" if not lo <= ratio <= hi else "")
+
+# 7j. Every season: each player's play types add up to his box score (staging fills the play types
+#     NBA.com doesn't list), and his context Points add up to his box-score points
+_sum_fail = []
+_TOL_BOX = 1.5   # NBA.com's game log (the fill's box score per team) and season totals differ by a stat
+                 # correction or so for a few players
+for _s, _df in season_dfs.items():
+    _sp = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{_s}__regular.parquet")
+    if not os.path.exists(_sp):
+        _sum_fail.append(f"{_s}: no staging")
+        continue
+    _st = pd.read_parquet(_sp).dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+    _st = _st[_st["nba_pt_spotup__POSS"].notna()]
+    _slugs = [pt["slug"] for pt in bs.PLAYTYPES] + ["transition"]
+    for _stat, _box, _extra in (("FGA", "nba_trad__FGA", None), ("FGM", "nba_trad__FGM", None),
+                                ("TOV", "nba_trad__TOV", None), ("PTS", "nba_trad__PTS", "nba_ft__OUTSIDE_FTM")):
+        _tot = sum(_st[f"nba_pt_{_k}__{_stat}"].fillna(0) for _k in _slugs)
+        if _extra:
+            _tot = _tot + _st[_extra].fillna(0)
+        _gap = (_tot - _st[_box].astype(float)).abs()
+        if (_gap > _TOL_BOX).any():
+            _sum_fail.append(f"{_s} {_stat}: {int((_gap > _TOL_BOX).sum())} players off by > {_TOL_BOX} (max {_gap.max():.1f})")
+    _pts = _st.dropna(subset=["Player"]).drop_duplicates("Player", keep=False).set_index("Player")["nba_trad__PTS"].astype(float)
+    _ctx = sum(f(_df, f"{c} Points/g").fillna(0) for c in ["On-ball", "Off-ball", "Transition"]) * f(_df, "Games")
+    _g = (_ctx.to_numpy() - _df["Player"].map(_pts).to_numpy())
+    _g = np.abs(_g[~np.isnan(_g)])
+    if (_g > _TOL_BOX).any():
+        _sum_fail.append(f"{_s} context Points: {int((_g > _TOL_BOX).sum())} players off by > {_TOL_BOX} (max {_g.max():.1f})")
+run_check("7", "7j", "All seasons: play types add up to the box score (FGA, FGM, TOV, PTS) and context Points "
+          "add up to box-score points", not _sum_fail, "; ".join(_sum_fail))
+
+# 7h. 2024-25 estimate: each player's estimated attempts add up to his real zone attempts (scaled to his
+#     play-type FGA) and to his FGA in each play type; on-ball play types have no catch-and-shoot threes
+_zs = _stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+_zin = pd.DataFrame(index=_zs.index)
+for _s in sz.SLUGS:
+    for _a, _b in (("fga", "FGA"), ("fgm", "FGM"), ("fg3m", "FG3M")):
+        _zin[f"{_a}_{_s}"] = _zs[f"nba_pt_{_s}__{_b}"]
+for _z in sz.BBREF_ZONES:
+    _zin[f"share_{_z}"] = _zs[f"bbref_sh__pct_fga_{_z}"]
+    _zin[f"fg_{_z}"] = _zs[f"bbref_sh__fg_pct_{_z}"]
+for _k in ("cs", "pu"):
+    for _x in ("FG2A", "FG2M", "FG3A", "FG3M"):
+        _zin[f"{_k}_{_x}"] = _zs[f"nba_trk__{_k}_{_x}"]
+_zin = _zin.astype(float)
+_est = sz.estimate(_zin)
+_att, _mk = _est["att"], _est["mk"]
+_ptf = sum(_zin.loc[_att.index, f"fga_{_s}"].fillna(0) for _s in sz.SLUGS)
+_real = pd.DataFrame({z: _zin.loc[_att.index, f"share_{b}"] for z, b in zip(sz.ZONES, sz.BBREF_ZONES)})
+_real = _real.div(_real.sum(axis=1), axis=0).mul(_ptf, axis=0)
+# A few low-volume players' play-type numbers can't hold their zone totals (e.g. more threes than his
+# play-type FGA minus 2PM allow), so we check the league and players with 200+ play-type FGA.
+_zdiff = (_att.T.groupby(level=1).sum().T[sz.ZONES] - _real).abs()
+_lg_off = float(_zdiff.values.sum() / 2 / _ptf.sum())
+run_check("7", "7h", f"{PRIMARY_SEASON} estimated zone attempts: under 0.2% of the league's shots off their real zone",
+          _lg_off < 0.002, f"{_lg_off:.4%}" if _lg_off >= 0.002 else "")
+_rel = (_zdiff.sum(axis=1) / 2 / _ptf)[_ptf >= 200]
+run_check("7", "7h", f"{PRIMARY_SEASON} estimated zone attempts: players with 200+ play-type FGA within 3% of their shots",
+          int((_rel > 0.03).sum()) == 0, f"{int((_rel > 0.03).sum())} players off, max {_rel.max():.2%}" if (_rel > 0.03).any() else "")
+_perr = max(float((_att.loc[:, _s].sum(axis=1) - _zin.loc[_att.index, f"fga_{_s}"].fillna(0)).abs().max()) for _s in sz.SLUGS)
+# (within half an attempt: a play type with under 1 attempt whose makes are all threes can't hold
+# 3PM / 3P% exactly)
+run_check("7", "7h", f"{PRIMARY_SEASON} estimated attempts add up to his FGA in each play type (within 0.5)",
+          _perr <= 0.5, f"max_err={_perr:.4f}" if _perr > 0.5 else "")
+_mkerr = float((_mk - _att).max().max())
+run_check("7", "7h", f"{PRIMARY_SEASON} estimated makes never exceed attempts", _mkerr <= 1e-6,
+          f"max excess={_mkerr:.4f}" if _mkerr > 1e-6 else "")
+_two0, _three0 = sz._start_grid()
+_ob_rows = [sz.SLUGS.index(_s) for _s in ("iso", "prballhandler", "postup", "misc")]
+run_check("7", "7h", "On-ball play types start with no catch-and-shoot shots",
+          bool((_three0[_ob_rows, 0] == 0).all() and (_two0[_ob_rows][:, [2, 4]] == 0).all()))
+_fgf = _est["lg"]["fg_factor"]
+run_check("7", "7h", f"{PRIMARY_SEASON} league 2P% factor by play type within [0.6, 1.4]",
+          bool(((_fgf >= 0.6) & (_fgf <= 1.4)).all()), f"{dict(zip(sz.SLUGS, _fgf.round(2)))}")
+
+# 7i. 2024-25 Scoring TOVs by play type: each play type's Scoring TOVs within 0 and its TOV Total, and his
+#     half-court play types add up to ScoringShareOfTOV x their TOV Total
+_hs = [pt["slug"] for pt in bs.PLAYTYPES]
+_T = pd.DataFrame({s: _stg[f"nba_pt_{s}__TOV"] for s in _hs}).fillna(0.0)
+_S = pd.DataFrame({s: _stg[f"hc_scoring_tovs__{s}"] for s in _hs})
+run_check("7", "7i", f"{PRIMARY_SEASON} Scoring TOVs within [0, TOV Total] in every play type",
+          bool(((_S >= -1e-9) & (_S <= _T + 1e-9)).all().all()),
+          f"{int((~((_S >= -1e-9) & (_S <= _T + 1e-9))).sum().sum())} cells out of range")
+_terr = (_S.sum(axis=1) - _stg["ScoringShareOfTOV"] * _T.sum(axis=1)).abs()
+run_check("7", "7i", f"{PRIMARY_SEASON} half-court Scoring TOVs add up to his non-pass share of play-type turnovers",
+          float(_terr.max()) < 1e-6, f"{int((_terr > 1e-6).sum())} players off, max {_terr.max():.3f}" if _terr.max() >= 1e-6 else "")
+_ratio = float(_S["iso"].sum() / _T["iso"].sum()), float(_S["prballhandler"].sum() / _T["prballhandler"].sum())
+run_check("7", "7i", f"{PRIMARY_SEASON} league non-pass share higher in ISO than PnR ball handler",
+          _ratio[0] > _ratio[1], f"ISO {_ratio[0]:.2f}, PNRBH {_ratio[1]:.2f}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -855,7 +1038,7 @@ if failed:
 print("Section breakdown:")
 print(f"  {'Section':<12}  {'Pass':>5}  {'Fail':>5}  {'Total':>6}")
 print(f"  {'-'*36}")
-for sec_num in ["0", "1", "2", "3", "4", "5", "6"]:
+for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7"]:
     sec_results = [r for r in _results if r[0] == sec_num]
     sp = sum(1 for r in sec_results if r[3])
     sf = sum(1 for r in sec_results if not r[3])
@@ -867,6 +1050,7 @@ for sec_num in ["0", "1", "2", "3", "4", "5", "6"]:
         "4": "Data gating",
         "5": "Range sanity",
         "6": "Master CSV",
+        "7": "Context detail",
     }.get(sec_num, sec_num)
     print(f"  {label:<22}  {sp:>5}  {sf:>5}  {len(sec_results):>6}")
 

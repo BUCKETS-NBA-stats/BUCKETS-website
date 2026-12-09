@@ -159,7 +159,7 @@ Clint Capela and Montrezl Harrell finished at the rim on cuts and putbacks (Off-
 <ul><li>
 <b>Plays:</b> his shots, free-throw trips and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (using PBPStats' split of his turnovers), because we count those as passing plays.
 </li><li>
-<b>Points:</b> every point he scored, free throws included, from the same data. We only include points that are attributed to specific play types, which leaves out some scoring like technical free throws.
+<b>Points:</b> every point he scored, free throws included, from the same data. Technical free throws aren't part of any play, so we show them in his on-ball points but leave them out of points created.
 </li><li>
 <b>Turnover charge:</b> turnovers and misses both generate zero points, but unlike a miss a turnover doesn't create a chance at an offensive rebound. To account for this, for each turnover we subtract the expected value of an offensive rebound: the league's offensive rebound rate × putback points per play, about 0.33 points.
 </li></ul>
@@ -293,19 +293,25 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <p>We don't adjust for the quality of the opposing defense a player faces. Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.</p>
 <p>We only see possessions that end with a scoring attempt, a playmaking attempt, or a turnover. For example, we don't measure the ways that players indirectly warp the defense through gravity and hockey assists. That said, we believe that these indirect impacts are correlated with the direct impact that we do measure. The players who have the highest off-ball rPC will have the most gravity, and the best on-ball creators will also generate the most hockey assists.</p>
 <p>However, there are other elements of offense that we don't measure, even indirectly. For example, we can't see "record scratches" that fizzle out an action and allow the defense to reset. We also don't measure how players impact offense beyond scoring and playmaking, through things like setting screens, boxing out, or calling out plays.</p>
-<p>There are also some boring but important data limitations. The play type data on NBA.com is missing for some players (and for part of some traded players' seasons, which we estimate and mark with †), shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.</p>
+<p>There are also some boring but important data limitations. The play type data on NBA.com is missing for some players and play types (we estimate those plays from each player's box score and his team's totals, and mark players with many estimated plays with †), shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.</p>
 <p>Finally, like with any stats, BUCKETS is a complement to watching games, not a substitute. Our stats are useful as a way to identify interesting patterns to dig into with film (e.g., "Dwight Howard seemed to be an efficient roll man, yet he wasn't used that way very much — why was that?"). They are also a helpful way to quantify something that you noticed while watching (e.g., "Dwight's post-ups looked really awkward and disjointed; how effective were they?"). If all you do is look at these stats in isolation, you will miss the deeper insights.</p>
 <hr class="major" />
 <h2 id="appendix-missing-play-type-rows">Appendix: missing play-type rows</h2>
-<p>NBA.com drops a player's row for a play type he ran fewer than 10 times. It's also occasionally missing data for players who ran more than 10.</p>
-<p>NBA.com's play-type data also misses some games (about 4% of each team's games since 2025-26). We scale each player's play-type numbers up to all the games he played.</p>
-<p>From 2024-25 on, for some play types (spot-ups, transition, and usually cuts, putbacks and misc), NBA.com only has a traded player's plays for his first team. We estimate his plays for his later teams as the average of two estimates: his rate with his first team times his games with the later team, and the later team's total for that play type minus the plays of the players NBA.com lists. When we tested this on earlier seasons, where NBA.com has every team's plays, a typical estimate was off by about 30%, and the estimates added up to about the right total. In the tables, players with estimated play-type data are marked with †.</p>
+<p>NBA.com lists a player's play type only if he ran it at least 10 times. From 2024-25 on, for some play types (spot-ups, transition, and usually cuts, putbacks and misc), it lists only a traded player's plays for his first team. It also sometimes drops a row it listed earlier in the season.</p>
+<p>We fill in every play type NBA.com doesn't list, so that each player's play types add up to his box score.</p>
 <ul><li>
-<b>Normally, we count a missing row as zero plays.</b> He still has expected plays for that play type, so we judge it as plays below expected.
+<b>What we know.</b> For each team, we know its total in each play type, and each player's box score with that team: shots, makes, free throws, turnovers and points. Taking away what NBA.com lists gives, for each play type, the team's plays not listed under any player, and for each player, his plays not listed under any play type.
 </li><li>
-<b>The exception is when the data has a visible hole:</b> he was expected to run 20 or more of those plays, and his box score has at least that many possessions missing from the play-type data. Then we treat the row as unknown, with no expected plays.
+<b>Where we start.</b> In each play type he's missing, a player starts at his expected plays: his own rate from earlier seasons (and, for a traded player, from his other teams this season), pulled toward the typical rate for his position. We use only this season and earlier ones, so a season's numbers don't change after it ends.
+</li><li>
+<b>Making it add up.</b> We adjust those starting values until they add up to both the team's totals and each player's totals. A player gets 10 or fewer plays in a play type NBA.com doesn't list, since NBA.com lists everyone with 10 or more, unless his and his team's totals can't be met otherwise (for example, a traded player's stint NBA.com didn't list).
+</li><li>
+<b>Shots we can see.</b> The play-by-play tags some shots as putbacks, fast breaks or cuts. A player gets at least that many attempts in the matching play types.
+</li><li>
+<b>Rows dropped later.</b> When NBA.com drops a row it listed on an earlier day, we keep its last listed numbers.
 </li></ul>
-<p>For on-ball, we apply the same rule to his isolation, pick-and-roll ball handler, post-up and miscellaneous rows taken together.</p>
+<p>NBA.com's play-type data also misses some games (about 4% of each team's games since 2025-26). We scale each team's play-type totals and each player's play-type numbers up to all the games played.</p>
+<p>Every player now has some estimated plays, mostly a few in play types he rarely runs. When we had to give a player more than 10 plays in play types NBA.com didn't list, and those plays are over 10% of his play-type plays, we mark him with †.</p>
 <!-- END methodology content -->
 </section>
 

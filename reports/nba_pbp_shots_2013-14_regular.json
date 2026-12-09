@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-09T17:04:11.726730+00:00",
+  "season": "2013-14",
+  "season_type": "Regular Season",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 1230,
+  "games_fetched": 1230,
+  "fetched_this_run": 0,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 204172,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "assisted_share_of_makes": 0.5795,
+  "assister_match_rate": 0.9932,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2013-14/regular/nba_pbp_shots.parquet"
+}

@@ -102,6 +102,17 @@ try {
   & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
 
+  Write-Log "Running Basketball-Reference shot zones ingest..."
+  Start-Sleep -Seconds 4
+  & $VenvPython scripts/ingest/bbref_shooting.py --season $Season --season-type $SeasonType
+  if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference shot zones ingest failed (exit code $LASTEXITCODE)." }
+
+  # Play-by-play (new games only): tagged shots and technical free throws for the play-type fill.
+  # Not fatal: staging then uses the play-by-play saved on earlier days.
+  Write-Log "Running play-by-play shots ingest..."
+  & $VenvPython scripts/ingest/nba_pbp_shots.py --season $Season --season-type $SeasonType
+  if ($LASTEXITCODE -ne 0) { Write-Log "WARN: play-by-play shots ingest failed (exit code $LASTEXITCODE); using saved play-by-play." }
+
   Write-Log "Running shot quality (xFG) ingest..."
   & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $SeasonType
   if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }

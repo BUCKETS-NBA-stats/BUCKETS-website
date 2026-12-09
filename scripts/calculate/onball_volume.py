@@ -21,12 +21,6 @@ n is his on-ball plays per 75 (capped at T). Positive for extra plays, negative 
 The curve rises, so each extra play earns less than each missing play costs; we add the same amount
 per possession to every player so the volume part nets to zero across the league each season.
 
-Missing rows. NBA.com drops a player's row for a play type under 10 possessions, so a player with no
-on-ball scoring row (isolation, pick-and-roll ball handler, post-up, miscellaneous) counts as having
-zero on-ball scoring plays. As for off-ball, the rows are treated as unknown instead (no volume part)
-when his expected on-ball scoring plays are at least MISSING_MIN_EXPECTED and his unrecorded
-possessions are at least that many: then the plays probably happened and NBA.com lost the rows.
-
 Players covered: everyone with possessions who appears in at least one category. Players without
 pbpstats possessions get no volume part (no per-75 basis).
 """
@@ -54,27 +48,12 @@ def centring(vol75, poss) -> float:
     return float(-75 * np.sum(vol75 * poss / 75) / np.sum(poss))
 
 
-def unknown_onball_rows(df_stg: pd.DataFrame, ob_sc_plays: pd.Series, has_sc_row: pd.Series,
-                        poss: pd.Series, cfg: dict) -> pd.Series:
-    """True where a player has no on-ball scoring row and the missing plays look like a data gap."""
-    stg = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").copy()
-    stg["PLAYER_ID"] = stg["PLAYER_ID"].astype("int64")
-    stg = stg.set_index("PLAYER_ID")
-    pt_cols = [c for c in stg.columns if c.startswith("nba_pt_") and c.endswith("__POSS")]
-    used = stg["nba_trad__FGA"] + 0.44 * stg["nba_trad__FTA"] + stg["nba_trad__TOV"]
-    unrecorded = (used - stg[pt_cols].sum(axis=1)).reindex(poss.index).fillna(0.0)
-    ok = poss > 0
-    e_sc = 75 * ob_sc_plays[ok].sum() / poss[ok].sum()          # equal share of on-ball scoring plays
-    expected = e_sc * poss.fillna(0.0) / 75
-    return ~has_sc_row & (expected >= cfg["MISSING_MIN_EXPECTED"]) & (unrecorded >= expected)
-
-
 def onball_volume(ob_plays: pd.Series, poss: pd.Series, eligible: pd.Series, cfg: dict) -> tuple[pd.DataFrame, dict]:
     """
     Args:
         ob_plays: on-ball plays (scoring + half-court passing) per player, indexed by PLAYER_ID.
         poss:     offensive possessions per player (NaN or 0 = none).
-        eligible: players who get a volume part (appear in a category, rows not unknown).
+        eligible: players who get a volume part (appear in a category, with possessions).
         cfg:      config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE).
 
     Returns (frame indexed like ob_plays with n75, vol75, vol_total; info with E, T, centring).
