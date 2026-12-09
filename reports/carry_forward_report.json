@@ -1,20 +1,16 @@
 {
-  "generated_at_utc": "2026-12-08T09:04:54.600960+00:00",
+  "generated_at_utc": "2026-12-09T09:00:47.890515+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
   "sources": [
     {
       "source_prefix": "nba_pass__",
-      "missing_player_ids": [
-        1643548
-      ],
+      "missing_player_ids": [],
       "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [
-        1643548
-      ],
+      "not_found_in_prev_player_ids": [],
       "carried_forward_count": 0,
-      "missing_count": 1
+      "missing_count": 0
     },
     {
       "source_prefix": "nba_pt_",
@@ -323,23 +319,14 @@
     },
     {
       "source_prefix": "pbp__",
-      "missing_player_ids": [
-        1643548
-      ],
+      "missing_player_ids": [],
       "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [
-        1643548
-      ],
+      "not_found_in_prev_player_ids": [],
       "carried_forward_count": 0,
-      "missing_count": 1
+      "missing_count": 0
     }
   ],
-  "impacted_players": [
-    {
-      "PLAYER_ID": 1643548,
-      "Player": "Tyler Bilodeau"
-    }
-  ],
+  "impacted_players": [],
   "pbp_unmatched_names": [],
   "notes": "If a player is missing from a secondary table today, we carry forward their last available values from the previous staging snapshot."
 }

@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-08T09:00:48.714938+00:00",
+  "generated_at_utc": "2026-12-09T09:00:14.294507+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "assets/data/raw/2026-27/regular",
@@ -7,7 +7,7 @@
     {
       "id": "nba_playtypes",
       "path": "assets/data/raw/2026-27/regular/nba_playtypes.parquet",
-      "rows": 1807,
+      "rows": 1826,
       "cols": 24,
       "ok": true,
       "error": null
