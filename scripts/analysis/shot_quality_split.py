@@ -41,7 +41,7 @@ from scipy.sparse.linalg import lsqr
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, REPO_ROOT)
-from scripts.calculate.config import XFG_FLOOR, XFG_DRIBBLE_WORDS, XFG_PADDING_VOLUME  # noqa: E402
+from scripts.calculate.config import XFG_FLOOR, XFG_PADDING_VOLUME, has_dribble_move  # noqa: E402
 
 OUT_DOC = os.path.join(REPO_ROOT, "docs", "shot_quality_split_results.md")
 PASS_KINDS = ["Catch-and-shoot three", "Catch-and-shoot two", "Inside 10 feet"]
@@ -55,7 +55,7 @@ def load_shots(season: str) -> pd.DataFrame:
     p = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular", "nba_shot_quality.parquet")
     d = pd.read_parquet(p)
     desc = d["descriptor"].fillna("").str.lower()
-    move = desc.apply(lambda s: any(w in s for w in XFG_DRIBBLE_WORDS))
+    move = has_dribble_move(desc)
     putback = desc.apply(lambda s: any(w in s for w in PUTBACK_WORDS))
     jump = d["sub_type"].eq("Jump Shot")
     near = d["shot_distance"] < 10

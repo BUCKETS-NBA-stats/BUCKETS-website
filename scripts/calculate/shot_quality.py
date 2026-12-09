@@ -12,7 +12,7 @@ The estimate is the expected points per attempt of the shots his passes created:
       estimates all the attempts his passes led to, misses included, and points ÷ attempts is
       expected points per attempt. Teammates' shooting luck mostly cancels out.
     - xFG is floored at XFG_FLOOR, so a rare make at very low xFG can't count as many attempts.
-    - Shots whose play-by-play descriptor shows a dribble move (XFG_DRIBBLE_WORDS) are left out,
+    - Shots whose play-by-play descriptor shows a dribble move (DRIBBLE_WORDS) are left out,
       to match the one-dribble rule for potential assists.
     - m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league expected points per
       attempt, v = league points per assisted make) pull passers with few assisted makes toward
@@ -31,6 +31,8 @@ import os
 
 import numpy as np
 import pandas as pd
+
+from scripts.calculate.config import has_dribble_move
 
 
 def load_shot_quality(path: str) -> pd.DataFrame:
@@ -52,8 +54,7 @@ def shot_quality_estimate(shots: pd.DataFrame, cfg: dict,
     estimate keeps only the quality he created.
     """
     a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
-    desc = a["descriptor"].fillna("").str.lower()
-    a = a[~desc.apply(lambda s: any(w in s for w in cfg["XFG_DRIBBLE_WORDS"]))]
+    a = a[~has_dribble_move(a["descriptor"])]
     a["PLAYER_ID"] = a["assist_id"].astype("int64")
     a["v"] = np.where(a["three"], 3.0, 2.0)
     a["w"] = 1.0 / np.maximum(a["xfg"], cfg["XFG_FLOOR"])

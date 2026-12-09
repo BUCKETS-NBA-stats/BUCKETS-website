@@ -16,6 +16,7 @@ if REPO_ROOT not in sys.path:
 from scripts.calculate import config as calc_config            # noqa: E402
 from scripts.calculate.volume_baseline import load_positions   # noqa: E402
 from scripts.stage import fill_playtypes as fp                 # noqa: E402
+from scripts.stage import passer_dribble                        # noqa: E402
 
 ALIASES_PATH = os.path.join("mappings", "player_aliases.csv")
 
@@ -334,6 +335,21 @@ def main() -> None:
     # Made free throws in no play type (technicals): in his On-ball points, not in points created
     sft = fp.special_ft(os.path.join(raw_dir, "nba_pbp_special_ft.parquet"), calc_config.FILL_FT_OUTSIDE)
     df["nba_ft__OUTSIDE_FTM"] = df[key].map(sft.groupby(key)["FTM"].sum()).fillna(0.0)
+
+    # ---- Assisted points by passer from the play-by-play: all, on shots without a dribble word, and
+    #      within one dribble at an average arena (scripts/stage/passer_dribble.py; build_season Phase 3a) ----
+    path_shots = os.path.join(raw_dir, "nba_pbp_shots.parquet")
+    path_games = os.path.join(raw_dir, "nba_games.parquet")
+    if os.path.exists(path_shots):
+        games = pd.read_parquet(path_games) if os.path.exists(path_games) else None
+        if games is None:
+            print(f"[WARN] Missing {path_games}; passers' shares within one dribble aren't corrected for arenas")
+        by, _ = passer_dribble.passer_counts(pd.read_parquet(path_shots), games)
+        df["pbp_ast__PTS"] = df[key].map(by["pts"]).fillna(0.0)
+        df["pbp_ast__PLAIN_PTS"] = df[key].map(by["plain"]).fillna(0.0)
+        df["pbp_ast__ADJ_PLAIN_PTS"] = df[key].map(by["plain_adj"]).fillna(0.0)
+    else:
+        print(f"[WARN] Missing {path_shots}; every passer gets the league share of assisted points within one dribble")
 
     # ---- Shot zones (Basketball-Reference) and shot kinds (NBA.com tracking), per player ----
     # Optional: if a file is missing, players carry forward from the previous staging snapshot below.

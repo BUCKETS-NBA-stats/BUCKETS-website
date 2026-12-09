@@ -338,6 +338,7 @@ _cfg = build_config(os.path.join(REPO_ROOT, "assets", "data", "raw",
 _cfg["PCT_AST_PTS_IN_PA"] = json.load(open(os.path.join(
     REPO_ROOT, "assets", "data", "raw", PRIMARY_SEASON, "regular",
     "pct_ast_pts_in_pa.json")))["values"]["PCT_AST_PTS_IN_PA"]
+_cfg["SEASON"] = PRIMARY_SEASON
 _stg = bs.compute_scoring_share_of_tov(_stg)
 
 _pt1a = {pt["slug"]: bs.phase1a_playtype(_stg, pt["slug"]) for pt in bs.PLAYTYPES}
@@ -535,6 +536,7 @@ if _cur >= _cfg["XFG_FIRST_SEASON"]:
         _cfg_c = build_config(os.path.join(_raw_cur, "ctg_league_averages.json"))
         with open(os.path.join(_raw_cur, "pct_ast_pts_in_pa.json"), encoding="utf-8") as _f:
             _cfg_c["PCT_AST_PTS_IN_PA"] = json.load(_f)["values"]["PCT_AST_PTS_IN_PA"]
+        _cfg_c["SEASON"] = _cur
         _stg_c = bs.compute_scoring_share_of_tov(pd.read_parquet(os.path.join(
             REPO_ROOT, "assets", "data", "staging", f"{_cur}__regular.parquet")))
         _pt1a_c = {pt["slug"]: bs.phase1a_playtype(_stg_c, pt["slug"]) for pt in bs.PLAYTYPES}
@@ -951,6 +953,16 @@ for _s, _df in season_dfs.items():
         _sum_fail.append(f"{_s} context Points: {int((_g > _TOL_BOX).sum())} players off by > {_TOL_BOX} (max {_g.max():.1f})")
 run_check("7", "7j", "All seasons: play types add up to the box score (FGA, FGM, TOV, PTS) and context Points "
           "add up to box-score points", not _sum_fail, "; ".join(_sum_fail))
+
+# 7k. Each passer's share of assisted points within one dribble: between 0 and 1, and the league's
+#     assisted points within one dribble stay PCT_AST_PTS_IN_PA of the total (within 0.1%)
+_sh = bs.ast_pts_within_dribble(_stg, _cfg)
+_ap = _stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")["nba_pass__AST_PTS_CREATED"].fillna(0.0)
+_lg_sh = float((_sh * _ap.reindex(_sh.index)).sum() / _ap.sum())
+_ok = bool(_sh.between(0, 1).all()) and abs(_lg_sh / _cfg["PCT_AST_PTS_IN_PA"] - 1) < 0.001       and _stg["pbp_ast__PTS"].sum() > 0
+run_check("7", "7k", f"{PRIMARY_SEASON} passers' shares of assisted points within one dribble are in [0, 1] and "
+          "average PCT_AST_PTS_IN_PA", _ok,
+          "" if _ok else f"range {_sh.min():.3f}-{_sh.max():.3f}, league {_lg_sh:.4f} vs {_cfg['PCT_AST_PTS_IN_PA']:.4f}")
 
 # 7h. 2024-25 estimate: each player's estimated attempts add up to his real zone attempts (scaled to his
 #     play-type FGA) and to his FGA in each play type; on-ball play types have no catch-and-shoot threes

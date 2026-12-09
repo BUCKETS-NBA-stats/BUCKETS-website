@@ -12,7 +12,7 @@ passer's shot-quality estimate gets credit for quality his shooters created.
 
 Shots. Assisted makes of a kind that can follow a pass within one dribble:
     catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out), and shots
-    inside SQ_CLOSE_FT feet. Shots after a dribble move (XFG_DRIBBLE_WORDS) and putbacks
+    inside SQ_CLOSE_FT feet. Shots after a dribble move (DRIBBLE_WORDS) and putbacks
     (SQ_PUTBACK_WORDS) are left out.
 Misses. Each make with xFG q (floored at XFG_FLOOR) stands in for w = 1/q attempts of that quality, as
     in shot_quality.py, so sums weighted by w are over attempts, misses included.
@@ -39,6 +39,7 @@ where they have a row.
 import numpy as np
 import pandas as pd
 
+from scripts.calculate.config import has_dribble_move
 from scripts.calculate.compute_pct_ast_pts import (
     FULLY_ASSISTED_DIST, PARTIAL_ASSIST_RATES, PARTIAL_FIXED_DIST,
 )
@@ -54,7 +55,7 @@ TR_NON_CS_CLOSE = 0.40                       # transition: share of non-catch-an
 def pass_kind(shots: pd.DataFrame, cfg: dict) -> pd.Series:
     """Kind of shot for those that can follow a pass within one dribble; None for the rest."""
     desc = shots["descriptor"].fillna("").str.lower()
-    move = desc.apply(lambda s: any(w in s for w in cfg["XFG_DRIBBLE_WORDS"]))
+    move = has_dribble_move(shots["descriptor"])
     putback = desc.apply(lambda s: any(w in s for w in cfg["SQ_PUTBACK_WORDS"]))
     near = shots["shot_distance"] < cfg["SQ_CLOSE_FT"]
     jump = shots["sub_type"].eq("Jump Shot")

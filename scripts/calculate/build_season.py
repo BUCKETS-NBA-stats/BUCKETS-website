@@ -345,6 +345,39 @@ def _sum_scoring_plays(pt1a: dict[str, pd.DataFrame], slugs: list[str]) -> pd.Se
     return combined.sum(axis=1)
 
 
+def ast_pts_within_dribble(df_stg: pd.DataFrame, cfg: dict) -> pd.Series:
+    """
+    Each passer's share of his assisted points that came on shots within one dribble, by PLAYER_ID.
+
+    NBA.com's potential assists count only passes followed by a shot within one dribble; its assisted
+    points count every assist. The play-by-play describes each shot; descriptions only roughly track
+    dribbles, so we use how far a passer sits from the league, not his share itself. His points within one
+    dribble are counted at an average arena (pbp_ast__ADJ_PLAIN_PTS, scripts/stage/passer_dribble.py):
+
+        ratio  = (his points within one dribble / league share + K) / (his assisted points + K),
+                 K = PASSER_DRIBBLE_PADDING, league share = SUM(points within one dribble) / SUM(points)
+        share  = PCT_AST_PTS_IN_PA x ratio, rescaled so the league's assisted points within one dribble
+                 stay PCT_AST_PTS_IN_PA of the total, never above 1.
+
+    A passer with no play-by-play assisted points, a season without the play-by-play file, and every
+    season before PASSER_DRIBBLE_FIRST_SEASON (cfg["SEASON"]) get PCT_AST_PTS_IN_PA.
+    """
+    season = cfg.get("SEASON", cfg["PASSER_DRIBBLE_FIRST_SEASON"])
+    st = df_stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+    pct = cfg["PCT_AST_PTS_IN_PA"]
+    if (season < cfg["PASSER_DRIBBLE_FIRST_SEASON"] or "pbp_ast__PTS" not in st.columns
+            or st["pbp_ast__PTS"].sum() <= 0):
+        return pd.Series(pct, index=st.index)
+    pts = st["pbp_ast__PTS"].fillna(0.0)
+    plain = st["pbp_ast__ADJ_PLAIN_PTS"].fillna(0.0)
+    K = cfg["PASSER_DRIBBLE_PADDING"]
+    ratio = (plain / (plain.sum() / pts.sum()) + K) / (pts + K)
+    ast = st["nba_pass__AST_PTS_CREATED"].fillna(0.0)
+    if ast.sum() > 0:
+        ratio = ratio * ast.sum() / (ast * ratio).sum()
+    return (pct * ratio).clip(upper=1.0)
+
+
 def phase3a_passing(
     df_stg: pd.DataFrame,
     pt1a: dict[str, pd.DataFrame],
@@ -372,7 +405,7 @@ def phase3a_passing(
         player_df columns (one row per player with any staging data):
             PLAYER_ID, Player,
             playmaking_tovs, hc_playmaking_tovs,
-            ft_assist, playmaking_plays_ex_tov, playmaking_pts,
+            ft_assist, ast_pts_share, playmaking_plays_ex_tov, playmaking_pts,
             actual_pppa, pppa_target, pppa_padded,
             obs_plays, hc_scoring_plays, tr_scoring_plays,
             total_scoring_plays, total_playmaking_plays,
@@ -412,8 +445,10 @@ def phase3a_passing(
         + base["ft_assist"] * cfg["PCT_FT_AST_NO_SHOT"]
     )
 
+    # His assisted points within one dribble, to match potential assists
+    base["ast_pts_share"] = ast_pts_within_dribble(df_stg, cfg).reindex(base.index).fillna(cfg["PCT_AST_PTS_IN_PA"])
     base["playmaking_pts"] = (
-        passing["nba_pass__AST_PTS_CREATED"] * cfg["PCT_AST_PTS_IN_PA"]
+        passing["nba_pass__AST_PTS_CREATED"] * base["ast_pts_share"]
         + base["ft_assist"] * cfg["LG_AVG_PP_FT_AST"]
     )
 
@@ -1304,6 +1339,7 @@ def main() -> int:
 
     cfg = build_config(ctg_path)
     cfg["PCT_AST_PTS_IN_PA"] = pct_ast_pts_in_pa
+    cfg["SEASON"] = season
     print(f"[INFO] CTG_HC_PPP={cfg['CTG_HC_PPP']:.4f}  CTG_TOV_PENALTY={cfg['CTG_TOV_PENALTY']:.4f}")
     print(f"[INFO] PCT_AST_PTS_IN_PA={cfg['PCT_AST_PTS_IN_PA']:.4f}")
 

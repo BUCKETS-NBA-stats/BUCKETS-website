@@ -1,5 +1,7 @@
 import json
 
+import pandas as pd
+
 # ── Fixed constants (season-independent) ─────────────────────────────────────
 
 # Passing & playmaking
@@ -16,7 +18,19 @@ XFG_FIRST_SEASON    = "2025-26"
 XFG_PADDING_VOLUME  = 600      # least padding within 0.3% of the best year-over-year RMSE
 XFG_FLOOR           = 0.40     # xFG below this counts as this (a make stands for at most 2.5 attempts)
 XFG_PRIOR_MAKES     = 50       # extra assisted makes at the league's shot quality
-XFG_DRIBBLE_WORDS   = ("pullup", "step back", "driving", "fadeaway", "turnaround", "floating")
+
+# Shots after a dribble move: play-by-play descriptions with one of these words, matched with spaces
+# and hyphens removed ("Step Back", "step-back" and "stepback" all count). Used by the shot-quality
+# estimate, the passer/shooter split and each passer's share of assisted points within one dribble.
+DRIBBLE_WORDS       = ("pullup", "stepback", "driving", "fadeaway", "turnaround", "floating")
+
+# Each passer's share of assisted points within one dribble (scripts/analysis/passer_dribble_share.py,
+# docs/passer_dribble_share_results.md): his share of assisted points on shots without a dribble word,
+# corrected for the arenas' scorekeepers (scripts/stage/passer_dribble.py), over the league's, padded
+# toward the league with this many assisted points. Before PASSER_DRIBBLE_FIRST_SEASON, passers' own
+# shares don't beat the league value once arenas are taken out, so every passer gets the league value.
+PASSER_DRIBBLE_PADDING      = 200
+PASSER_DRIBBLE_FIRST_SEASON = "2015-16"
 
 # Splitting the quality of shots set up by a pass between passer and shooter (same seasons;
 # scripts/calculate/passer_shooter_split.py, tested in scripts/analysis/shot_quality_split.py)
@@ -116,6 +130,12 @@ FILL_HISTORY_WEIGHTS = (1.0, 0.7, 0.5)   # most recent season first
 FILL_FT_OUTSIDE = ["technical"]
 
 
+def has_dribble_move(text: pd.Series) -> pd.Series:
+    """True where a play-by-play shot description has a dribble word (DRIBBLE_WORDS)."""
+    t = text.fillna("").str.lower().str.replace(r"[\s\-]", "", regex=True)
+    return t.str.contains("|".join(DRIBBLE_WORDS), regex=True)
+
+
 def fill_config() -> dict:
     """Settings for scripts/stage/fill_playtypes.py."""
     return {
@@ -187,7 +207,9 @@ def build_config(ctg_json_path: str) -> dict:
         "XFG_PADDING_VOLUME":  XFG_PADDING_VOLUME,
         "XFG_FLOOR":           XFG_FLOOR,
         "XFG_PRIOR_MAKES":     XFG_PRIOR_MAKES,
-        "XFG_DRIBBLE_WORDS":   XFG_DRIBBLE_WORDS,
+        "DRIBBLE_WORDS":       DRIBBLE_WORDS,
+        "PASSER_DRIBBLE_PADDING": PASSER_DRIBBLE_PADDING,
+        "PASSER_DRIBBLE_FIRST_SEASON": PASSER_DRIBBLE_FIRST_SEASON,
         "SQ_CLOSE_FT":         SQ_CLOSE_FT,
         "SQ_PUTBACK_WORDS":    SQ_PUTBACK_WORDS,
         "HC_CLAMP_MAX":        HC_CLAMP_MAX,

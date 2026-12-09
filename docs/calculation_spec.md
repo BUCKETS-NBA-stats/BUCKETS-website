@@ -45,7 +45,9 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | XFG_PADDING_VOLUME | 600 | Pseudo-observations for padded PPPA, shot-quality target |
 | XFG_FLOOR | 0.40 | xFG below this counts as this in the shot-quality estimate |
 | XFG_PRIOR_MAKES | 50 | Extra assisted makes at the league's shot quality in the shot-quality estimate |
-| XFG_DRIBBLE_WORDS | pullup, step back, driving, fadeaway, turnaround, floating | Play-by-play shot descriptors left out of the shot-quality estimate (shots after a dribble move) |
+| DRIBBLE_WORDS | pullup, stepback, driving, fadeaway, turnaround, floating | Words in a play-by-play shot description that mark a shot after a dribble move, matched with spaces and hyphens removed. Used by the shot-quality estimate, the passer/shooter split and each passer's share of assisted points within one dribble |
+| PASSER_DRIBBLE_PADDING | 200 | Assisted points of padding toward the league in each passer's share of assisted points within one dribble (`scripts/analysis/passer_dribble_share.py`, `docs/passer_dribble_share_results.md`) |
+| PASSER_DRIBBLE_FIRST_SEASON | 2015-16 | First season that uses passers' own shares of assisted points within one dribble; earlier seasons use PCT_AST_PTS_IN_PA for every passer |
 | SQ_CLOSE_FT | 10 | Passer/shooter split: shots inside this distance are one kind of shot; farther jump shots are catch-and-shoot (twos and threes apart) |
 | SQ_PUTBACK_WORDS | tip, putback | Passer/shooter split: descriptors left out (putbacks) |
 | HC_CLAMP_MAX | 0.86859 | Upper bound for half-court scoring % |
@@ -183,6 +185,8 @@ These depend on the data and are computed at specific points in the pipeline. Li
 
 **Free throws by kind (ingest).** `nba_pbp_shots.py` also writes `nba_pbp_special_ft.parquet`: each player's technical, flagrant, away-from-play, clear-path and transition take-foul free throws per team (attempts, makes, trips), read from the play-by-play. A free throw the feed doesn't label takes the kind of the last non-technical foul before it. Technical free throws are in no play type: in a per-player check (players listed in all 11 play types, 2013-14 to 2024-25) each made technical adds 1.07 points to the gap between box-score and play-type points, against 0.33 for flagrant, 0.37 for away-from-play, 0.69 for clear-path and 0.72 for take-foul free throws, which NBA.com's play types already hold in part. FILL_FT_OUTSIDE (technical) lists the kinds treated as outside the play types.
 
+**Games (ingest).** `nba_pbp_shots.py` also writes `nba_games.parquet`: each game's date and home team, from NBA.com's team game log. The home team's arena is whose scorekeepers describe the shots (each passer's share of assisted points within one dribble, Phase 3a).
+
 **Filling the play types NBA.com doesn't list (staging, `scripts/stage/fill_playtypes.py`).** NBA.com lists a player's play type only when he has 10 or more plays; from 2024-25 on it often lists only a traded player's first team in some play types; and it sometimes drops a row it listed earlier. Staging fills every player × team × play type so that each player's play types add up to his box score with that team:
 
 1. **Games missing from NBA.com's data.** Since 2025-26 each team has play-type data for 77-80 of its 82 games. Each team's play-type totals and its players' listed rows are multiplied by the team's games / its games in the play-type data.
@@ -196,7 +200,7 @@ These depend on the data and are computed at specific points in the pipeline. Li
    - FGA, FGM, 3PM, points and turnovers are each their own grid, starting from the filled plays × the team's unlisted rate per play in that play type. In a filled cell, attempts stay at or below plays, points at or below 3 per play, turnovers at or below plays, makes at or below attempts and 3PM at or below makes.
 4. **The rest of the box score.** Team play-type totals hold a little less than the box score (about 99.8% of FGA), so each player's remainder in each stat is spread over all his play types in proportion (makes only where there's room under attempts).
 
-Outputs: `staging/{season}__{type}__playtypes.parquet`, one row per player × team × play type with SOURCE listed (NBA.com today), kept or filled; and per player in the staging file, summed over teams, `nba_pt_{slug}__POSS, PTS, FGA, FGM, FG3M, TOV, PPP, TOV_POSS_PCT, LISTED`, `nba_ft__OUTSIDE_FTM` (made free throws in no play type) and `nba_pt__EST_SHARE`: his plays given above 10 in the grid / his play-type plays (a traded player's missing stint, or a row NBA.com dropped). The season CSV carries it as "Estimated play-type share"; the website marks players above 10%. Each season's expected rates use only that season and earlier ones, so seasons are built in order.
+Outputs: `staging/{season}__{type}__playtypes.parquet`, one row per player × team × play type with SOURCE listed (NBA.com today), kept or filled; and per player in the staging file, summed over teams, `nba_pt_{slug}__POSS, PTS, FGA, FGM, FG3M, TOV, PPP, TOV_POSS_PCT, LISTED`, `nba_ft__OUTSIDE_FTM` (made free throws in no play type), `pbp_ast__PTS`, `pbp_ast__PLAIN_PTS` and `pbp_ast__ADJ_PLAIN_PTS` (his assisted points in the play-by-play: all, on shots without a dribble word, and within one dribble at an average arena) and `nba_pt__EST_SHARE`: his plays given above 10 in the grid / his play-type plays (a traded player's missing stint, or a row NBA.com dropped). The season CSV carries it as "Estimated play-type share"; the website marks players above 10%. Each season's expected rates use only that season and earlier ones, so seasons are built in order.
 
 ---
 
@@ -321,7 +325,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 ```
 
 - Each assisted make with xFG q stands in for 1/q attempts of that quality, so the sum estimates all the attempts his passes led to, misses included, and teammates' shooting luck mostly cancels out. Points count 2 or 3 per make.
-- Makes whose play-by-play descriptor contains one of XFG_DRIBBLE_WORDS are left out, to match the one-dribble rule for potential assists.
+- Makes whose play-by-play descriptor contains one of DRIBBLE_WORDS are left out, to match the one-dribble rule for potential assists.
 - m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league points ÷ league SUM of 1/xFG, v = league points per assisted make). A passer with no assisted makes gets x.
 - The points on his assisted makes leave out his shooters' part of their shot quality (passer/shooter split, below).
 - PPPA target rescales the estimate to PPPA units (league average = LG_AVG_PPPA), which absorbs free-throw assists, and-ones and the one-dribble share.
@@ -329,13 +333,21 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 
 **Passer/shooter split of shot quality (from XFG_FIRST_SEASON on; `scripts/calculate/passer_shooter_split.py`).** The quality of a shot set up by a pass comes partly from the passer and partly from the shooter (where he stands, how he moves, how he finishes). We split it so each gets credit only for his part:
 
-- **Shots:** assisted makes that can follow a pass within one dribble: catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out) and shots inside SQ_CLOSE_FT feet. Shots after a dribble move (XFG_DRIBBLE_WORDS) and putbacks (SQ_PUTBACK_WORDS) are left out.
+- **Shots:** assisted makes that can follow a pass within one dribble: catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out) and shots inside SQ_CLOSE_FT feet. Shots after a dribble move (DRIBBLE_WORDS) and putbacks (SQ_PUTBACK_WORDS) are left out.
 - **Weights:** each make stands for w = 1 / max(xFG, XFG_FLOOR) attempts, as in the shot-quality estimate.
 - **Quality:** y = expected points of the shot (2 or 3 × xFG) − the league average for its kind (SUM points ÷ SUM w).
 - **Split:** weighted ridge regression, y = passer part + shooter part, with each player once as passer and once as shooter and the equivalent of XFG_PRIOR_MAKES makes at the league average for every player. Each part is then centred within each kind so both net to zero across the league. In 2025-26 about 90% of the variation is the shooter's (`docs/shot_quality_split_results.md`).
 - **Shot quality from passers** (by shooter): SUM over his makes of w × passer part, in points, split into catch-and-shoot and close shots. Added to his scoring baseline (Phases 1b and 4).
 - **Shooters' part** (by passer): SUM over his assisted makes of w × shooter part. Taken out of the points in his shot-quality estimate.
 - **Spreading across play types.** A shooter's catch-and-shoot and close points go to his play types in proportion to his FGM in each × the share of that play type's makes in that kind of shot × the share of those that are assisted, from the table in `docs/pct_ast_pts_in_pa_spec.md` (transition's catch-and-shoot share from `pct_ast_pts_in_pa.json`). A player with no FGM in those play types gets the league's proportions among the play types where he has a row; a player with no row in any of them gets no change.
+
+**Each passer's share of assisted points within one dribble.** NBA.com's potential assists count only passes followed by a shot within one dribble, but its assisted points count every assist, so we count only the part of his assisted points that came within one dribble. The play-by-play describes each shot; a shot whose description has a dribble word (DRIBBLE_WORDS) counts as after a dribble. Descriptions only roughly track dribbles ("driving" covers one-dribble drives too, and fewer shots were described in early seasons), so we use how far he sits from the league, not his share itself:
+
+- **Arenas.** Each arena's scorekeepers write dribble words more or less often (Golden State's 5.4 times the average in 2013-14, Milwaukee's 0.12; 0.87 to 1.17 in 2025-26). Staging fits, each season, dribble points of shooting team t in arena a = his points × D × team_t × arena_a (D = the league's share of assisted points after a dribble word; arena = the home team's, neutral sites and the 2019-20 Orlando restart as their own groups), matching each team's and each arena's totals in turn; every team plays in every arena, so the two can be told apart. Arena effects average 1 over the league's assisted points (`scripts/stage/passer_dribble.py`, game home teams in `nba_games.parquet` from `nba_pbp_shots.py`).
+- Staging counts, per passer, his assisted points in the play-by-play (`pbp_ast__PTS`), those on shots without a dribble word (`pbp_ast__PLAIN_PTS`), and his points within one dribble at an average arena (`pbp_ast__ADJ_PLAIN_PTS` = PTS × (1 − his dribble points / Σ over his assisted makes of points × arena effect)).
+- Ratio = (ADJ_PLAIN_PTS / league share + K) / (PTS + K), where league share = Σ ADJ_PLAIN_PTS / Σ PTS and K = PASSER_DRIBBLE_PADDING. Only this season's passes count.
+- His share = PCT_AST_PTS_IN_PA × ratio, rescaled so the league's assisted points within one dribble stay PCT_AST_PTS_IN_PA of NBA.com's total, and never above 1. A passer with no play-by-play assisted points gets PCT_AST_PTS_IN_PA.
+- **Seasons.** From PASSER_DRIBBLE_FIRST_SEASON on, one half of a passer's games predicts the other half better than the league value does at this padding; before it, with arenas taken out, it doesn't, so every passer gets PCT_AST_PTS_IN_PA (`docs/passer_dribble_share_results.md`). In 2025-26 the share runs from 0.74 (5th percentile) to 0.90 (95th) for passers with 300+ assisted points. Big men are lowest: their passes often go to guards who then drive or pull up.
 
 **Calculations (dependency order):**
 
@@ -348,7 +360,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | HC Playmaking TOVs | `Playmaking TOVs - Transition Playmaking TOVs` | Half-court playmaking turnovers | 3a |
 | FT assist | `AST_Adj - AST - Secondary_AST` | Free-throw assists | 3a |
 | Playmaking Plays ex TOV | `Potential_AST + FT assist * PCT_FT_AST_NO_SHOT` | Playmaking plays excluding turnovers | 3a |
-| Playmaking Pts | `AST_PTS_Created * PCT_AST_PTS_IN_PA + FT assist * LG_AVG_PP_FT_AST` | Total playmaking points (PCT_AST_PTS_IN_PA corrects for assists on 2+ dribble shots which are excluded from Potential AST) | 3a |
+| Playmaking Pts | `AST_PTS_Created * his share within one dribble + FT assist * LG_AVG_PP_FT_AST` | Total playmaking points (his share within one dribble, above, leaves out assisted points on shots after 2+ dribbles, which aren't potential assists) | 3a |
 | Actual PPPA | `Playmaking Pts / Playmaking Plays ex TOV` | Actual points per playmaking action | 3a |
 | PPPA target | Before XFG_FIRST_SEASON: `LG_AVG_PPPA`. From XFG_FIRST_SEASON on: the passer's shot-quality estimate (below), rescaled so `SUM(PPPA target * Playmaking Plays ex TOV) / SUM(Playmaking Plays ex TOV) = LG_AVG_PPPA` | What actual PPPA is pulled toward | 3a |
 | PPPA (padded) | `(PPPA target * K + Playmaking Pts) / (Playmaking Plays ex TOV + K)`, K = PADDING_VOLUME before XFG_FIRST_SEASON, XFG_PADDING_VOLUME from it on | Stabilized PPPA estimate | 3a |

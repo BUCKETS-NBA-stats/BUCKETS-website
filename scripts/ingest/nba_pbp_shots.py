@@ -106,15 +106,24 @@ def with_retries(fn: Callable[[], T], label: str, attempts: int = 5) -> T:
 
 
 def fetch_game_list(season: str, season_type: str) -> pd.DataFrame:
-    """One row per game: game_id, game_date, fga (both teams' box-score FGA)."""
+    """One row per game: game_id, game_date, home_team_id, fga (both teams' box-score FGA)."""
     def _call() -> pd.DataFrame:
         return leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
                                            player_or_team_abbreviation="T", timeout=60).get_data_frames()[0]
     df = with_retries(_call, f"game list {season}")
+    df["home"] = df["MATCHUP"].str.contains(" vs. ", regex=False)
     g = (df.groupby("GAME_ID", as_index=False)
            .agg(game_date=("GAME_DATE", "first"), fga=("FGA", "sum"))
            .rename(columns={"GAME_ID": "game_id"}))
+    g["home_team_id"] = g["game_id"].map(df[df["home"]].set_index("GAME_ID")["TEAM_ID"]).astype("Int64")
     return g.sort_values("game_id").reset_index(drop=True)
+
+
+def write_games(games: pd.DataFrame, raw_dir: str) -> None:
+    """nba_games.parquet: game_id, game_date, home_team_id (the arena, whose scorekeepers describe the shots)."""
+    path = os.path.join(raw_dir, "nba_games.parquet")
+    games[["game_id", "game_date", "home_team_id"]].to_parquet(path + ".tmp", index=False)
+    os.replace(path + ".tmp", path)
 
 
 def fetch_live(game_id: str) -> pd.DataFrame:
@@ -294,6 +303,7 @@ def main() -> int:
     os.makedirs(game_dir, exist_ok=True)
 
     games = fetch_game_list(season, season_type)
+    write_games(games, raw_dir)
     rosters = {} if live else fetch_rosters(season, season_type)   # live: fetched on the first missing game
     box_fga = games.set_index("game_id")["fga"]
 

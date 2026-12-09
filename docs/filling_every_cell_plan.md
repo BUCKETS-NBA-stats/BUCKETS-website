@@ -122,17 +122,15 @@ Every player now has some estimated plays, so the dagger is kept for players whe
 
 Split between On-ball (half court) and Transition only, in proportion to his estimated half-court and transition passing points, as now.
 
-### 2b. Assists on shots after a dribble (Decided in principle; results to review)
+### 2b. Assists on shots after a dribble (Decided, built)
 
-**Now:** NBA.com's potential assists count only passes followed by a shot within one dribble, but its assisted points count every assist. To match the two, we multiply every passer's assisted points by one league share each season (PCT_AST_PTS_IN_PA, 0.817 in 2025-26), estimated from the play-type table in `docs/pct_ast_pts_in_pa_spec.md`.
+NBA.com's potential assists count only passes followed by a shot within one dribble, but its assisted points count every assist. Each passer's assisted points are multiplied by his own share within one dribble, not one league share for everyone. Details and results: `docs/calculation_spec.md` (Phase 3a) and `docs/passer_dribble_share_results.md`.
 
-**Change:** use each passer's own assisted shots. For each passer, his share of assisted points on shots without a dribble description (none of the `XFG_DRIBBLE_WORDS` the shot-quality estimate already leaves out), divided by the league's share, gives how far he sits from the league; we multiply the league value by that, padded toward the league value for passers with few assists.
-
-- **Why not play types:** the per-shot data shows each passer's own assisted shots directly, which is better than inferring them from his teammates' play types.
-- **What the data shows (2025-26):** the league share of assisted points on shots without a dribble description is 0.713. It's lower than 0.817 because "driving" covers one-dribble drives too, so descriptions only roughly track dribbles. That's why we use each passer's difference from the league, not the level. Across the 178 passers with 300+ assisted points, the share runs from 0.61 (5th percentile) to 0.81 (95th), median 0.72: about ±12% around the league.
-- **Padding:** chosen with the same year-over-year rule we used for PPPA padding.
-- **Earlier seasons:** described shots rise from 30% of all shots in 2013-14 to 68% in 2025-26, so we check how much passers differ in each season before relying on it.
-- **Before adopting:** you review the results (who moves, by how much).
+- **His share.** His share of assisted points on shots without a dribble word in the play-by-play, divided by the league's, times the league value (PCT_AST_PTS_IN_PA, 0.817 in 2025-26), never above 1. Descriptions only roughly track dribbles ("driving" covers one-dribble drives too), so we use his difference from the league, not the level.
+- **Arenas.** Each arena's scorekeepers write dribble words more or less often (Golden State's 5.4 times the average in 2013-14; 0.87 to 1.17 across arenas in 2025-26). Every team plays in every arena, so we fit an effect for each arena each season, with each team's style taken out, and compare each passer's shots with what the arenas he played in record for an average team.
+- **Padding.** 200 assisted points toward the league, the least within 0.3% of the best year-over-year error, the same rule as PPPA. Only this season's passes count, as for padded PPPA.
+- **Seasons.** From 2015-16 on, passers' own shares predict the other half of their games better than the league value. In 2013-14 and 2014-15, with arenas taken out, they don't, so every passer gets the league value.
+- **Effect.** High-volume creators whose passes lead to catch-and-shoot shots gain (2025-26: Castle +1.7 Total rPC/75, Avdija +1.6, Gilgeous-Alexander +1.3); bigs and teams whose shooters often drive after the pass lose (Cam Spencer −1.0, Claxton −0.6). For players with 2,000+ possessions the median change is 0.05 to 0.15 a season.
 
 ## Part 3: Shot distances by play type
 
@@ -249,7 +247,7 @@ How often each is refreshed depends on how much it moves the results.
 
 | Table | When | Why |
 |---|---|---|
-| League play-type rates per possession (1a), league dribble share (2b) | Daily, from the season's own data | Already computed from the current season; no schedule needed. |
+| League play-type rates per possession (1a), league dribble share and arena effects (2b) | Daily, from the season's own data | Already computed from the current season; no schedule needed. |
 | Assisted rates (3c), starting zone table (3d) | All-Star break and the last day of the regular season | They decide every player's shot distances by context. Both times we refit and use the new tables once you've approved the rows. Each fit already checks itself on players it didn't see, and its cost for changes keeps it close to the current table when there's less data, as at the All-Star break. Until the All-Star break, a new season uses the previous season's tables. |
 | Padding for 1a and 2b | Last day of the regular season | They move only a few players, and change little from year to year. |
 | Mapping table (3b) | Before each season | Changes only when NBA.com changes its descriptions; the daily ingest reports new ones in between. |
@@ -260,4 +258,4 @@ The starting table's league factors moved by at most 0.12 over 13 seasons, so tw
 
 ## To decide
 
-1. **2b:** the results, once built.
+Nothing open.
