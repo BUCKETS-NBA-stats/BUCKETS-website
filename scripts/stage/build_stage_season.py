@@ -17,6 +17,7 @@ from scripts.calculate import config as calc_config            # noqa: E402
 from scripts.calculate.volume_baseline import load_positions   # noqa: E402
 from scripts.stage import fill_playtypes as fp                 # noqa: E402
 from scripts.stage import passer_dribble                        # noqa: E402
+from scripts.stage import shot_distances                        # noqa: E402
 
 ALIASES_PATH = os.path.join("mappings", "player_aliases.csv")
 
@@ -351,17 +352,20 @@ def main() -> None:
     else:
         print(f"[WARN] Missing {path_shots}; every passer gets the league share of assisted points within one dribble")
 
-    # ---- Shot zones (Basketball-Reference) and shot kinds (NBA.com tracking), per player ----
-    # Optional: if a file is missing, players carry forward from the previous staging snapshot below.
-    path_bbsh = os.path.join(raw_dir, "bbref_shooting.parquet")
-    if os.path.exists(path_bbsh):
-        bb = pd.read_parquet(path_bbsh)
-        bb = bb[bb["is_total"].astype(bool) & bb[key].notna()].copy()
-        bb[key] = bb[key].astype("int64")
-        sh_cols = [c for c in bb.columns if c.startswith(("pct_fga_", "fg_pct_", "pct_ast_"))] + ["avg_dist"]
-        df = df.merge(prefix_except(bb[[key] + sh_cols], "bbref_sh__", keep_cols), on=key, how="left")
+    # ---- Shot zones (NBA.com play-by-play; shot chart for older play-by-play) and shot kinds
+    #      (NBA.com tracking), per player. Shot kinds carry forward from the previous staging if missing. ----
+    if os.path.exists(path_shots):
+        path_chart = os.path.join(raw_dir, "nba_shot_chart.parquet")
+        chart = pd.read_parquet(path_chart) if os.path.exists(path_chart) else None
+        zones, zinfo = shot_distances.player_zones(pd.read_parquet(path_shots), chart, season)
+        if zinfo["chart_seasons_shots"] and zinfo["from_chart"] < 0.99 * zinfo["chart_seasons_shots"]:
+            print(f"[WARN] Shot zones: only {zinfo['from_chart']} of {zinfo['chart_seasons_shots']} shots have the "
+                  f"shot chart's distance (run scripts/ingest/nba_shot_chart.py)")
+        new = pd.DataFrame({(f"nba_desc__{c[1:]}" if c.startswith("D") else f"nba_zone__{c}"):
+                            df[key].map(zones[c]) for c in zones.columns}, index=df.index)
+        df = pd.concat([df, new], axis=1)
     else:
-        print(f"[WARN] Missing {path_bbsh}; shot zones carry forward from the previous staging")
+        print(f"[WARN] Missing {path_shots}; no shot zones")
     path_kinds = os.path.join(raw_dir, "nba_tracking_shot_kinds.parquet")
     if os.path.exists(path_kinds):
         kinds = pd.read_parquet(path_kinds)
@@ -397,7 +401,7 @@ def main() -> None:
     )
     carry_reports.append(pt_report)
 
-    for prefix in ("bbref_sh__", "nba_trk__"):
+    for prefix in ("nba_trk__",):
         if prev_stage is not None and not any(c.startswith(prefix) for c in df.columns):
             # File missing today: add the columns empty so every player carries forward
             for c in prev_stage.columns:

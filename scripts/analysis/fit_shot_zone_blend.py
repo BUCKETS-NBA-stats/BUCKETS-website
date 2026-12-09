@@ -52,7 +52,7 @@ def rows_for_season(season: str) -> tuple[pd.DataFrame, np.ndarray]:
     d = sz.inputs_from_staging(st)
     lg = sz.league_numbers(d)
     out = []
-    for pid, fga, fgm, fg3m, share, zone_fg, trk in sz.player_inputs(d):
+    for pid, fga, fgm, fg3m, share, zone_fg, trk, mins in sz.player_inputs(d):
         p3, p2kind = sz.his_pcts(trk, lg)
         mk3 = sz.split_3pm(fg3m, trk, p3)
         v = sz.cell_values(sz.cell_fg(zone_fg, p2kind), lg["fg_factor"])

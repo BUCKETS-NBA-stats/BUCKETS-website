@@ -35,7 +35,8 @@ STEPS = [
     ("ctg_league_avgs",   ["scripts/ingest/ctg_league_avgs.py"]),
     ("nba_tracking_shots",["scripts/ingest/nba_tracking_shots.py"]),
     ("bbref_positions",   ["scripts/ingest/bbref_positions.py"]),
-    ("bbref_shooting",    ["scripts/ingest/bbref_shooting.py"]),
+    ("nba_pbp_shots",     ["scripts/ingest/nba_pbp_shots.py"]),
+    ("nba_shot_chart",    ["scripts/ingest/nba_shot_chart.py"]),   # skips seasons from 2020-21 on
     ("nba_shot_quality",  ["scripts/ingest/nba_shot_quality.py"]),  # skips seasons before XFG_FIRST_SEASON
     ("build_stage",       ["scripts/stage/build_stage_season.py"]),
     ("validate_stage",    ["scripts/qa/validate_stage_season.py"]),

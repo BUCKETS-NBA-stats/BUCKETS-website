@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-09T21:00:15.628653+00:00",
+  "generated_at_utc": "2026-12-09T21:29:06.943316+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -19,44 +19,6 @@
       "not_found_in_prev_player_ids": [],
       "carried_forward_count": 0,
       "missing_count": 0
-    },
-    {
-      "source_prefix": "bbref_sh__",
-      "missing_player_ids": [
-        203486,
-        1631127,
-        1641723,
-        1641736,
-        1641759,
-        1641780,
-        1642352,
-        1642911,
-        1642927,
-        1643022,
-        1643265,
-        1643548,
-        1643576,
-        1643640
-      ],
-      "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [
-        203486,
-        1631127,
-        1641723,
-        1641736,
-        1641759,
-        1641780,
-        1642352,
-        1642911,
-        1642927,
-        1643022,
-        1643265,
-        1643548,
-        1643576,
-        1643640
-      ],
-      "carried_forward_count": 0,
-      "missing_count": 14
     },
     {
       "source_prefix": "nba_trk__",

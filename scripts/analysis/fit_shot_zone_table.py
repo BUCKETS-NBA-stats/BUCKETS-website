@@ -90,8 +90,8 @@ def score(d, real, ids, keep, table) -> dict[str, float]:
         zone_of_cell = np.zeros((len(sz.CELLS), len(sz.ZONES)))
         zone_of_cell[np.arange(len(sz.CELLS)), sz.CELL_ZONE] = 1.0
         att, mk = {}, {}
-        for pid, fga, fgm, fg3m, share, zone_fg, trk in sz.player_inputs(d.loc[keep]):
-            a, m = sz.player_grid(fga, fgm, fg3m, share, zone_fg, trk, lg)
+        for pid, fga, fgm, fg3m, share, zone_fg, trk, mins in sz.player_inputs(d.loc[keep]):
+            a, m = sz.player_grid(fga, fgm, fg3m, share, zone_fg, trk, lg, mins)
             att[pid], mk[pid] = a @ zone_of_cell, m @ zone_of_cell
     finally:
         sz.ZONE_TABLE = base

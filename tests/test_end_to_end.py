@@ -971,9 +971,7 @@ _zin = pd.DataFrame(index=_zs.index)
 for _s in sz.SLUGS:
     for _a, _b in (("fga", "FGA"), ("fgm", "FGM"), ("fg3m", "FG3M")):
         _zin[f"{_a}_{_s}"] = _zs[f"nba_pt_{_s}__{_b}"]
-for _z in sz.BBREF_ZONES:
-    _zin[f"share_{_z}"] = _zs[f"bbref_sh__pct_fga_{_z}"]
-    _zin[f"fg_{_z}"] = _zs[f"bbref_sh__fg_pct_{_z}"]
+sz.zone_inputs(_zs, _zin)
 for _k in ("cs", "pu"):
     for _x in ("FG2A", "FG2M", "FG3A", "FG3M"):
         _zin[f"{_k}_{_x}"] = _zs[f"nba_trk__{_k}_{_x}"]
@@ -981,7 +979,7 @@ _zin = _zin.astype(float)
 _est = sz.estimate(_zin)
 _att, _mk = _est["att"], _est["mk"]
 _ptf = sum(_zin.loc[_att.index, f"fga_{_s}"].fillna(0) for _s in sz.SLUGS)
-_real = pd.DataFrame({z: _zin.loc[_att.index, f"share_{b}"] for z, b in zip(sz.ZONES, sz.BBREF_ZONES)})
+_real = pd.DataFrame({z: _zin.loc[_att.index, f"share_{b}"] for z, b in zip(sz.ZONES, sz.ZONE_KEYS)})
 _real = _real.div(_real.sum(axis=1), axis=0).mul(_ptf, axis=0)
 # A few low-volume players' play-type numbers can't hold their zone totals (e.g. more threes than his
 # play-type FGA minus 2PM allow), so we check the league and players with 200+ play-type FGA.

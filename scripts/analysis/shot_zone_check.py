@@ -42,9 +42,7 @@ def estimate_from_staging(st: pd.DataFrame) -> dict[str, pd.DataFrame]:
     for s in sz.SLUGS:
         for a, b in (("fga", "FGA"), ("fgm", "FGM"), ("fg3m", "FG3M")):
             d[f"{a}_{s}"] = st[f"nba_pt_{s}__{b}"]
-    for z in sz.BBREF_ZONES:
-        d[f"share_{z}"] = st[f"bbref_sh__pct_fga_{z}"]
-        d[f"fg_{z}"] = st[f"bbref_sh__fg_pct_{z}"]
+    sz.zone_inputs(st, d)
     for k in ("cs", "pu"):
         for x in ("FG2A", "FG2M", "FG3A", "FG3M"):
             d[f"{k}_{x}"] = st[f"nba_trk__{k}_{x}"]

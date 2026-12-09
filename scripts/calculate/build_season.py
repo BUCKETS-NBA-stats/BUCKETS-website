@@ -937,22 +937,20 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         zin[f"fga_{slug}"] = stg_col(slug, "FGA")
         zin[f"fgm_{slug}"] = stg_col(slug, "FGM")
         zin[f"fg3m_{slug}"] = stg_col(slug, "FG3M")
-    for z in sz.BBREF_ZONES:
-        zin[f"share_{z}"] = stg.get(f"bbref_sh__pct_fga_{z}", pd.Series(float("nan"), index=base.index))
-        zin[f"fg_{z}"] = stg.get(f"bbref_sh__fg_pct_{z}", pd.Series(float("nan"), index=base.index))
+    sz.zone_inputs(stg.reindex(base.index), zin)
     for k in ("cs", "pu"):
         for st in ("FG2A", "FG2M", "FG3A", "FG3M"):
             zin[f"{k}_{st}"] = stg.get(f"nba_trk__{k}_{st}", pd.Series(float("nan"), index=base.index))
     zin = zin.astype(float)
     est = sz.estimate(zin)
     ztab = sz.context_table(est, _CONTEXTS).reindex(base.index)
-    print(f"[INFO] Shot zones: estimated for {len(est['att'])} players")
+    print(f"[INFO] Shot zones: estimated for {len(est['att'])} players; {est['short']} description minimums missed by more than half a shot ({est['short_shots']:.0f} shots in all)")
 
-    # Total: his real zone numbers (Basketball-Reference), shares rescaled to sum to 1
-    share = zin[[f"share_{z}" for z in sz.BBREF_ZONES]]
+    # Total: his real zone numbers (NBA.com)
+    share = zin[[f"share_{z}" for z in sz.ZONE_KEYS]]
     share = share.div(share.sum(axis=1).where(share.sum(axis=1) > 0), axis=0)
     has_zone = share.notna().all(axis=1) & base.index.isin(est["att"].index)
-    for z, bz in zip(sz.ZONES, sz.BBREF_ZONES):
+    for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
         cols[f"Total {z} shot share"] = share[f"share_{bz}"].where(has_zone)
         fg = zin[f"fg_{bz}"] * (1.5 if z == "3PT" else 1.0)
         cols[f"Total {z} eFG%"] = fg.where(share[f"share_{bz}"] > 0).where(has_zone)

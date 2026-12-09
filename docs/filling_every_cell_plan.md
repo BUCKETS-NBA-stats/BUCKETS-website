@@ -134,17 +134,18 @@ NBA.com's potential assists count only passes followed by a shot within one drib
 
 ## Part 3: Shot distances by play type
 
-### 3a. Distance totals from NBA.com (Decided)
+### 3a. Distance totals from NBA.com (Decided, built)
 
-Each player's totals by distance come from Basketball-Reference now. Basketball-Reference uses NBA.com's shot coordinates, so we take them from NBA.com directly. Checked against Basketball-Reference for players with 300+ FGA:
+Each player's totals by distance come from NBA.com, which Basketball-Reference also uses. Basketball-Reference is no longer fetched. Details: `docs/calculation_spec.md` (Shot zones, under Raw Data Sources).
 
-- **2019-20 on (live play-by-play, distance to a tenth of a foot):** zone shares match to within 0.2 percentage points on average; no player is off by more than 2 points in any zone (2024-25).
-- **Before 2019-20:** the older play-by-play rounds distance to the nearest foot, so a "3 ft" shot can fall on either side of the 3-foot line (zone shares off by 1-3 points on average). NBA.com's shot chart has each shot's exact spot and joins to the play-by-play on game and event number (99.9% of shots). With it, 2016-17 matches Basketball-Reference to within 0.1 points on average, with no player off by more than 2. It takes 30 requests per season (one per team).
+- **Through 2019-20: NBA.com's shot chart.** The older play-by-play rounds distance to the nearest foot, so a "3 ft" shot can fall on either side of the 3-foot line (zone shares off by 1-3 points on average). The shot chart has each shot's exact spot and joins to the play-by-play on game and event number (99.9% of shots). It takes 30 requests per season (one per team), once. The live play-by-play, which 2019-20 has for most games, measures from a point about half a foot further back than the chart, and Basketball-Reference's 2019-20 zones follow the chart, so every 2019-20 shot takes the chart's distance.
+- **From 2020-21 on: the live play-by-play,** to a tenth of a foot.
 - **Zones:** under 3 ft, 3 to under 10, 10 to under 16, 16 to the three-point line, threes.
+- **Checked against Basketball-Reference** for players with 300+ FGA, every season 2013-14 to 2025-26: zone shares off by 0.03 to 0.30 percentage points on average, and no player off by more than 1.8 points in any zone.
 
-So distances come from the live play-by-play from 2019-20 on, and from the shot chart before that and for the 272 games in 2019-20 that only the older play-by-play has. After Part 1, play-type FGA adds up to box-score FGA, so the totals no longer need scaling down.
+After Part 1, play-type FGA adds up to box-score FGA, so the totals no longer need scaling down.
 
-### 3b. Tags and descriptions as limits (Decided)
+### 3b. Tags and descriptions as limits (Decided, built)
 
 A tag or description tells us which play types a shot can have come from, but not every shot from a play type is tagged. So each one sets a minimum, not a total; missing tags only make a minimum looser, never wrong. Makes and attempts get separate minimums, since tags may be on makes more often.
 
@@ -152,7 +153,7 @@ A tag or description tells us which play types a shot can have come from, but no
 
 - *Totals (1a):* a player's estimated attempts in a play type are at least his shots that can only be that play type.
 - *Distances:* each described shot has a set of play types it can come from. In each distance band, a player's shots in those play types must be at least his described shots. During the scaling, whenever a play type's shots in a band fall below a minimum, we raise them to it and take the difference from his other play types in that band, in proportion. This is the same kind of step as keeping makes at or below attempts.
-- *When a minimum can't be met:* if a player's described shots are more than his attempts in the play types they can come from, the minimum is cut to his attempts and the case is reported. In 2013-14, 2016-17 and 2024-25 this never happens at the team level; for players it happens for a few a season (below).
+- *When a minimum can't be met:* if a player's described shots are more than his play types or the distance band can hold, the minimum is cut to what they hold. In 2013-14, 2016-17 and 2024-25 this never happens at the team level. The build reports the minimums the estimate misses by more than half a shot: in 2024-25, 531 of 28,263, 598 shots in all.
 
 **Mapping table.** Shares and rates are from 2024-25. Words match the live play-by-play ("running", "cutting") and the older one ("Running Layup Shot", "Cutting Dunk Shot") alike. A shot matching several rows takes the first one.
 
@@ -228,7 +229,7 @@ Starting from your table, each change costs something, measured as a percentage 
 1. **The play-by-play ingest.** Done for every season; it feeds the minimums in 1a and the free throws in 1d.
 2. **Part 1 (totals).** Next: it changes the totals every grid matches.
 3. **Part 2b (passer dribble share).** Independent of everything else; can run alongside Part 1.
-4. **Part 3a (distances from NBA.com) and 3b in the distance estimate.**
+4. **Part 3a (distances from NBA.com) and 3b in the distance estimate.** Built.
 5. **Part 3c and 3d.** Last, offline.
 
 **Daily:** Part 1, 2b, 3a and 3b run in the daily update: each is a fixed rule applied to the day's data. The play-by-play ingest fetches only new games.
@@ -237,7 +238,7 @@ Starting from your table, each change costs something, measured as a percentage 
 
 - **One play-by-play fetch.** `nba_pbp_shots.py` is the only script that fetches play-by-play. `nba_shot_quality.py` fetches only NBA.com's shot log and joins it to the saved games, instead of fetching the live play-by-play again.
 - **Production has the data.** Raw data isn't in git, so the saved games (1.1 GB, every season) were copied from the dev folder to the production folder. The daily run adds new games from there.
-- **Shot chart for 2013-14 to 2018-19** (3a): 30 requests per season, once; the current season uses the live play-by-play.
+- **Shot chart for 2013-14 to 2019-20** (3a): 30 requests per season, once; from 2020-21 on we use the live play-by-play.
 - **Per-team box scores for traded players** (1a): from the player game log.
 - **Docs and tests:** `calculation_spec.md`, the methodology page and `tests/test_end_to_end.py` are updated with each part. The test suite also checks that each player's contexts add up to his box score.
 
