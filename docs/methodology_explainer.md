@@ -20,11 +20,13 @@ We built it based on two key principles that we didn't see reflected in any othe
 - **rPC (relative points created): value added.** His points created minus the baseline, accounting for turnovers and teammate shooting luck.
 - **rORTG (relative offensive rating): efficiency.** rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation.
 
+Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team.
+
 We can break these stats down in different ways:
 
-- by game, per minute (usually per 36), or per possession (usually per 75)
-- by context: on ball, off ball, and transition. We can further subdivide off ball into situations like crashing or spacing.
-- by component: scoring vs playmaking.
+- **by game**, per minute (usually per 36), or per possession (usually per 75)
+- **by context**: on ball, off ball, and transition. We can further subdivide off ball into situations like crashing or spacing.
+- **by component**: scoring vs playmaking.
 
 ---
 
@@ -92,7 +94,7 @@ Our [All-time leaders](leaders.html) page ranks every player-season since 2013-1
 **Scoring** is straightforward to measure.
 
 - **Plays:** his shots, free-throw trips and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (using PBPStats' split of his turnovers), because we count those as passing plays.
-- **Points:** every point he scored, free throws included, from the same data. We only include points that are attributed to specific play types, which leaves out some scoring like technical free throws.
+- **Points:** every point he scored, free throws included, from the same data. Technical free throws aren't part of any play, so we show them in his on-ball points but leave them out of points created.
 - **Turnover charge:** turnovers and misses both generate zero points, but unlike a miss a turnover doesn't create a chance at an offensive rebound. To account for this, for each turnover we subtract the expected value of an offensive rebound: the league's offensive rebound rate × putback points per play, about 0.33 points.
 
 **Passing** takes more work. NBA.com doesn't report passing plays and points the way we want them, so we estimate them.
@@ -109,7 +111,7 @@ Our [All-time leaders](leaders.html) page ranks every player-season since 2013-1
 
 | What we want | What we use |
 |---|---|
-| Points on shots after his passes | Points created by his assists, scaled down. Potential assists are defined as shots within one dribble, whereas scorekeepers can credit assists after multiple dribbles. To keep our definitions consistent, we scale down assisted points by the league-wide share of assists that season that came on shots within one dribble (from NBA.com's tracking shot data). We then adjust this for teammates' shooting luck (below). |
+| Points on shots after his passes | Points created by his assists, scaled down. Potential assists are defined as shots within one dribble, whereas scorekeepers can credit assists after multiple dribbles. To keep our definitions consistent, we count only the part of his assisted points that came on shots within one dribble. We start from the league-wide share that season (from NBA.com's tracking shot data). The play-by-play describes each shot (pull-up, step-back, driving and so on), so we can see whether his passes lead to shots after a dribble more or less often than the league's do, and we move his share up or down by that much. Each arena's scorekeepers use those words more or less often, so we compare his shots with what the arenas he played in record for other teams. For passers with few assists, we lean toward the league share, adding 200 assisted points at the league share. Big men tend to have the lowest shares: their passes often go to guards who then drive or pull up. Before 2015-16, too few shots were described to tell passers apart, so every passer gets the league share. We then adjust this for teammates' shooting luck (below). |
 | Points on free throws after his passes | 1.7 per free-throw assist. A free-throw assist is a pass to a teammate who was fouled and made at least one free throw. To avoid crediting or penalizing a passer for his teammate's free-throw shooting, we use the league-wide average value of these trips. |
 
 - **Turnover charge:** the same 0.33 points per bad-pass turnover as for scoring.
@@ -125,10 +127,10 @@ We don't pad scoring: a scorer's makes and misses are his own.
 **Splitting shot quality between passer and shooter (from 2025-26 on).** We fit a model that assesses how much the shooter vs the passer drives the quality of the shot, and distribute the credit accordingly. (Generally it's 90% the shooter, 10% the passer).
 
 **Example: Cade Cunningham:**
-- **Scoring.** NBA.com's play-type data covers 79 of Detroit's 82 games. Scaled up to all of them, he scored 1,474 points on 1,411 scoring plays: 1,175 shots, 149 free-throw trips without a shot, and 87 turnovers while trying to score. That's 1.04 per play.
-- **Passing.** Teammates took 1,052 shots within one dribble of his passes and scored 1,294 points on them (his assist points, scaled down to shots within one dribble). He had 73 free-throw assists, worth 1.7 × 73 = 124 points; 14.6 of them (0.2 × 73) came without a shot, so they add 14.6 plays. He committed 147 bad-pass turnovers. That's a total of 1,418 points on 1,214 passing plays (1,052 + 14.6 + 147), or 1.17 per play.
-- **Together:** 2,892 points on 2,625 plays (1,411 + 1,214).
-- **Teammates' shooting luck.** He had 1,067 potential assists (including free-throw assists without a shot), resulting in his teammates scoring 1,418 points, or 1.330 per play. We add in 600 potential assists at his own shot-quality estimate (1.267). That gives an estimate of Cunningham's true points per potential assist of 1.307.
+- **Scoring.** He scored 1,509 points on 1,434 scoring plays: 1,189 shots, 156 free-throw trips without a shot, and 89 turnovers while trying to score. That's 1.05 per play. His 22 technical free throws came from no play, so they're left out.
+- **Passing.** Teammates took 1,052 shots within one dribble of his passes and scored 1,356 points on them: his 1,584 assist points × 0.856, his share of assist points on shots within one dribble (the league's share is 0.817). He had 73 free-throw assists, worth 1.7 × 73 = 124 points; 14.6 of them (0.2 × 73) came without a shot, so they add 14.6 plays. He committed 147 bad-pass turnovers. That's a total of 1,480 points on 1,214 passing plays (1,052 + 14.6 + 147), or 1.22 per play.
+- **Together:** 2,989 points on 2,647 plays (1,434 + 1,214).
+- **Teammates' shooting luck.** He had 1,067 potential assists (including free-throw assists without a shot), resulting in his teammates scoring 1,480 points, or 1.388 per play. We add in 600 potential assists at his own shot-quality estimate (1.267). That gives an estimate of Cunningham's true points per potential assist of 1.345.
 
 ### Measure every advantage against what would have happened otherwise
 
@@ -267,21 +269,32 @@ We only see possessions that end with a scoring attempt, a playmaking attempt, o
 
 However, there are other elements of offense that we don't measure, even indirectly. For example, we can't see "record scratches" that fizzle out an action and allow the defense to reset. We also don't measure how players impact offense beyond scoring and playmaking, through things like setting screens, boxing out, or calling out plays.
 
-There are also some boring but important data limitations. The play type data on NBA.com is missing for some players (and for part of some traded players' seasons, which we estimate and mark with †), shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.
+There are also some boring but important data limitations. Our data sources have gaps and don't directly tie together, so we fill in and connect them with estimates (see the [appendix](#appendix-how-we-handle-gaps-in-data-sources)). Shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.
 
 Finally, like with any stats, BUCKETS is a complement to watching games, not a substitute. Our stats are useful as a way to identify interesting patterns to dig into with film (e.g., "Dwight Howard seemed to be an efficient roll man, yet he wasn't used that way very much — why was that?"). They are also a helpful way to quantify something that you noticed while watching (e.g., "Dwight's post-ups looked really awkward and disjointed; how effective were they?"). If all you do is look at these stats in isolation, you will miss the deeper insights.
 
 ---
 
-## Appendix: missing play-type rows
+## Appendix: how we handle gaps in data sources
 
-NBA.com drops a player's row for a play type he ran fewer than 10 times. It's also occasionally missing data for players who ran more than 10.
+We draw on several public sources that all quantify some aspect of a player's creation:
 
-NBA.com's play-type data also misses some games (about 4% of each team's games since 2025-26). We scale each player's play-type numbers up to all the games he played.
+- **Box score:** points, shots, free throws, assists and turnovers.
+- **PBPStats:** turnovers split into bad passes and the rest, and possessions played.
+- **Synergy:** play types.
+- **Tracking data:** passing, and each player's jumpers split into catch-and-shoot and pull-up.
+- **Play-by-play:** where each shot was taken, how it was described ("tip layup", "running dunk"), and who assisted on it.
+- **Shot quality data:** the expected FG% on each shot (from 2025-26).
 
-From 2024-25 on, for some play types (spot-ups, transition, and usually cuts, putbacks and misc), NBA.com only has a traded player's plays for his first team. We estimate his plays for his later teams as the average of two estimates: his rate with his first team times his games with the later team, and the later team's total for that play type minus the plays of the players NBA.com lists. When we tested this on earlier seasons, where NBA.com has every team's plays, a typical estimate was off by about 30%, and the estimates added up to about the right total. In the tables, players with estimated play-type data are marked with †.
+There are two challenges we have to deal with:
 
-- **Normally, we count a missing row as zero plays.** He still has expected plays for that play type, so we judge it as plays below expected.
-- **The exception is when the data has a visible hole:** he was expected to run 20 or more of those plays, and his box score has at least that many possessions missing from the play-type data. Then we treat the row as unknown, with no expected plays.
+- **The play-type data can be messy.** Not every game is included, players who ran a play type fewer than 10 times are left out, and sometimes high-volume players go missing (for example, a traded player's plays with his second team). It also doesn't include every point, assist and turnover we see in the box score.
+- **The sources are not linked together.** For example, we know how often a player isolates and how often he shoots pull-up 3s, but not how many pull-up 3s he shoots out of isolations.
 
-For on-ball, we apply the same rule to his isolation, pick-and-roll ball handler, post-up and miscellaneous rows taken together.
+We fill in missing play types from what we know about the player and his team. From his box score and his team's totals in each play type, we know how many of his plays are missing; from his own history, we know which play types they likely came from. Where the play-type data skips games, we scale it up to all the games played. For most players this is only a handful of plays, but where we had to fill in bigger gaps (more than 10 plays, and over 10% of his play-type plays), we mark the player with †.
+
+We connect the different sources by triangulating with what we know about basketball. For example, the play-type data doesn't include where a player shot from in each play type. But if a player runs a lot of cuts and takes a lot of shots within 3 feet, it's a safe bet that most of those close shots came on cuts and not isolations.
+
+To do this for every player, we start from the typical mix of shot distances in each play type (cuts mostly at the rim, isolations spread across the floor). Then we adjust it until it matches everything we know about that player at once: his shots in each play type, his shots from each distance, and his catch-and-shoot and pull-up jumpers. Shot descriptions give us minimums: a player has at least as many putbacks at the rim as he has tip-ins. We use the same idea to estimate how many of a player's assists led to a shot after a dribble.
+
+We tested this against 13 seasons of data, and our estimate is that this approach maps about 94% of shots to the right distance. This isn't perfect, but we think it is close enough to be useful for analysis.

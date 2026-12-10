@@ -10,7 +10,7 @@ is replaced. Rerun after editing the explainer:
 
     python scripts/site/build_methodology.py
 
-Handles the Markdown the explainer uses: headings, paragraphs, bold, inline code, code blocks,
+Handles the Markdown the explainer uses: headings, paragraphs, bold, inline code, links, code blocks,
 tables, bulleted and numbered lists (nested by indentation), and horizontal rules.
 """
 
@@ -36,6 +36,7 @@ def extract(md: str) -> tuple[str, str]:
 def inline(s: str) -> str:
     s = html.escape(s, quote=False)
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', s)
     s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
     s = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"<i>\1</i>", s)
     s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', s)
