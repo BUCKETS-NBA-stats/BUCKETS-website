@@ -1,0 +1,604 @@
+// Stat tables for the League, Player Career, Team, All-time leaders and Player Snapshot pages.
+//
+// Every stat column is defined once below (label, hover text, number format, colour scale). The
+// Data menu picks a view (Overall, On-ball, Off-ball, Transition), and each view is a list of
+// column groups. A page supplies the columns that lead the table (Rk / Player / Tm / G and so on)
+// and the rows to show; draw() rebuilds the header and the table from those.
+//
+//   BucketsTables.load(rows)                      after the CSV is parsed
+//   var t = BucketsTables.create({ el, lead, rows, rank, sort })
+//   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition'
+//   t.search(text)                                filter rows (League page search box)
+//   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
+(function ($) {
+	'use strict';
+
+	var SUFFIX = { 'per game': '/g', 'per 36 minutes': '/36', 'per 75 possessions': '/75' };
+
+	// Colour scales come from player-seasons with at least this many possessions, across all
+	// seasons, so a colour means the same thing on every page. Each scale runs from the 2nd to the
+	// 98th percentile of the column, so a few extreme seasons don't wash out the rest; values
+	// beyond those get the end colour.
+	var MIN_POSS_FOR_COLOUR = 1000;
+	var COLOUR_TRIM = 0.02;
+
+	// Off-ball view: show cUSG% for Space, Crash and Partner as well as for off-ball overall.
+	// Off: with it the table is 20 columns and the numbers run into each other on a laptop screen.
+	var SUB_USAGE = false;
+
+	var ORANGE = [204, 102, 0], WHITE = [255, 255, 255], GREEN = [0, 102, 34];
+
+	var allRows = [];
+
+	/* ------------------------------------------------------------------ *
+	 *  Reading values                                                     *
+	 * ------------------------------------------------------------------ */
+
+	function num(row, key) {
+		var v = row[key];
+		if (v == null || v === '') return null;
+		v = parseFloat(String(v).replace('%', ''));
+		return isNaN(v) ? null : v;
+	}
+
+	// A column that comes in /g, /36 and /75: reads the one for the current unit
+	function per1(name) { return function (r, s) { return num(r, name + s); }; }
+
+	/* ------------------------------------------------------------------ *
+	 *  Column definitions                                                 *
+	 *  kind sets the number format and colour scale (see KINDS).         *
+	 *  Labels may be functions of the unit suffix ('/g', '/36', '/75').  *
+	 * ------------------------------------------------------------------ */
+
+	var KINDS = {
+		rpc:   { digits: 2, scale: 'diverging' },
+		pc:    { digits: 1, scale: 'up' },
+		pct:   { digits: 1, scale: 'up', after: '%' },
+		rortg: { digits: 1, scale: 'diverging', sign: true },
+		count: { digits: 1, scale: 'up' },
+		fga:   { digits: 0, scale: 'up' },             // season totals, whole shots
+		tov:   { digits: 1, scale: 'down' }        // more turnovers shade orange
+	};
+
+	var TIP = {
+		rpc:   'Relative points created: points added vs. baseline efficiency',
+		pc:    'Points created: total scored and assisted points including FT',
+		cusg:  'Creation Usage %: Percent of on-court plays where the player scores, playmakes, or commits a turnover',
+		rortg: 'Relative Offensive Rating: Points above baseline per 100 plays used',
+		score: 'Relative points created from scoring',
+		pass:  'Relative points created from playmaking',
+		pts:   'Points scored',
+		ast:   'Assists',
+		tov:   'Turnovers',
+		plays: 'Plays used: scoring attempts, playmaking plays and turnovers',
+		onball:     'Includes ISO, PNR ball handler, Post-up, and half court playmaking plays',
+		offball:    'Includes Roll/Pop, Handoff, Spot-Up, Off-Screen, Basket cut, and Putback plays',
+		partner:    'Roll/Pop and Handoff plays',
+		space:      'Spot-Up and Off-screen plays',
+		crash:      'Basket cut and Putback plays',
+		transition: 'Scoring and playmaking plays in transition'
+	};
+
+	function col(kind, label, title, value, extra) {
+		return $.extend({ kind: kind, label: label, title: title, value: value }, extra);
+	}
+	function per(base) { return function (s) { return base + s; }; }
+
+	var C = {
+		rpc: function (ctx, label, title) {
+			return col('rpc', label || per('rPC'), title || TIP.rpc,
+				function (r, s) { return num(r, ctx + ' rPC' + s); });
+		},
+		pc: function (ctx) {
+			return col('pc', per('PC'), TIP.pc, function (r, s) { return num(r, ctx + ' PC' + s); });
+		},
+		cusg: function (ctx, extra) {
+			return col('pct', 'cUSG%', TIP.cusg, function (r) { return num(r, ctx + ' creation usage'); }, extra);
+		},
+		rortg: function (ctx) {
+			return col('rortg', 'rORTG', TIP.rortg, function (r) { return num(r, ctx + ' rORTG'); });
+		},
+		score: function (value) { return col('rpc', per('Score rPC'), TIP.score, value); },
+		pass:  function (value) { return col('rpc', per('Pass rPC'), TIP.pass, value); },
+		playmakingPct: function (title, value) { return col('pct', 'Play&shy;making %', title, value); },
+		box: function (ctx) {
+			return [C.pts(ctx), C.ast(ctx), C.tov(ctx), C.plays(ctx)];
+		},
+		pts:   function (ctx) { return boxStat('count', ctx, 'Points', 'Pts', TIP.pts); },
+		ast:   function (ctx) { return boxStat('count', ctx, 'Assists', 'Ast', TIP.ast); },
+		tov:   function (ctx) { return boxStat('tov', ctx, 'Turnovers', 'TOV', TIP.tov); },
+		plays: function (ctx) { return boxStat('count', ctx, 'Plays', 'Plays', TIP.plays); }
+	};
+
+	function boxStat(kind, ctx, name, label, title) {
+		return col(kind, per(label), title, function (r, s) { return num(r, ctx + ' ' + name + s); });
+	}
+
+	function offballGroup(label, ctx, title) {
+		return { label: label, title: title, cols: [
+			C.rpc(ctx), C.pc(ctx), C.cusg(ctx, { sub: ctx !== 'Off-ball' }), C.rortg(ctx)
+		] };
+	}
+
+	// Stats the pipeline doesn't produce yet: the column shows a dash so the layout is complete.
+	function placeholder(label, title) {
+		return col(null, label, title + ' (not in the data yet)', null, { placeholder: true });
+	}
+
+	// The first column of each view is its headline rPC: shown in bold and used for the default sort.
+	var VIEWS = {
+		overall: [
+			{ label: 'Overall', cols: [C.rpc('Total'), C.pc('Total'), C.cusg('Total'), C.rortg('Total')] },
+			{ label: function (s) { return 'rPC' + s + ' by context'; }, cols: [
+				C.rpc('On-ball', 'On-ball', TIP.onball),
+				C.rpc('Off-ball', 'Off-ball', TIP.offball),
+				C.rpc('Transition', 'Transi&shy;tion', TIP.transition)
+			] },
+			{ label: 'By component', cols: [
+				C.score(function (r, s) { return num(r, 'Scoring rPC' + s); }),
+				C.pass(function (r, s) { return num(r, 'Playmaking rPC' + s); }),
+				C.playmakingPct('% of plays used for playmaking (vs. scoring)', function (r) {
+					var v = num(r, '% Playmaking');          // stored as a fraction
+					return v === null ? null : v * 100;
+				})
+			] }
+		],
+		onball: [
+			{ label: 'On-ball overall', title: TIP.onball, cols: [
+				C.rpc('On-ball'), C.pc('On-ball'), C.cusg('On-ball'), C.rortg('On-ball'),
+				col('pct', 'Share', "Estimated % of team's on-ball plays used",
+					function (r) { return num(r, 'On-ball share'); })
+			] },
+			{ label: 'By component', title: TIP.onball, cols: [
+				C.score(function (r, s) { return num(r, 'On-ball Scoring rPC' + s); }),
+				C.pass(function (r, s) { return num(r, 'On-ball Playmaking rPC' + s); }),
+				C.playmakingPct('% of on-ball plays used for playmaking (vs. scoring)',
+					function (r) { return num(r, 'On-ball playmaking ratio'); })
+			] },
+			{ label: 'Box score', title: 'On-ball plays only', cols: C.box('On-ball') }
+		],
+		offball: [
+			offballGroup('Off-ball overall', 'Off-ball', TIP.offball),
+			offballGroup('Space', 'Off-ball: Space', TIP.space),
+			offballGroup('Crash', 'Off-ball: Crash', TIP.crash),
+			offballGroup('Partner', 'Off-ball: Partner', TIP.partner)
+		],
+		transition: [
+			{ label: 'Transition overall', title: TIP.transition, cols: [
+				C.rpc('Transition'), C.pc('Transition'), C.cusg('Transition'), C.rortg('Transition')
+			] },
+			{ label: 'By component', title: TIP.transition, cols: [
+				C.score(per1('Transition Scoring rPC')),
+				C.pass(per1('Transition Playmaking rPC')),
+				C.playmakingPct('% of transition plays used for playmaking (vs. scoring)',
+					function (r) { return num(r, 'Transition playmaking ratio'); })
+			] },
+			{ label: 'Box score', title: 'Transition plays only', cols: C.box('Transition') }
+		]
+	};
+
+	/* ------------------------------------------------------------------ *
+	 *  Formatting and colour                                              *
+	 * ------------------------------------------------------------------ */
+
+	function format(v, kind) {
+		if (v === null) return '';
+		var k = KINDS[kind], txt = v.toFixed(k.digits);
+		if (k.sign && parseFloat(txt) > 0) txt = '+' + txt;
+		return txt + (k.after || '');
+	}
+
+	function mix(a, b, t) {
+		t = Math.max(0, Math.min(1, t));
+		return [0, 1, 2].map(function (i) { return Math.round(a[i] + t * (b[i] - a[i])); });
+	}
+
+	function shade(v, kind, range) {
+		var lo = range.min, hi = range.max, scale = KINDS[kind].scale;
+		if (scale === 'up')   return mix(WHITE, GREEN,  (v - lo) / (hi - lo));
+		if (scale === 'down') return mix(WHITE, ORANGE, (v - lo) / (hi - lo));
+		// diverging: orange below zero, white at zero, green above
+		if (lo >= 0) return mix(WHITE, GREEN, (v - lo) / (hi - lo));
+		if (hi <= 0) return mix(ORANGE, WHITE, (v - lo) / (hi - lo));
+		return v > 0 ? mix(WHITE, GREEN, v / hi) : mix(WHITE, ORANGE, v / lo);
+	}
+
+	function paint(td, v, kind, range) {
+		if (v === null || !range) return;
+		var c = shade(v, kind, range);
+		td.style.backgroundColor = 'rgb(' + c.join(',') + ')';
+		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#3d4449' : '#ffffff';
+	}
+
+	var rangeCache = new Map();          // column → { unit suffix → {min, max} }
+
+	function rangeFor(c, s) {
+		var byUnit = rangeCache.get(c);
+		if (!byUnit) rangeCache.set(c, byUnit = {});
+		if (!(s in byUnit)) {
+			var vals = [];
+			allRows.forEach(function (r) {
+				if (!(num(r, 'Possessions') >= MIN_POSS_FOR_COLOUR)) return;
+				var v = c.value(r, s);
+				if (v !== null) vals.push(v);
+			});
+			vals.sort(function (a, b) { return a - b; });
+			var at = function (q) { return vals[Math.round(q * (vals.length - 1))]; };
+			var min = at(COLOUR_TRIM), max = at(1 - COLOUR_TRIM);
+			byUnit[s] = vals.length && min < max ? { min: min, max: max } : null;
+		}
+		return byUnit[s];
+	}
+
+	/* ------------------------------------------------------------------ *
+	 *  Building the table                                                 *
+	 * ------------------------------------------------------------------ */
+
+	function text(label, s) { return typeof label === 'function' ? label(s) : label; }
+
+	// noSort: group headers spanning several columns don't sort
+	function th(label, title, rows, span, cls, noSort) {
+		return '<th' + (rows > 1 ? ' rowspan="' + rows + '"' : '') + (span > 1 ? ' colspan="' + span + '"' : '') +
+			(title ? ' title="' + title + '"' : '') + (cls ? ' class="' + cls + '"' : '') +
+			(noSort ? ' data-dt-order="disable"' : '') + '>' + label + '</th>';
+	}
+
+	function classes() {
+		return Array.prototype.filter.call(arguments, Boolean).join(' ');
+	}
+
+	function statColumn(c, s, cls) {
+		if (c.placeholder) {
+			return {
+				data: function () { return null; },
+				orderable: false,
+				searchable: false,
+				className: classes(cls, 'placeholder-stat'),
+				render: function () { return '&ndash;'; }
+			};
+		}
+		var range = rangeFor(c, s);
+		return {
+			data: function (row) { return c.value(row, s); },
+			type: 'num',
+			className: cls,
+			orderSequence: ['desc', 'asc'],
+			render: function (v, type) {
+				if (type === 'display') return format(v, c.kind);
+				if (type === 'sort' || type === 'type') return v === null ? -Infinity : v;
+				return v === null ? '' : v;
+			},
+			createdCell: function (td, v) { paint(td, v, c.kind, range); }
+		};
+	}
+
+	// opts.el     table selector
+	// opts.lead   leading columns: { label, data(row), render(value, type, row), width, className,
+	//             orderable, type }
+	// opts.rows   function returning the CSV rows to show
+	// opts.rank   true: column 0 is a rank by the current sort, ignoring the search box
+	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first
+	// opts.pageLength   rows per page; default: one page with every row
+	function create(opts) {
+		var $t = $(opts.el), dt = null, searchText = '';
+
+		function draw(view, unit) {
+			var s = SUFFIX[unit], top = [], bottom = [], columns = [];
+
+			opts.lead.forEach(function (c, i) {
+				top.push(th(c.label, c.title, 2, 1));
+				columns.push({
+					data: c.data,
+					render: c.render,
+					type: c.type,
+					width: c.width,
+					orderable: c.orderable !== false,
+					className: classes(c.className, i === opts.lead.length - 1 && 'group-separator')
+				});
+			});
+
+			var primary = columns.length;
+			VIEWS[view].forEach(function (g) {
+				var cols = g.cols.filter(function (c) { return SUB_USAGE || !c.sub; });
+				top.push(th(text(g.label, s), g.title, 1, cols.length, 'group-separator', true));
+				cols.forEach(function (c, j) {
+					var cls = classes(columns.length === primary && 'primary-stat',
+					                  j === cols.length - 1 && 'group-separator');
+					bottom.push(th(text(c.label, s), c.title, 1, 1, c.placeholder && 'placeholder-stat'));
+					columns.push(statColumn(c, s, cls));
+				});
+			});
+
+			if (dt) { dt.destroy(); dt = null; }
+			$t.html('<thead><tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr></thead><tbody></tbody>');
+
+			// DataTables drops the table's events when it is destroyed, so re-attach the note
+			// about estimated seasons before each build
+			if (window.BucketsEst) BucketsEst.watch(opts.el);
+
+			dt = $t.DataTable({
+				data: opts.rows(),
+				columns: columns,
+				order: opts.sort ? opts.sort(primary) : [[primary, 'desc']],
+				search: { search: searchText },
+				paging: !!opts.pageLength,
+				pageLength: opts.pageLength,
+				info: !!opts.pageLength,
+				autoWidth: false,
+				fixedHeader: true,
+				layout: { topStart: null, topEnd: null,
+				          bottomStart: opts.pageLength ? 'info' : null, bottomEnd: opts.pageLength ? 'paging' : null },
+				drawCallback: opts.rank ? numberRanks : null
+			});
+		}
+
+		// Rank by the current sort over all rows, so a searched-for player keeps his rank
+		function numberRanks() {
+			var api = this.api(), rank = {};
+			api.rows({ order: 'applied', search: 'none' }).indexes().each(function (idx, i) { rank[idx] = i + 1; });
+			api.rows({ order: 'applied', search: 'applied', page: 'current' }).every(function () {
+				this.node().cells[0].textContent = rank[this.index()];
+			});
+		}
+
+		return {
+			draw: draw,
+			search: function (txt) {
+				searchText = txt;
+				if (dt) dt.search(txt).draw();
+			}
+		};
+	}
+
+	/* ------------------------------------------------------------------ *
+	 *  Player Snapshot tables                                             *
+	 *  One player-season: each row is a context (On-ball, Space, …) and  *
+	 *  each cell is one of the column definitions above, coloured on the *
+	 *  same scale as that column on the other pages.                     *
+	 * ------------------------------------------------------------------ */
+
+	function four(ctx) { return [C.rpc(ctx), C.pc(ctx), C.cusg(ctx), C.rortg(ctx)]; }
+
+	var ONBALL_SHARE = col('pct', 'Share', "Estimated % of team's on-ball plays used",
+		function (r) { return num(r, 'On-ball share'); });
+	function playmakingRatio(ctx, title) {
+		return C.playmakingPct(title, function (r) { return num(r, ctx + ' playmaking ratio'); });
+	}
+	function ts(ctx) {
+		return col('pct', 'TS%', 'True shooting %', function (r) { return num(r, ctx + ' TS%'); });
+	}
+
+	// Shot chart: field goal attempts (season total) and eFG% from each distance, then the share of
+	// shots that were catch-and-shoot. The FGA, catch-and-shoot and play-type columns come from the
+	// shot chart file (BucketsTables.loadCSV with shotChart). Contexts and play types other than
+	// Total are estimates. Catch-and-shoot % is by context only, so play-type rows leave it blank.
+	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
+	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
+	function shotCells(name, catchShoot) {
+		var cells = [];
+		DISTANCES.forEach(function (d) {
+			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
+				function (r) { return num(r, name + ' ' + d[0] + ' FGA'); }));
+			cells.push(col('pct', 'eFG%', 'Effective field goal % from ' + d[1],
+				function (r) { return num(r, name + ' ' + d[0] + ' eFG%'); }));
+		});
+		if (!catchShoot) return cells.concat([null, null]);
+		return cells.concat([
+			col('pct', '16 ft-3P', '% of shots from 16 ft to the 3-point line that were catch-and-shoot',
+				function (r) { return num(r, name + ' 16 ft-3PT catch-and-shoot %'); }),
+			col('pct', '3P', '% of 3-point shots that were catch-and-shoot',
+				function (r) { return num(r, name + ' 3PT catch-and-shoot %'); })
+		]);
+	}
+	function shotGroup(label, ctx, title, playTypes) {
+		return { label: label, title: title, cells: shotCells(ctx, true), children: playTypes.map(function (p) {
+			return { label: p, cells: shotCells(p, false) };
+		}) };
+	}
+
+	var offball = four('Off-ball');
+	var NONE = [null, null, null, null];
+
+	// groups: header over each run of columns; the column headers come from the first row's cells.
+	// noGroupRow: leave out the row of group headers (the groups still get their dividing lines).
+	var SNAPSHOT = {
+		summary: {
+			groups: [{ label: 'Overall', size: 4 }, { label: 'Scoring', size: 4 }, { label: 'Playmaking', size: 4 }],
+			rows: [
+				{ label: 'Overall', cells: four('Total').concat(four('Scoring'), four('Playmaking')) },
+				{ label: 'On-ball', title: TIP.onball,
+				  cells: four('On-ball').concat(four('On-ball Scoring'), four('On-ball Playmaking')) },
+				{ label: 'Off-ball', title: TIP.offball, cells: offball.concat(offball, NONE) },
+				{ label: 'Transition', title: TIP.transition,
+				  cells: four('Transition').concat(four('Transition Scoring'), four('Transition Playmaking')) }
+			]
+		},
+		onball: {
+			noGroupRow: true,
+			groups: [{ size: 2 }, { size: 4 }, { size: 1 }],
+			rows: [
+				{ label: 'On-ball', title: TIP.onball, cells: [
+					ONBALL_SHARE,
+					playmakingRatio('On-ball', '% of on-ball plays used for playmaking (vs. scoring)')
+				].concat(C.box('On-ball'), ts('On-ball')) }
+			]
+		},
+		offball: {
+			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 3 }, { label: 'Shooting', size: 1 }],
+			rows: [
+				['Off-ball overall', 'Off-ball', TIP.offball],
+				['Space', 'Off-ball: Space', TIP.space],
+				['Crash', 'Off-ball: Crash', TIP.crash],
+				['Partner', 'Off-ball: Partner', TIP.partner]
+			].map(function (c) {
+				return { label: c[0], title: c[2], cells: four(c[1]).concat(
+					C.pts(c[1]), C.tov(c[1]), C.plays(c[1]), ts(c[1])) };
+			})
+		},
+		transition: {
+			noGroupRow: true,
+			groups: [{ size: 1 }, { size: 4 }, { size: 1 }],
+			rows: [
+				{ label: 'Transition', title: TIP.transition, cells: [
+					playmakingRatio('Transition', '% of transition plays used for playmaking (vs. scoring)')
+				].concat(C.box('Transition'), ts('Transition')) }
+			]
+		},
+		shots: {
+			groups: DISTANCES.map(function (d) { return { label: d[1], size: 2 }; })
+				.concat({ label: 'Catch & shoot %', size: 2 }),
+			rows: [
+				{ label: 'Overall', cells: shotCells('Total', true) },
+				shotGroup('On-ball', 'On-ball', TIP.onball, ['ISO', 'PnR ball handler', 'Post-up', 'Misc']),
+				{ label: 'Off-ball', title: TIP.offball, cells: shotCells('Off-ball', true), children: [
+					shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen']),
+					shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks']),
+					shotGroup('Partner', 'Off-ball: Partner', TIP.partner, ['Roll/Pop', 'Handoff'])
+				] },
+				{ label: 'Transition', title: TIP.transition, cells: shotCells('Transition', true) }
+			]
+		}
+	};
+
+	// Fill table el with snapshot table `key` for one CSV row
+	function snapshot(el, key, row, unit) {
+		var spec = SNAPSHOT[key], s = SUFFIX[unit], heads = spec.rows[0].cells;
+		var two = !spec.noGroupRow ? 2 : 1;
+		var top = [th('', null, two, 1, 'row-label group-separator')], bottom = [], groupEnd = {}, i = 0;
+		spec.groups.forEach(function (g) {
+			if (two === 2) top.push(th(g.label, g.title, 1, g.size, 'group-separator'));
+			for (var j = 0; j < g.size; j++, i++) {
+				var c = heads[i];
+				bottom.push(th(text(c.label, s), c.title, 1, 1,
+					classes(j === g.size - 1 && 'group-separator', c.placeholder && 'placeholder-stat')));
+			}
+			groupEnd[i - 1] = true;
+		});
+		var head = two === 2 ? '<tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr>'
+		                     : '<tr>' + top.concat(bottom).join('') + '</tr>';
+
+		var table = $(el).html('<thead>' + head + '</thead>')[0];
+		var body = table.createTBody();
+
+		// Returns { tr, kids } so a row that opens can show its children and close all below it
+		function addRow(rd, depth) {
+			var tr = body.insertRow(), name = tr.insertCell(), node = { tr: tr, kids: [] };
+			name.className = 'row-label group-separator';
+			if (depth) {
+				tr.className = 'child-row';
+				tr.hidden = true;
+				name.style.paddingLeft = (6 + depth * 16) + 'px';
+			}
+			if (rd.title) name.title = rd.title;
+			name.innerHTML = rd.children
+				? '<a href="#" class="expander" aria-expanded="false">' + rd.label + '</a>'
+				: rd.label;
+			rd.cells.forEach(function (c, j) {
+				var td = tr.insertCell();
+				td.className = classes(groupEnd[j] && 'group-separator', c && c.placeholder && 'placeholder-stat');
+				if (!c) return;
+				if (c.placeholder) { td.innerHTML = '&ndash;'; td.title = c.title; return; }
+				var v = c.value(row, s);
+				td.textContent = format(v, c.kind);
+				paint(td, v, c.kind, rangeFor(c, s));
+			});
+			if (rd.children) {
+				node.link = name.querySelector('.expander');
+				node.kids = rd.children.map(function (ch) { return addRow(ch, depth + 1); });
+				$(node.link).on('click', function (e) {
+					e.preventDefault();
+					setOpen(node, node.link.getAttribute('aria-expanded') !== 'true');
+				});
+			}
+			return node;
+		}
+		function setOpen(node, open) {
+			node.link.setAttribute('aria-expanded', open);
+			node.kids.forEach(function (k) {
+				k.tr.hidden = !open;
+				if (!open && k.link) setOpen(k, false);
+			});
+		}
+		spec.rows.forEach(function (rd) { addRow(rd, 0); });
+	}
+
+	/* ------------------------------------------------------------------ *
+	 *  Small page helpers                                                 *
+	 * ------------------------------------------------------------------ */
+
+	function urlParam(name) {
+		return new URLSearchParams(window.location.search).get(name) || '';
+	}
+
+	function parseCSV(url, done) {
+		Papa.parse(url, {
+			download: true,
+			header: true,
+			encoding: 'UTF-8',
+			skipEmptyLines: true,
+			complete: function (results) { done(results.data); },
+			error: function (err) { console.error('Error loading ' + url + ':', err); }
+		});
+	}
+
+	// opts.shotChart: also load the shot chart file (Player Snapshot only) and add its columns to
+	// the matching rows
+	function loadCSV(done, opts) {
+		var rows = null, shots = opts && opts.shotChart ? null : [];
+		function both() {
+			if (rows === null || shots === null) return;
+			if (shots.length) {
+				var key = function (r) { return [r.Player, r.Year.trim(), r['Season type'], r.Tm].join('|'); };
+				var byKey = new Map(rows.map(function (r) { return [key(r), r]; }));
+				shots.forEach(function (sr) { var r = byKey.get(key(sr)); if (r) $.extend(r, sr); });
+			}
+			BucketsTables.load(rows);
+			if (window.BucketsEst) BucketsEst.load(rows);
+			done(rows);
+		}
+		parseCSV('assets/data/league-table-combined.csv', function (data) { rows = data; both(); });
+		if (shots === null) parseCSV('assets/data/shot-chart-combined.csv', function (data) { shots = data; both(); });
+	}
+
+	// "Copy Link" buttons: copy this page's URL with the given query parameters
+	function copyLink(page, params) {
+		var url = window.location.origin + '/' + page + '?' + $.param(params);
+		navigator.clipboard.writeText(url).then(
+			function () { alert('Link copied: ' + url); },
+			function (err) { console.error('Could not copy text: ', err); }
+		);
+	}
+
+	// Player Snapshot page for one player-season
+	function snapshotURL(name, season) {
+		return 'snapshot.html?' + $.param({ player: name, season: season });
+	}
+
+	// A player's name, linked to that player-season's snapshot
+	function playerLink(name, season) {
+		return '<a href="' + snapshotURL(name, season) + '">' + name + '</a>' +
+			(window.BucketsEst ? BucketsEst.mark(name, season) : '');
+	}
+
+	function careerURL(name) {
+		return 'player.html?' + $.param({ player: name });
+	}
+
+	function teamLink(team, season) {
+		return '<a href="team.html?team=' + encodeURIComponent(team) + '&season=' + encodeURIComponent(season) + '">' + team + '</a>';
+	}
+
+	window.BucketsTables = {
+		load: function (rows) { allRows = rows; rangeCache.clear(); },
+		create: create,
+		views: VIEWS,
+		urlParam: urlParam,
+		loadCSV: loadCSV,
+		copyLink: copyLink,
+		playerLink: playerLink,
+		snapshotURL: snapshotURL,
+		careerURL: careerURL,
+		teamLink: teamLink,
+		snapshot: snapshot
+	};
+})(jQuery);

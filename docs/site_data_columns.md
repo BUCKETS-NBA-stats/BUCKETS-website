@@ -1,0 +1,67 @@
+# Where the website's stat columns come from
+
+The stat tables on these pages all read `assets/data/league-table-combined.csv`:
+
+- League
+- Player Career
+- Team
+- All-time leaders
+- Player Snapshot
+
+The Player Snapshot also reads `assets/data/shot-chart-combined.csv`. It adds those columns to the
+matching row (same Player, Year, Season type and Tm). The column definitions are in
+`assets/js/stat-tables.js`.
+
+Every stat the site shows comes straight from one of these two files. The page does no
+calculations of its own apart from one: `% Playmaking` is stored as a fraction, so we multiply it
+by 100 to show it.
+
+"Contexts" below means Total, On-ball, Off-ball, Space, Crash, Partner and Transition. "Parts"
+means the scoring and the playmaking part of Total, On-ball and Transition. Columns marked
+*per unit* have /g, /36 and /75 versions, and the Units menu picks one.
+
+## Main CSV (`league-table-combined.csv`)
+
+| What the site shows | CSV column(s) | Where |
+|---|---|---|
+| rPC (*per unit*) | `{context} rPC/g`, `{part} rPC/g` (`Scoring`, `Playmaking`, `On-ball Scoring`, `Transition Playmaking`, …) | All views; Snapshot summary and Off-ball tables |
+| PC (*per unit*) | `{context} PC/g`, `{part} PC/g` | Same |
+| rORTG | `{context} rORTG`, `{part} rORTG` | Same |
+| cUSG% | `{context} creation usage`, `{part} creation usage` | Same. For Space, Crash and Partner it's hidden in the Off-ball view to save space. |
+| Score rPC and Pass rPC (*per unit*) | `Scoring rPC/g`, `Playmaking rPC/g`, `On-ball Scoring rPC/g`, `On-ball Playmaking rPC/g`, `Transition Scoring rPC/g`, `Transition Playmaking rPC/g` | Overall, On-ball and Transition views |
+| Playmaking % | `% Playmaking` (× 100), `On-ball playmaking ratio`, `Transition playmaking ratio` | Overall, On-ball and Transition views; Snapshot |
+| On-ball Share | `On-ball share` | On-ball view; Snapshot |
+| Pts, TOV, Plays (*per unit*) | `{context} Points/g`, `{context} Turnovers/g`, `{context} Plays/g` | On-ball and Transition views; Snapshot |
+| Ast (*per unit*) | `On-ball Assists/g`, `Transition Assists/g` | Same |
+| TS% | `{context} TS%` | Snapshot On-ball, Off-ball and Transition tables |
+| Shot chart eFG% by distance, for each context | `{context} {distance} eFG%` | Snapshot shot chart |
+| G, possessions, team, season | `Games`, `Possessions`, `Tm`, `Year` | Lead columns; Snapshot header |
+
+## Shot chart file (`shot-chart-combined.csv`)
+
+Used only by the Player Snapshot's shot chart. Values are season totals, and FGA is rounded to
+whole shots on the page. Total is the player's real shots. The other contexts and the play types
+are the pipeline's estimates.
+
+| What the site shows | Column(s) | Rows |
+|---|---|---|
+| FGA by distance | `{context} {distance} FGA`, `{play type} {distance} FGA` | Every row |
+| eFG% by distance, for each play type | `{play type} {distance} eFG%` | Play-type rows (context rows use the main CSV) |
+| Catch & shoot %: the share of shots from that distance that were catch-and-shoot | `{context} 16 ft-3PT catch-and-shoot %`, `{context} 3PT catch-and-shoot %` | Context rows only; play-type rows leave it blank |
+
+The play types are:
+- On-ball: ISO, PnR ball handler, Post-up, Misc
+- Space: Spot-up, Off-screen
+- Crash: Cut, Putbacks
+- Partner: Roll/Pop, Handoff
+
+The estimate fixes some catch & shoot values. ISO, PnR ball handler and Misc never catch and
+shoot, and Post-up never catches and shoots threes. So On-ball 3P catch & shoot % is always 0%.
+Cut and Putback threes are all catch-and-shoot, so Crash 3P is always 100%. The page shows these
+as they are.
+
+## Colours
+
+Each column's colour scale comes from player-seasons with 1,000+ possessions, across all seasons.
+It runs from the column's 2nd to its 98th percentile, so a few extreme seasons don't wash out the
+rest. Values beyond those get the end colour.

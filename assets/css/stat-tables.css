@@ -1,0 +1,170 @@
+/* Stat tables on the League, Player, Team, Leaders and Snapshot pages (built by assets/js/stat-tables.js) */
+
+#playerTable {
+	width: 100%;
+	table-layout: fixed;
+	overflow: hidden;
+	border-collapse: separate !important;
+	border-spacing: 0;
+}
+
+#playerTable th[colspan] {
+	text-align: center;
+}
+
+/* Narrower space for the sort arrows, so short column labels fit on one line */
+#playerTable thead th.dt-orderable-asc,
+#playerTable thead th.dt-orderable-desc {
+	padding-right: 14px;
+}
+#playerTable thead th span.dt-column-order {
+	right: 2px;
+}
+
+/* Headline rPC of each view, and player names on the League page */
+#playerTable td.primary-stat,
+#playerTable td.bold-name {
+	font-weight: bold;
+}
+
+/* Stats not in the data yet: a gray dash, gray italic header */
+#playerTable td.placeholder-stat {
+	color: #9fa4a8;
+	text-align: center;
+}
+#playerTable th.placeholder-stat {
+	color: #9fa4a8;
+	font-style: italic;
+}
+
+/* Thin gray line after each column group */
+#playerTable td.group-separator,
+#playerTable th.group-separator {
+	border-right: 1px solid #0000004D !important;
+}
+
+/* Player names: one line on desktop, wrap on phones */
+#playerTable .name-col {
+	white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+	#playerTable {
+		table-layout: auto;
+	}
+	#playerTable .name-col {
+		width: auto !important;
+		white-space: normal !important;
+	}
+}
+
+/* Controls above the table */
+.top-controls {
+	margin-bottom: 20px;
+}
+
+.custom-controls {
+	display: flex;
+	width: 100%;
+	align-items: center;
+}
+
+.custom-controls > div {
+	margin-right: 10px;
+}
+
+.flex-spacer {
+	flex-grow: 1;
+}
+
+.copy-link {
+	margin-left: auto;
+}
+
+.select2-selection__clear {
+	line-height: 1 !important;
+	padding-left: 10px !important;
+	width: 40px !important;
+	padding-right: 10px !important;
+	align-items: center !important;
+	justify-content: center !important;
+}
+
+/* Keep the main content from running under the sidebar */
+#main {
+	overflow-x: auto;
+}
+
+/* Player Snapshot: small tables, one row per context */
+table.snapshot-table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0;
+	margin-bottom: 2.5em;
+}
+table.snapshot-table th,
+table.snapshot-table td {
+	padding: 4px 6px;
+	text-align: right;
+	white-space: nowrap;
+}
+table.snapshot-table thead th {
+	font-weight: bold;
+	border-bottom: 1px solid #0000004D;
+}
+table.snapshot-table th[colspan] {
+	text-align: center;
+	border-bottom: none;
+}
+table.snapshot-table tbody tr {
+	border-bottom: 1px solid #0000001A;
+}
+table.snapshot-table .row-label {
+	width: 150px;
+	text-align: left;
+	font-weight: bold;
+}
+table.snapshot-table tr.child-row .row-label {
+	font-weight: normal;           /* indent set per level by stat-tables.js */
+}
+table.snapshot-table td.placeholder-stat {
+	color: #9fa4a8;
+	text-align: center;
+}
+table.snapshot-table th.placeholder-stat {
+	color: #9fa4a8;
+	font-style: italic;
+}
+table.snapshot-table td.group-separator,
+table.snapshot-table th.group-separator {
+	border-right: 1px solid #0000004D;
+}
+
+/* Rows that open to show their parts */
+table.snapshot-table .expander {
+	border-bottom: none;
+	color: inherit;
+}
+table.snapshot-table .expander::before {
+	content: '\25B8';
+	display: inline-block;
+	width: 1em;
+	color: #9fa4a8;
+}
+table.snapshot-table .expander[aria-expanded="true"]::before {
+	content: '\25BE';
+}
+
+.snapshot-heading {
+	margin-bottom: 0.5em;
+}
+.snapshot-subhead {
+	margin-bottom: 1.5em;
+}
+
+@media (max-width: 767px) {
+	table.snapshot-table {
+		table-layout: auto;
+	}
+}

@@ -1,0 +1,222 @@
+<!DOCTYPE HTML>
+<!--
+	Editorial by HTML5 UP
+	html5up.net | @ajlkn
+	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html>
+	<head>
+		<title>Player snapshot</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+		<link rel="stylesheet" href="assets/css/main.css" />
+
+		<!-- jquery-->
+		<script src="assets/js/jquery.min.js"></script>
+
+		<!-- Select2 -->
+		<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-beta.1/dist/css/select2.min.css" rel="stylesheet" />
+		<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-beta.1/dist/js/select2.min.js"></script>
+
+		<!-- Papa Parse CSV parser -->
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+
+		<link rel="stylesheet" href="assets/css/stat-tables.css" />
+	</head>
+	<body class="is-preload">
+
+		<!-- Wrapper -->
+			<div id="wrapper">
+
+				<!-- Main -->
+					<div id="main">
+						<div class="inner">
+
+							<!-- Header -->
+								<header id="header">
+									<a href="index.html" class="logo"><strong>BUCKETS</strong> NBA Stats</a>
+									<ul class="icons">
+										<li><a href="twitter.com" class="icon brands fa-twitter"><span class="label">Twitter</span></a></li>
+										<li><a href="mailto:BUCKETS.stat@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
+									</ul>
+								</header>
+
+							<h2 class="snapshot-heading">Player Snapshot</h2>
+							<p class="snapshot-subhead"><span id="seasonLine"></span> &middot; <a id="careerLink" href="player.html"></a></p>
+							<h5 class="data-through" style="display:none"></h5>
+
+							<!-- Controls -->
+							<div class="row top-controls">
+								<div class="col-sm-6 custom-controls">
+									<div>
+										<label for="playerSelect">Player: </label>
+										<select id="playerSelect" style="width:250px;"></select>
+									</div>
+									<div>
+										<label for="yearSelect">Season: </label>
+										<select id="yearSelect"></select>
+									</div>
+									<div>
+										<label for="statUnitSelect">Units:</label>
+										<select id="statUnitSelect">
+											<option value="per game" selected>per game</option>
+											<option value="per 36 minutes">per 36 minutes</option>
+											<option value="per 75 possessions">per 75 possessions</option>
+										</select>
+									</div>
+									<div class="flex-spacer"></div>
+									<button id="copyLink" class="copy-link">Copy Link</button>
+								</div>
+							</div>
+							<div id="estNote"></div>
+
+							<div class="table-container" style="overflow-x: auto;">
+								<h3>Summary</h3>
+								<table id="summaryTable" class="snapshot-table"></table>
+
+								<h3>On-ball</h3>
+								<table id="onballTable" class="snapshot-table"></table>
+
+								<h3>Off-ball</h3>
+								<table id="offballTable" class="snapshot-table"></table>
+
+								<h3>Transition</h3>
+								<table id="transitionTable" class="snapshot-table"></table>
+
+								<h3>Shot chart</h3>
+								<table id="shotsTable" class="snapshot-table"></table>
+							</div>
+
+						</div>
+					</div>
+
+				<!-- Sidebar -->
+				<div id="sidebar">
+					<div class="inner">
+
+						<!-- Menu -->
+						<nav id="menu">
+							<header class="major">
+								<h2>Menu</h2>
+							</header>
+							<ul>
+								<li><a href="index.html">Homepage</a></li>
+								<li>
+									<span class="opener">Stats</span>
+									<ul>
+										<li><a href="player.html">Player career</a></li>
+										<li><a href="snapshot.html">Player snapshot</a></li>
+										<li><a href="team.html">Team overview</a></li>
+										<li><a href="league.html">League summary</a></li>
+										<li><a href="leaders.html">All-time leaders</a></li>
+										<li><a href="all time peaks.html">All-time peaks</a></li>
+									</ul>
+								</li>
+								<li>
+									<span class="opener">Insights</span>
+									<ul>
+										<li><a href="floor raising.html">The Westbrook Theorem</a></li>
+										<li><a href="#">More coming soon</a></li>
+									</ul>
+								</li>
+								<li><a href="methodology.html">Our stats explained</a></li>
+							</ul>
+						</nav>
+
+						<!-- Section -->
+						<section>
+							<header class="major">
+								<h2>Get in touch</h2>
+							</header>
+							<ul class="contact">
+								<li class="icon solid fa-envelope"><a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a></li>
+							</ul>
+						</section>
+
+						<!-- Footer -->
+						<footer id="footer">
+							<p class="copyright">&copy; 2024 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+						</footer>
+					</div>
+				</div>
+			</div>
+
+			<!-- Scripts -->
+			<script src="assets/js/browser.min.js"></script>
+			<script src="assets/js/breakpoints.min.js"></script>
+			<script src="assets/js/util.js"></script>
+			<script src="assets/js/main.js"></script>
+			<script src="assets/js/estimated.js"></script>
+			<script src="assets/js/data-through.js"></script>
+			<script src="assets/js/stat-tables.js"></script>
+
+			<script>
+				$(function () {
+					var T = BucketsTables;
+					var DEFAULT_PLAYER = 'LeBron James';
+					var MIN_POSS = 600;                     // same seasons as the Player Career page
+					var TABLES = { summary: '#summaryTable', onball: '#onballTable', offball: '#offballTable',
+					              transition: '#transitionTable', shots: '#shotsTable' };
+					var allRows = [];
+					var player = T.urlParam('player').trim() || DEFAULT_PLAYER;
+					var season = T.urlParam('season').trim();
+
+					function seasonsOf(name) {
+						return allRows.filter(function (r) { return r.Player === name && parseFloat(r.Possessions) >= MIN_POSS; })
+							.sort(function (a, b) { return a.Year.localeCompare(b.Year); });
+					}
+
+					// Fill the season menu for this player; keep the season if the player has it, else take the latest
+					function fillSeasons() {
+						var years = seasonsOf(player).map(function (r) { return r.Year.trim(); });
+						$('#yearSelect').empty();
+						years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
+						if (!years.includes(season)) season = years[years.length - 1] || '';
+						$('#yearSelect').val(season);
+					}
+
+					function redraw() {
+						var row = seasonsOf(player).find(function (r) { return r.Year.trim() === season; });
+						var unit = $('#statUnitSelect').val();
+						$('#careerLink').attr('href', T.careerURL(player)).text(player + ' career');
+						if (!row) {
+							$('#seasonLine').text('No seasons with ' + MIN_POSS + '+ possessions');
+							$.each(TABLES, function (key, el) { $(el).empty(); });
+							$('#estNote').empty();
+							return;
+						}
+						var mark = BucketsEst.mark(player, season);
+						$('#seasonLine').html([
+							season, T.teamLink(row.Tm, season),
+							parseInt(row.Games, 10) + ' games',
+							Math.round(parseFloat(row.Possessions)).toLocaleString('en-US') + ' possessions'
+						].join(' &middot; ') + mark);
+						$('#estNote').html(mark ? BucketsEst.note() : '');
+						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit); });
+						document.title = player + ' ' + season + ' snapshot';
+					}
+
+					T.loadCSV(function (rows) {
+						allRows = rows;
+						var players = [...new Set(rows.filter(function (r) { return parseFloat(r.Possessions) >= MIN_POSS; })
+							.map(function (r) { return r.Player; }).filter(Boolean))].sort();
+						players.forEach(function (p) { $('#playerSelect').append($('<option>', { value: p, text: p })); });
+						if (!players.includes(player)) player = DEFAULT_PLAYER;
+						$('#playerSelect').val(player).select2({ placeholder: 'Select a player' });
+						fillSeasons();
+						redraw();
+					}, { shotChart: true });
+
+					$('#statUnitSelect').on('change', redraw);
+					$('#yearSelect').on('change', function () { season = $(this).val(); redraw(); });
+					$('#playerSelect').on('change', function () {
+						player = $(this).val() || DEFAULT_PLAYER;
+						fillSeasons();
+						redraw();
+					});
+					$('#copyLink').on('click', function () { T.copyLink('snapshot.html', { player: player, season: season }); });
+				});
+			</script>
+
+	</body>
+</html>
