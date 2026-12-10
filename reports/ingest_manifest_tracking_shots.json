@@ -1,12 +1,12 @@
 {
-  "generated_at_utc": "2026-12-08T16:59:31.360887+00:00",
+  "generated_at_utc": "2026-12-10T18:21:25.779130+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
-  "raw_dir": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular",
+  "raw_dir": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular",
   "raw_files": [
     {
       "id": "nba_tracking_shots",
-      "path": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular/nba_tracking_shots.json",
+      "path": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_tracking_shots.json",
       "rows": 1,
       "cols": 8,
       "ok": true,
@@ -14,7 +14,7 @@
     },
     {
       "id": "nba_tracking_shot_kinds",
-      "path": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular/nba_tracking_shot_kinds.parquet",
+      "path": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_tracking_shot_kinds.parquet",
       "rows": 479,
       "cols": 13,
       "ok": true,

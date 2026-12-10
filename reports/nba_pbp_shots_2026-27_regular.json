@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-09T17:15:29.238446+00:00",
+  "generated_at_utc": "2026-12-10T18:21:40.175443+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "source": "live",
@@ -17,5 +17,5 @@
   "assister_match_rate": 1.0,
   "shots_with_tags": 37088,
   "problems": [],
-  "output": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular/nba_pbp_shots.parquet"
+  "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_pbp_shots.parquet"
 }

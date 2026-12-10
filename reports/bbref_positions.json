@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-08T17:12:37.337430+00:00",
+  "generated_at_utc": "2026-12-10T18:21:29.080661+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
@@ -16,5 +16,5 @@
   "rows_pct_sum_off": 0,
   "unmatched": [],
   "problems": [],
-  "output": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular/bbref_positions.parquet"
+  "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/bbref_positions.parquet"
 }
