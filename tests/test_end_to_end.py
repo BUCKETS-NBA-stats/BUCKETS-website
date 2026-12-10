@@ -22,6 +22,8 @@ import numpy as np
 REPO_ROOT  = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SEASON_DIR = os.path.join(REPO_ROOT, "assets", "data", "season")
 MASTER_CSV = os.path.join(REPO_ROOT, "assets", "data", "league-table-combined.csv")
+CHART_DIR  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart")
+CHART_CSV  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart-combined.csv")
 
 SEASONS = [
     ("2013-14", "2014"), ("2014-15", "2015"), ("2015-16", "2016"),
@@ -33,7 +35,8 @@ SEASONS = [
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
-N_COLS         = 259
+N_COLS         = 297
+N_CHART_COLS   = 153
 
 HAS_DATA_COLS = [
     "Has data? All", "Has data? Any category",
@@ -1044,6 +1047,105 @@ _ratio = float(_S["iso"].sum() / _T["iso"].sum()), float(_S["prballhandler"].sum
 run_check("7", "7i", f"{PRIMARY_SEASON} league non-pass share higher in ISO than PnR ball handler",
           _ratio[0] > _ratio[1], f"ISO {_ratio[0]:.2f}, PNRBH {_ratio[1]:.2f}")
 
+# ══════════════════════════════════════════════════════════════════════════════
+# SECTION 8 — SCORING / PLAYMAKING PARTS, TS% AND THE SHOT CHART FILE
+# ══════════════════════════════════════════════════════════════════════════════
+print("\n[Section 8] Parts, TS% and shot chart...", flush=True)
+
+PART_LABELS = {"On-ball": ["On-ball Scoring", "On-ball Playmaking"],
+               "Transition": ["Transition Scoring", "Transition Playmaking"]}
+PLAYTYPE_GROUPS = {
+    "On-ball": ["ISO", "PnR ball handler", "Post-up", "Misc"], "Off-ball: Partner": ["Roll/Pop", "Handoff"],
+    "Off-ball: Space": ["Spot-up", "Off-screen"], "Off-ball: Crash": ["Cut", "Putbacks"],
+}
+PLAYTYPE_GROUPS["Off-ball"] = sum((PLAYTYPE_GROUPS[c] for c in OFFB_PARTS), [])
+CHART_KEYS = ["Player", "Year", "Season type", "Tm"]
+chart_dfs: dict[str, pd.DataFrame] = {}
+
+for season, yr in SEASONS:
+    df = season_dfs[season]
+    gp, poss = f(df, "Games"), f(df, "Possessions")
+
+    # 8a. Parts add up to their context: PC, rPC, creation usage; contexts' usage adds up to Total
+    for ctx, parts in PART_LABELS.items():
+        for stat in ("PC/g", "rPC/g", "creation usage"):
+            max_e, n_fail, _ = identity_check(df, f"{ctx} {stat}", [f"{p} {stat}" for p in parts])
+            run_check("8", "8a", f"{season} {ctx} {stat} = scoring + playmaking", n_fail == 0, f"max_err={max_e:.4f}")
+    for lhs, rhs in (("Playmaking rPC/g", ["On-ball Playmaking rPC/g", "Transition Playmaking rPC/g"]),
+                     ("Playmaking PC/g", ["On-ball Playmaking PC/g", "Transition Playmaking PC/g"]),
+                     ("Total creation usage", ["Scoring creation usage", "Playmaking creation usage"]),
+                     ("Off-ball creation usage", [f"{c} creation usage" for c in OFFB_PARTS])):
+        max_e, n_fail, _ = identity_check(df, lhs, rhs, fillna_zero=True)
+        run_check("8", "8a", f"{season} {lhs} = {' + '.join(rhs)}", n_fail == 0, f"max_err={max_e:.4f}")
+
+    # 8b. rORTG of each part = 100 x rPC / plays, blank under 5 plays
+    for parts in PART_LABELS.values():
+        for p in parts:
+            plays = f(df, f"{p} creation usage") / 100 * poss
+            expect = 100 * f(df, f"{p} rPC/g") * gp / plays
+            got = f(df, f"{p} rORTG")
+            shown = got.notna()
+            n_fail = int(((got - expect).abs()[shown] > 0.01).sum()) + int((shown & (plays < 4.99)).sum())
+            run_check("8", "8b", f"{season} {p} rORTG = 100 x rPC / plays, blank under 5 plays", n_fail == 0,
+                      f"n_fail={n_fail}")
+
+    # 8c. TS% in [0, 150], blank where the context has no data
+    for c in list(CONTEXTS) + ["Off-ball", "Total"]:
+        ts = f(df, f"{c} TS%")
+        bad = int(((ts < 0) | (ts > 150)).sum())
+        if c in CONTEXTS:
+            bad += int((ts.notna() & (df[CONTEXTS[c]] == "False")).sum())
+        run_check("8", "8c", f"{season} {c} TS% in [0, 150] and blank without data", bad == 0, f"n_bad={bad}")
+
+    # 8d. Shot chart file: same players as the season CSV
+    path = os.path.join(CHART_DIR, f"shot-chart-{yr}.csv")
+    ok = os.path.exists(path)
+    run_check("8", "8d", f"{season} shot chart file exists", ok, path if not ok else "")
+    if not ok:
+        continue
+    ch = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False)
+    chart_dfs[season] = ch
+    run_check("8", "8d", f"{season} shot chart column count = {N_CHART_COLS}", len(ch.columns) == N_CHART_COLS,
+              f"got {len(ch.columns)}")
+    same = len(ch) == len(df) and (ch[CHART_KEYS].to_numpy() == df[CHART_KEYS].to_numpy()).all()
+    run_check("8", "8d", f"{season} shot chart rows match the season CSV", bool(same))
+
+    # 8e. A context's attempts in each zone are its play types' attempts
+    for ctx, pts in PLAYTYPE_GROUPS.items():
+        worst = 0.0
+        for z in sz.ZONES:
+            got = f(ch, f"{ctx} {z} FGA")
+            exp = sum(f(ch, f"{p} {z} FGA").fillna(0.0) for p in pts)
+            err = (got - exp).abs()[got.notna()]
+            worst = max(worst, float(err.max()) if len(err) else 0.0)
+        run_check("8", "8e", f"{season} {ctx} zone FGA = its play types", worst <= 0.05, f"max_err={worst:.3f}")
+
+    # 8f. eFG% and catch-and-shoot % blank under 5 attempts in the zone, in range otherwise; the season
+    #     CSV's context zone eFG% follows the shot chart's attempts
+    n_bad = 0
+    for col in ch.columns:
+        if col.endswith((" eFG%", " catch-and-shoot %")) and not col.startswith("Total "):
+            zone_fga = f(ch, col.replace(" eFG%", " FGA").replace(" catch-and-shoot %", " FGA"))
+            v = f(ch, col)
+            hi = 150 if col.endswith("eFG%") else 100
+            n_bad += int((v.notna() & (zone_fga < 4.99)).sum()) + int(((v < 0) | (v > hi + 1e-6)).sum())
+    for ctx in CONTEXTS:
+        for z in sz.ZONES:
+            v = f(df, f"{ctx} {z} eFG%")
+            n_bad += int((v.notna() & (f(ch, f"{ctx} {z} FGA") < 4.99)).sum())
+    run_check("8", "8f", f"{season} zone eFG% and catch-and-shoot % blank under 5 attempts, in range", n_bad == 0,
+              f"n_bad={n_bad}")
+
+# 8g. Combined shot chart file matches the combined master's rows
+ok = os.path.exists(CHART_CSV)
+run_check("8", "8g", "Combined shot chart CSV exists", ok, CHART_CSV if not ok else "")
+if ok and os.path.exists(MASTER_CSV):
+    _ch = pd.read_csv(CHART_CSV, dtype=str, keep_default_na=False, na_filter=False)
+    _ms = pd.read_csv(MASTER_CSV, dtype=str, keep_default_na=False, na_filter=False, usecols=CHART_KEYS)
+    same = len(_ch) == len(_ms) and (_ch[CHART_KEYS].to_numpy() == _ms[CHART_KEYS].to_numpy()).all()
+    run_check("8", "8g", "Combined shot chart rows match the combined master", bool(same),
+              f"{len(_ch)} vs {len(_ms)} rows" if not same else "")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # RESULTS SUMMARY
@@ -1071,7 +1173,7 @@ if failed:
 print("Section breakdown:")
 print(f"  {'Section':<12}  {'Pass':>5}  {'Fail':>5}  {'Total':>6}")
 print(f"  {'-'*36}")
-for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7"]:
+for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
     sec_results = [r for r in _results if r[0] == sec_num]
     sp = sum(1 for r in sec_results if r[3])
     sf = sum(1 for r in sec_results if not r[3])
@@ -1084,6 +1186,7 @@ for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7"]:
         "5": "Range sanity",
         "6": "Master CSV",
         "7": "Context detail",
+        "8": "Parts and shot chart",
     }.get(sec_num, sec_num)
     print(f"  {label:<22}  {sp:>5}  {sf:>5}  {len(sec_results):>6}")
 

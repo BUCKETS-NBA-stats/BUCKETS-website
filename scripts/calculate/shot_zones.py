@@ -486,8 +486,9 @@ def estimate(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
             fga_{slug}, fgm_{slug}, fg3m_{slug} for each slug in SLUGS (NaN = no row),
             share_{z}, fg_{z} for z in ZONE_KEYS (NBA.com, zone_inputs),
             cs_FG2A ... pu_FG3M (NBA.com tracking).
-    Returns {"att": DataFrame, "mk": DataFrame, "lg": dict, "short": int, "short_shots": float}; att and mk
-        are indexed by PLAYER_ID with columns (slug, zone) summed over cells into ZONES. Players without zone or
+    Returns {"att": DataFrame, "mk": DataFrame, "cs": DataFrame, "lg": dict, "short": int, "short_shots": float};
+        att and mk are indexed by PLAYER_ID with columns (slug, zone) summed over cells into ZONES; cs is the
+        catch-and-shoot part of att, same layout (0 in 0-3 ft and 3-10 ft). Players without zone or
         tracking data are left out. short, short_shots: description minimums the estimate misses by more than
         half a shot (a player's play types or zones can't hold them), and by how many shots in all.
     """
@@ -495,32 +496,43 @@ def estimate(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     idx = pd.MultiIndex.from_product([SLUGS, ZONES])
     zone_of_cell = np.zeros((len(CELLS), len(ZONES)))
     zone_of_cell[np.arange(len(CELLS)), CELL_ZONE] = 1.0
-    ids, att_rows, mk_rows = [], [], []
+    cs_of_cell = zone_of_cell * np.array([c.endswith(" cs") for c in CELLS])[:, None]
+    ids, att_rows, mk_rows, cs_rows = [], [], [], []
     info = {"short": 0, "short_shots": 0.0}
     for pid, fga, fgm, fg3m, share, zone_fg, trk, mins in player_inputs(df):
         att, mk = player_grid(fga, fgm, fg3m, share, zone_fg, trk, lg, mins, info)
         ids.append(pid)
         att_rows.append((att @ zone_of_cell).ravel())
         mk_rows.append((mk @ zone_of_cell).ravel())
+        cs_rows.append((att @ cs_of_cell).ravel())
     index = pd.Index(ids, name=df.index.name)
     att = pd.DataFrame(att_rows, index=index, columns=idx)
     mk = pd.DataFrame(mk_rows, index=index, columns=idx)
-    return {"att": att, "mk": mk, "lg": lg, "short": info["short"], "short_shots": info["short_shots"]}
+    cs = pd.DataFrame(cs_rows, index=index, columns=idx)
+    return {"att": att, "mk": mk, "cs": cs, "lg": lg, "short": info["short"], "short_shots": info["short_shots"]}
 
 
-def context_table(est: dict[str, pd.DataFrame], groups: dict[str, list[str]], min_att: float = 0.0) -> pd.DataFrame:
+def context_table(est: dict[str, pd.DataFrame], groups: dict[str, list[str]], min_att: float = 0.0,
+                  min_zone_att: float = 1e-6) -> pd.DataFrame:
     """
-    Per context: share of its shots in each zone and eFG% in each zone.
-    Columns "{ctx} {zone} shot share" (0-1) and "{ctx} {zone} eFG%" (0-1.5 scale like eFG%, NaN with no shots).
+    Per context (or play type: a group of one): its shots, share of its shots, eFG% and catch-and-shoot
+    share in each zone.
+    Columns "{ctx} {zone} FGA", "{ctx} {zone} shot share" (0-1), "{ctx} {zone} eFG%" (0-1.5 scale like
+    eFG%, NaN under min_zone_att estimated attempts in the zone) and "{ctx} {zone} catch-and-shoot share"
+    (0-1, same rule).
     """
-    att, mk = est["att"], est["mk"]
+    att, mk, cs = est["att"], est["mk"], est["cs"]
     out = {}
     for ctx, slugs in groups.items():
         a = att.loc[:, slugs].T.groupby(level=1).sum().T.reindex(columns=ZONES)
         m = mk.loc[:, slugs].T.groupby(level=1).sum().T.reindex(columns=ZONES)
+        c = cs.loc[:, slugs].T.groupby(level=1).sum().T.reindex(columns=ZONES)
         tot = a.sum(axis=1)
+        ok = a.ge(max(min_zone_att, 1e-6))          # estimates are decimals: never near-zero attempts
         for z in ZONES:
+            out[f"{ctx} {z} FGA"] = a[z]
             out[f"{ctx} {z} shot share"] = (a[z] / tot).where(tot > min_att)
             pts = m[z].clip(lower=0.0) * (1.5 if z == "3PT" else 1.0)
-            out[f"{ctx} {z} eFG%"] = (pts / a[z]).where(a[z] > 1e-6)   # estimates are decimals: skip near-zero attempts
+            out[f"{ctx} {z} eFG%"] = (pts / a[z]).where(ok[z])
+            out[f"{ctx} {z} catch-and-shoot share"] = (c[z] / a[z]).clip(0.0, 1.0).where(ok[z])
     return pd.DataFrame(out)

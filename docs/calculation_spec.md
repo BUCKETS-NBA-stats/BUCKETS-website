@@ -554,14 +554,20 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 | On-ball creation usage | `(On-ball Plays/g * Games) / Possessions` |
 | Off-ball creation usage | `(Off-ball Plays/g * Games) / Possessions` |
 | Transition creation usage | `(Transition Plays/g * Games) / Possessions` |
+| Off-ball: Partner / Space / Crash creation usage | `(that context's Plays/g * Games) / Possessions` |
+| Scoring / Playmaking creation usage | `(Scoring or Playmaking Plays/g * Games) / Possessions`. They add up to Total creation usage |
 | On-ball share | `On-ball Plays/36 / ((36/48) * 90)` |
 
-**On-ball scoring vs playmaking decomposition:**
+**Scoring and playmaking parts of On-ball and Transition.** Each part has PC (/g, /36, /75), rPC (/g, /36, /75), rORTG and creation usage. The two parts add up to their context in PC, rPC, plays and creation usage.
 
-| Column | Source |
-|--------|--------|
-| On-ball Scoring rPC | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part |
-| On-ball Playmaking rPC | From Phase 3 (half-court portion) + playmaking part of the volume part |
+| Part | PC | rPC | Plays |
+|------|----|-----|-------|
+| On-ball Scoring | SUM(PTS from ISO, PNRBH, Post-UP, Misc) | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part | SUM(scoring plays) over the same play types |
+| On-ball Playmaking | `est_hc_pm_pts` (Phase 3) | `hc_playmaking_pab` + playmaking part of the volume part | `est_hc_pm_plays_final` |
+| Transition Scoring | Transition PTS | `tr_sc_pc` (Phase 4) | Transition scoring plays |
+| Transition Playmaking | `tr_pm_pts` (Phase 4) | `tr_pm_pc` (Phase 4) | Transition playmaking plays |
+
+rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once).
 
 **Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball and Transition.
 
@@ -572,6 +578,7 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 | Transition Assists | His assists − On-ball Assists |
 | {context} Turnovers | SUM(Scoring TOVs) over the context's play types (Phase 1a). On-ball adds his half-court bad-pass turnovers (`hc_playmaking_tovs`); Transition is NBA.com's transition turnovers (`tov_total`, passes included) |
 | {context} eFG% | (SUM(FGM) + 0.5 × SUM(3PM)) / SUM(FGA) over the context's play types |
+| {context} TS% | SUM(PTS) / (2 × (SUM(FGA) + 0.44 × FTA)) over the context's play types. NBA.com gives free-throw points by play type but not attempts: made free throws in a play type are PTS − 2 × FGM − 3PM, and FTA = those made free throws / his season FT% (the league's if he made none). This assumes he shoots free throws equally well in every context. Technical free throws are in no play type, so they aren't in any context's TS%. Total TS% is his box score: PTS / (2 × (FGA + 0.44 × FTA)). Null under 5 true shooting attempts (FGA + 0.44 × FTA; `MIN_SHOTS`) |
 | Transition playmaking ratio | Transition playmaking plays / Transition Plays. On-ball playmaking ratio is est. HC playmaking plays / On-ball Plays |
 
 Assists split between On-ball and Transition are estimates; their sum is his real total. Each player's points, assists and turnovers over all contexts add up to his box score (staging fills the play types NBA.com doesn't list).
@@ -624,7 +631,18 @@ Zone shares are shares of the play type's two-point attempts; his 3PA per play t
 
 The minimums nest: a row's minimum in a zone also counts the shots of every row whose play types fall inside its own (running shots count toward the alley-oop row, which allows Transition). Whenever his shots in a row's play types fall below its minimum in a zone during the scaling, we raise them to it and take the difference from his other play types in that zone, in proportion, so the zone's total stays the same; for threes, the same within his 3PA by play type, each kept within its bounds. A minimum is first cut to what his play types and the zone can hold. 2024-25 shots by row: 4.5%, 11.6%, 4.5%, 1.2%, 11.6%, 5.5%, 4.5%, 2.7%, 22.9%; 30.9% have no description. Earlier seasons have fewer descriptions (72.6% of 2013-14 shots have none), and the fast-break tag is only on the live play-by-play (2019-20 on), so the minimums there are looser. Before 2015-16 "running" and "cutting" meant something else (`docs/filling_every_cell_plan.md`, 3b), so we don't use them. The build reports the minimums the estimate misses by more than half a shot: in 2024-25, 515 of 28,263 (580 shots in all), where his play types or the zone can't hold them or the scaling stops short of them.
 
-Each player's estimates add up to his real attempts in every zone, except where his play-type numbers can't hold them (for example, more threes than his play-type FGA minus his 2PM allow). That leaves 0.03-0.08% of the league's shots off their real zone, mostly for low-volume players; no player with 200+ play-type FGA is off by more than 1.3% of his shots (2013-14, 2019-20 and 2025-26). Shot shares are null when the context has no shots; eFG% is null when the zone has no shots. A zone with only a few estimated shots in a context can show an extreme eFG%.
+Each player's estimates add up to his real attempts in every zone, except where his play-type numbers can't hold them (for example, more threes than his play-type FGA minus his 2PM allow). That leaves 0.03-0.08% of the league's shots off their real zone, mostly for low-volume players; no player with 200+ play-type FGA is off by more than 1.3% of his shots (2013-14, 2019-20 and 2025-26). Shot shares are null when the context has no shots. eFG% in a zone is null when the player has fewer than 5 attempts there (`MIN_SHOTS`; estimated attempts for a context, his real ones for Total): with 1-4 shots it swings between 0 and 150.
+
+**Shot chart file** (`assets/data/shot-chart/shot-chart-{year}.csv`, combined into `assets/data/shot-chart-combined.csv` by `scripts/build_master.py`). Kept apart from the season CSV so the stats tables don't download it; only the Player Snapshot page needs it. Same rows and key columns (Player, Year, Season type, Tm) as the season CSV. Values are season totals and percentages (0-100), rounded to 2 decimals.
+
+| Column | Source |
+|--------|--------|
+| Total {zone} FGA | His real attempts in the zone (NBA.com) |
+| {context} {zone} FGA | Estimated attempts: the sum over the context's play types of the estimate above. Contexts: On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition |
+| {context} 16 ft-3PT catch-and-shoot %, {context} 3PT catch-and-shoot % | Estimated catch-and-shoot attempts in the zone / estimated attempts there, Total included (over all play types). Null under 5 attempts |
+| {play type} {zone} FGA, {play type} {zone} eFG% | The estimate for one play type: ISO, PnR ball handler, Post-up, Misc, Roll/Pop, Handoff, Spot-up, Off-screen, Cut, Putbacks. eFG% null under 5 attempts |
+
+His catch-and-shoot and pull-up totals are real (NBA.com tracking); how they split between play types comes from the starting table. ISO, PNRBH and Misc never catch and shoot and Post-UP never catches and shoots threes, so On-ball 3PT catch-and-shoot % is always 0; Cut and Putback threes are all catch-and-shoot, so Off-ball: Crash 3PT catch-and-shoot % is always 100.
 
 *Check.* NBA.com's per-shot data names the assister on every make. We measured how often makes are assisted in each play type and kind of shot (catch-and-shoot shots every time, ISO and PNRBH shots never, Transition shots inside 10 ft 64% of the time; `docs/filling_every_cell_plan.md`, 3c). These rates turn a player's estimated makes into expected assisted and unassisted makes in each zone, which we compare with his real ones. Over every player from 2013-14 to 2025-26, weighted by FGA, the estimate puts 4.7% of assisted and 6.9% of unassisted makes in the wrong zone; starting every play type from the same mix puts 6.0% and 10.3% there. The rates are the league's, so part of the gap is not error: a point guard's own fast breaks are assisted less often than the league's Transition shots at the rim.
 

@@ -82,6 +82,8 @@ def main() -> None:
     p.add_argument("--output", default="assets/data/league-table-combined.csv", help="Output combined CSV path")
     p.add_argument("--aliases", default="mappings/player_aliases.csv", help="Alias mapping CSV")
     p.add_argument("--keys", default="Player,Year,Season type,Tm", help="Comma-separated key columns for de-dupe")
+    p.add_argument("--no-name-report", action="store_true",
+                   help="Don't write reports/unmapped_player_names.csv (for files with the same players, e.g. the shot chart)")
     args = p.parse_args()
 
     season_dir = Path(args.season_dir)
@@ -188,7 +190,7 @@ def main() -> None:
         master = master.sort_values(sort_cols, kind="mergesort").reset_index(drop=True)
 
     # Write reports if needed
-    if unmapped_rows:
+    if unmapped_rows and not args.no_name_report:
         reports_dir = Path("reports")
         reports_dir.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(unmapped_rows).drop_duplicates().to_csv(

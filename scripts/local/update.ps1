@@ -134,6 +134,8 @@ try {
   Write-Log "Building master combined CSV..."
   & $VenvPython scripts/build_master.py
   if ($LASTEXITCODE -ne 0) { throw "build_master failed (exit code $LASTEXITCODE)." }
+  & $VenvPython scripts/build_master.py --season-dir assets/data/shot-chart --output assets/data/shot-chart-combined.csv --no-name-report
+  if ($LASTEXITCODE -ne 0) { throw "build_master (shot chart) failed (exit code $LASTEXITCODE)." }
 
   Write-Log "Running end-to-end test suite..."
   & $VenvPython tests/test_end_to_end.py
@@ -141,7 +143,7 @@ try {
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
-  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv reports
+  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv reports
 
   $diff = git diff --cached --name-only
   if (-not $diff) {

@@ -42,6 +42,10 @@ TRANSITION_SLUG = "transition"
 # plays runs to absurd values, and with 1-4 plays it swings by hundreds.
 MIN_PLAYS_RORTG = 5.0
 
+# eFG% and catch-and-shoot share in a zone, and TS%, are left blank when a player has fewer shots than this
+# (attempts in the zone, estimated or real; FGA + 0.44 x FTA for TS%): with 1-4 shots they swing from 0 to 150.
+MIN_SHOTS = 5.0
+
 
 # ── ScoringShareOfTOV ─────────────────────────────────────────────────────────
 
@@ -854,8 +858,18 @@ _CONTEXTS = {
 }
 
 
+# Play-type names in the shot chart file (transition is a context of its own)
+_PLAYTYPE_LABELS = {
+    "iso": "ISO", "prballhandler": "PnR ball handler", "postup": "Post-up", "misc": "Misc",
+    "prrollman": "Roll/Pop", "handoff": "Handoff", "spotup": "Spot-up", "offscreen": "Off-screen",
+    "cut": "Cut", "offrebound": "Putbacks",
+}
+_CS_ZONES = ["16 ft-3PT", "3PT"]          # zones with a catch-and-shoot share in the shot chart file
+
+
 def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[str, pd.DataFrame],
-                           pt4: pd.DataFrame, has: dict[str, pd.Series]) -> dict[str, pd.Series]:
+                           pt4: pd.DataFrame, has: dict[str, pd.Series],
+                           chart: dict[str, pd.Series] | None = None) -> dict[str, pd.Series]:
     """
     Box-score stats, eFG% and shot zones by context. Spec: docs/calculation_spec.md,
     "Box-score stats by context" and "Shot zones by context".
@@ -868,7 +882,14 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     Turnovers: scoring turnovers in each play type (Phase 1a); On-ball adds his half-court bad-pass
                turnovers (PBPStats); Transition is NBA.com's transition turnovers (passes included).
     eFG%:      (FGM + 0.5 * 3PM) / FGA over the context's play types (3PM from staging).
-    Shot zones: shot_zones.py.
+    TS%:       PTS / (2 * (FGA + 0.44 * FTA)) over the context's play types. Free throws made in a play
+               type are its points less 2 x FGM less 3PM; attempts are those over his season FT%
+               (NBA.com gives none by play type). Technical free throws are in no play type, so not here.
+               Total TS% is his box score. Blank under MIN_SHOTS (FGA + 0.44 x FTA).
+    Shot zones: shot_zones.py. eFG% in a zone is blank under MIN_SHOTS attempts there.
+
+    chart: if given, filled with the shot chart file's columns (season FGA and catch-and-shoot share by
+           zone for each context, FGA and eFG% by zone for each play type).
 
     Args:
         base: phase6 player base (index PLAYER_ID) with gp, min, poss, est_hc_pm_plays_final,
@@ -932,6 +953,21 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         fgm = sum(shots[s][1] for s in slugs)
         fg3m = sum(shots[s][2] for s in slugs)
         cols[f"{ctx} eFG%"] = ((fgm + 0.5 * fg3m) / fga).where(fga > 0).where(has[ctx])
+
+    # TS% by context
+    def box(c: str) -> pd.Series:
+        return stg[c].astype(float) if c in stg.columns else pd.Series(float("nan"), index=base.index)
+    ftm_box, fta_box = box("nba_trad__FTM"), box("nba_trad__FTA")
+    lg_ft = ftm_box.sum() / fta_box.sum() if fta_box.sum() > 0 else 0.75
+    ft_pct = (ftm_box / fta_box).where((fta_box > 0) & (ftm_box > 0)).fillna(lg_ft)
+    for ctx, slugs in _CONTEXTS.items():
+        p = sum(stg_col(s, "PTS").fillna(0.0) for s in slugs)
+        fga = sum(shots[s][0] for s in slugs)
+        ftm = sum((stg_col(s, "PTS").fillna(0.0) - 2 * shots[s][1] - shots[s][2]).clip(lower=0.0) for s in slugs)
+        tsa = fga + 0.44 * ftm / ft_pct
+        cols[f"{ctx} TS%"] = (p / (2 * tsa)).where(tsa >= MIN_SHOTS).where(has[ctx])
+    tsa = box("nba_trad__FGA") + 0.44 * fta_box
+    cols["Total TS%"] = (box("nba_trad__PTS") / (2 * tsa)).where(tsa >= MIN_SHOTS)
     cols["Transition playmaking ratio"] = (
         (base["tr_pm_plays"] / base["tr_plays"]).where(base["tr_plays"] > 0).where(has["Transition"])
     )
@@ -948,22 +984,45 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
             zin[f"{k}_{st}"] = stg.get(f"nba_trk__{k}_{st}", pd.Series(float("nan"), index=base.index))
     zin = zin.astype(float)
     est = sz.estimate(zin)
-    ztab = sz.context_table(est, _CONTEXTS).reindex(base.index)
+    ztab = sz.context_table(est, _CONTEXTS, min_zone_att=MIN_SHOTS).reindex(base.index)
     print(f"[INFO] Shot zones: estimated for {len(est['att'])} players; {est['short']} description minimums missed by more than half a shot ({est['short_shots']:.0f} shots in all)")
 
     # Total: his real zone numbers (NBA.com)
     share = zin[[f"share_{z}" for z in sz.ZONE_KEYS]]
     share = share.div(share.sum(axis=1).where(share.sum(axis=1) > 0), axis=0)
     has_zone = share.notna().all(axis=1) & base.index.isin(est["att"].index)
+    zfga = {bz: box(f"nba_zone__FGA_{bz}") for bz in sz.ZONE_KEYS}
     for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
         cols[f"Total {z} shot share"] = share[f"share_{bz}"].where(has_zone)
         fg = zin[f"fg_{bz}"] * (1.5 if z == "3PT" else 1.0)
-        cols[f"Total {z} eFG%"] = fg.where(share[f"share_{bz}"] > 0).where(has_zone)
+        cols[f"Total {z} eFG%"] = fg.where(zfga[bz] >= MIN_SHOTS).where(has_zone)
     for ctx in _CONTEXTS:
         for z in sz.ZONES:
             for kind in ("shot share", "eFG%"):
                 c = f"{ctx} {z} {kind}"
                 cols[c] = ztab[c].where(has[ctx]).where(has_zone)
+
+    # ── Shot chart file ──────────────────────────────────────────────────────
+    if chart is not None:
+        # Total: his real attempts by zone; catch-and-shoot share from the estimate over all play types
+        ttab = sz.context_table(est, {"Total": sz.SLUGS}, min_zone_att=MIN_SHOTS).reindex(base.index)
+        for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
+            chart[f"Total {z} FGA"] = zfga[bz].where(has_zone)
+        for z in _CS_ZONES:
+            chart[f"Total {z} catch-and-shoot %"] = ttab[f"Total {z} catch-and-shoot share"].where(has_zone)
+        for ctx in _CONTEXTS:
+            ok = has[ctx] & has_zone
+            for z in sz.ZONES:
+                chart[f"{ctx} {z} FGA"] = ztab[f"{ctx} {z} FGA"].where(ok)
+            for z in _CS_ZONES:
+                chart[f"{ctx} {z} catch-and-shoot %"] = ztab[f"{ctx} {z} catch-and-shoot share"].where(ok)
+        ptab = sz.context_table(est, {lab: [s] for s, lab in _PLAYTYPE_LABELS.items()},
+                                min_zone_att=MIN_SHOTS).reindex(base.index)
+        for lab in _PLAYTYPE_LABELS.values():
+            for z in sz.ZONES:
+                chart[f"{lab} {z} FGA"] = ptab[f"{lab} {z} FGA"].where(has_zone)
+            for z in sz.ZONES:
+                chart[f"{lab} {z} eFG%"] = ptab[f"{lab} {z} eFG%"].where(has_zone)
     return cols
 
 
@@ -975,6 +1034,7 @@ def phase6_assemble(
     season: str,
     cfg: dict,
     season_type: str = "RS",
+    chart_out: dict | None = None,
 ) -> pd.DataFrame:
     """
     Phase 6: Assemble the final season CSV.
@@ -995,6 +1055,7 @@ def phase6_assemble(
         season:      Season string, e.g. "2024-25".
         cfg:         Config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE).
         season_type: "RS" or "Playoffs".
+        chart_out:   if given, chart_out["df"] is set to the shot chart table (same rows and key columns).
 
     Returns:
         DataFrame with all final output columns, one row per player.
@@ -1239,6 +1300,10 @@ def phase6_assemble(
     cols["On-ball creation usage"]    = (ob_plays_g   * gp / poss.clip(lower=1e-9)).where(has_ob)
     cols["Off-ball creation usage"]   = (offb_plays_g * gp / poss.clip(lower=1e-9)).where(has_pt | has_sp | has_cr)
     cols["Transition creation usage"] = (tr_plays_g   * gp / poss.clip(lower=1e-9)).where(has_tr)
+    for label, plays_raw, mask in (("Off-ball: Partner", "pt_plays", has_pt), ("Off-ball: Space", "sp_plays", has_sp),
+                                   ("Off-ball: Crash", "cr_plays", has_cr), ("Scoring", "sc_plays", has_any_cat),
+                                   ("Playmaking", "pm_plays", has_ob | has_tr)):
+        cols[f"{label} creation usage"] = (base[plays_raw] / poss.clip(lower=1e-9)).where(mask)
     ob_plays_36 = (base["ob_plays"] / mins.clip(lower=1e-9) * 36).where(has_ob)
     cols["On-ball share"] = (ob_plays_36 / ((36 / 48) * 90)).where(has_ob)
 
@@ -1260,10 +1325,36 @@ def phase6_assemble(
     for rate, divisor in _ob_rates:
         cols[f"On-ball Playmaking rPC/{rate}"] = (ob_pm_pab / divisor).where(has_ob)
 
-    # Box-score stats, eFG% and shot zones by context
+    # Scoring and playmaking parts of On-ball and Transition: PC, rPC (Transition; On-ball's are above),
+    # rORTG and creation usage. Each part's plays: On-ball scoring = his on-ball play types, playmaking =
+    # his half-court passing plays; Transition the same split from Phase 4.
+    parts = [
+        ("On-ball Scoring",       ob_pts.reindex(base.index).fillna(0.0), ob_sc_plays,
+         ob_sc_pab, has_ob),
+        ("On-ball Playmaking",    base["est_hc_pm_pts"], base["est_hc_pm_plays_final"], ob_pm_pab, has_ob),
+        ("Transition Scoring",    base["tr_pts"], base["tr_scoring_plays"], base["tr_sc_pc"], has_tr),
+        ("Transition Playmaking", base["tr_pm_pts"], base["tr_pm_plays"], base["tr_pm_pc"], has_tr),
+    ]
+    for label, prf, plays, pc, mask in parts:
+        for rate, divisor in _ob_rates:
+            cols[f"{label} PC/{rate}"] = (prf / divisor).where(mask)
+        if label.startswith("Transition"):
+            for rate, divisor in _ob_rates:
+                cols[f"{label} rPC/{rate}"] = (pc / divisor).where(mask)
+        cols[f"{label} rORTG"] = (
+            (100 * pc / plays).replace([float("inf"), float("-inf")], float("nan"))
+            .where(plays >= MIN_PLAYS_RORTG).where(mask)
+        )
+        cols[f"{label} creation usage"] = (plays / poss.clip(lower=1e-9)).where(mask)
+
+    # Box-score stats, eFG%, TS% and shot zones by context
+    chart: dict[str, pd.Series] | None = {} if chart_out is not None else None
     cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
         "On-ball": has_ob, "Off-ball": has_pt | has_sp | has_cr, "Off-ball: Partner": has_pt,
-        "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Transition": has_tr}))
+        "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Transition": has_tr}, chart=chart))
+    if chart_out is not None:
+        keys = {k: cols[k] for k in ("Player", "Year", "Season type", "Tm")}
+        chart_out["df"] = pd.DataFrame({**keys, **chart})
 
     # Has data? flags
     cols["Has data? All"]             = has_all_cat
@@ -1302,6 +1393,8 @@ def main() -> int:
     parser.add_argument("--season-type", required=True, help='e.g. "Regular Season"')
     parser.add_argument("--output",      default=None,
                         help="Override output CSV path (default: assets/data/season/league-table-20YY.csv)")
+    parser.add_argument("--shot-chart-output", default=None,
+                        help="Override shot chart CSV path (default: assets/data/shot-chart/shot-chart-20YY.csv)")
     args = parser.parse_args()
 
     season           = args.season
@@ -1468,7 +1561,8 @@ def main() -> int:
     # Phase 6 — Assemble final output
     print("[INFO] Running Phase 6 (Assemble)...")
     season_type_label = "RS" if season_type == "Regular Season" else "Playoffs"
-    out_df = phase6_assemble(pt1b, pt3b, pt4, df, season, cfg, season_type_label)
+    chart_out: dict = {}
+    out_df = phase6_assemble(pt1b, pt3b, pt4, df, season, cfg, season_type_label, chart_out=chart_out)
     print(f"[OK]   Phase 6: {len(out_df)} players × {len(out_df.columns)} columns")
 
     # Write output CSV
@@ -1481,27 +1575,34 @@ def main() -> int:
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     # Multiply percentage columns by 100 for website display (e.g. 0.643 → 64.3)
     pct_cols = [
-        "Total creation usage",
-        "On-ball creation usage",
-        "Off-ball creation usage",
-        "Transition creation usage",
         "On-ball share",
         "On-ball playmaking ratio",
         "Transition playmaking ratio",
         "Estimated play-type share",
-    ] + [c for c in out_df.columns if c.endswith((" shot share", " eFG%"))]
+    ] + [c for c in out_df.columns if c.endswith((" creation usage", " shot share", " eFG%", " TS%"))]
     for col in pct_cols:
         if col in out_df.columns:
             out_df[col] = out_df[col] * 100
 
     # Drop ghost rows that have no player name (outer-merge artifacts with all-null data)
     before = len(out_df)
-    out_df = out_df[out_df["Player"].notna() & (out_df["Player"].astype(str).str.strip() != "")].copy()
+    keep = out_df["Player"].notna() & (out_df["Player"].astype(str).str.strip() != "")
+    out_df = out_df[keep].copy()
     dropped = before - len(out_df)
     if dropped:
         print(f"[INFO] Dropped {dropped} blank-Player row(s) from output")
     out_df.to_csv(out_path, index=False)
     print(f"[OK]   Written: {out_path}")
+
+    # Shot chart file: same rows and keys as the season CSV, percentages 0-100, rounded to 2 decimals
+    chart_df = chart_out["df"][keep].copy()
+    for col in chart_df.columns[4:]:
+        chart_df[col] = (chart_df[col] * (100 if col.endswith("%") else 1)).round(2)
+    chart_path = args.shot_chart_output or os.path.join(
+        REPO_ROOT, "assets", "data", "shot-chart", f"shot-chart-20{season.split('-')[1]}.csv")
+    os.makedirs(os.path.dirname(chart_path), exist_ok=True)
+    chart_df.to_csv(chart_path, index=False)
+    print(f"[OK]   Written: {chart_path} ({len(chart_df.columns)} columns)")
     print("[OK] Phase 6 complete.")
 
     return 0
