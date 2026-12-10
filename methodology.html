@@ -63,6 +63,11 @@
 			}
 
 			p.lead-in { margin-bottom: 0.4em; }
+			nav.toc { margin: 0 0 2em 0; }
+			nav.toc ul { margin-bottom: 0; }
+			nav.toc ul ul { margin: 0.2em 0 0.4em 0; }
+			nav.toc li { padding-top: 0.15em; padding-bottom: 0.15em; }
+			.back-to-contents { font-size: 0.75rem; font-weight: normal; margin-left: 0.75em; border-bottom: none; white-space: nowrap; vertical-align: middle; }
 
 		</style>
 	</head>
@@ -106,13 +111,14 @@
 </li><li>
 <b>rORTG (relative offensive rating): efficiency.</b> rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation.
 </li></ul>
+<p>Overall, these stats reward players who <b>score efficiently</b> themselves, <b>make plays</b> for their teammates, <b>avoid turnovers</b>, and <b>minimize tough shots</b> for the rest of the team.</p>
 <p>We can break these stats down in different ways:</p>
 <ul><li>
-by game, per minute (usually per 36), or per possession (usually per 75)
+<b>by game</b>, per minute (usually per 36), or per possession (usually per 75)
 </li><li>
-by context: on ball, off ball, and transition. We can further subdivide off ball into situations like crashing or spacing.
+<b>by context</b>: on ball, off ball, and transition. We can further subdivide off ball into situations like crashing or spacing.
 </li><li>
-by component: scoring vs playmaking.
+<b>by component</b>: scoring vs playmaking.
 </li></ul>
 <hr class="major" />
 <h2 id="what-these-stats-are-useful-for">What these stats are useful for</h2>
@@ -293,25 +299,34 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <p>We don't adjust for the quality of the opposing defense a player faces. Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.</p>
 <p>We only see possessions that end with a scoring attempt, a playmaking attempt, or a turnover. For example, we don't measure the ways that players indirectly warp the defense through gravity and hockey assists. That said, we believe that these indirect impacts are correlated with the direct impact that we do measure. The players who have the highest off-ball rPC will have the most gravity, and the best on-ball creators will also generate the most hockey assists.</p>
 <p>However, there are other elements of offense that we don't measure, even indirectly. For example, we can't see "record scratches" that fizzle out an action and allow the defense to reset. We also don't measure how players impact offense beyond scoring and playmaking, through things like setting screens, boxing out, or calling out plays.</p>
-<p>There are also some boring but important data limitations. The play type data on NBA.com is missing for some players and play types (we estimate those plays from each player's box score and his team's totals, and mark players with many estimated plays with †), shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.</p>
+<p>There are also some boring but important data limitations. Our data sources have gaps and don't directly tie together, so we fill in and connect them with estimates (see the <a href="#appendix-how-we-handle-gaps-in-data-sources">appendix</a>). Shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.</p>
 <p>Finally, like with any stats, BUCKETS is a complement to watching games, not a substitute. Our stats are useful as a way to identify interesting patterns to dig into with film (e.g., "Dwight Howard seemed to be an efficient roll man, yet he wasn't used that way very much — why was that?"). They are also a helpful way to quantify something that you noticed while watching (e.g., "Dwight's post-ups looked really awkward and disjointed; how effective were they?"). If all you do is look at these stats in isolation, you will miss the deeper insights.</p>
 <hr class="major" />
-<h2 id="appendix-missing-play-type-rows">Appendix: missing play-type rows</h2>
-<p>NBA.com lists a player's play type only if he ran it at least 10 times. From 2024-25 on, for some play types (spot-ups, transition, and usually cuts, putbacks and misc), it lists only a traded player's plays for his first team. It also sometimes drops a row it listed earlier in the season.</p>
-<p>We fill in every play type NBA.com doesn't list, so that each player's play types add up to his box score.</p>
+<h2 id="appendix-how-we-handle-gaps-in-data-sources">Appendix: how we handle gaps in data sources</h2>
+<p>We draw on several public sources that all quantify some aspect of a player's creation:</p>
 <ul><li>
-<b>What we know.</b> For each team, we know its total in each play type, and each player's box score with that team: shots, makes, free throws, turnovers and points. Taking away what NBA.com lists gives, for each play type, the team's plays not listed under any player, and for each player, his plays not listed under any play type.
+<b>Box score:</b> points, shots, free throws, assists and turnovers.
 </li><li>
-<b>Where we start.</b> In each play type he's missing, a player starts at his expected plays: his own rate from earlier seasons (and, for a traded player, from his other teams this season), pulled toward the typical rate for his position. We use only this season and earlier ones, so a season's numbers don't change after it ends.
+<b>PBPStats:</b> turnovers split into bad passes and the rest, and possessions played.
 </li><li>
-<b>Making it add up.</b> We adjust those starting values until they add up to both the team's totals and each player's totals. A player gets 10 or fewer plays in a play type NBA.com doesn't list, since NBA.com lists everyone with 10 or more, unless his and his team's totals can't be met otherwise (for example, a traded player's stint NBA.com didn't list).
+<b>Synergy:</b> play types.
 </li><li>
-<b>Shots we can see.</b> The play-by-play tags some shots as putbacks, fast breaks or cuts. A player gets at least that many attempts in the matching play types.
+<b>Tracking data:</b> passing, and each player's jumpers split into catch-and-shoot and pull-up.
 </li><li>
-<b>Rows dropped later.</b> When NBA.com drops a row it listed on an earlier day, we keep its last listed numbers.
+<b>Play-by-play:</b> where each shot was taken, how it was described ("tip layup", "running dunk"), and who assisted on it.
+</li><li>
+<b>Shot quality data:</b> the expected FG% on each shot (from 2025-26).
 </li></ul>
-<p>NBA.com's play-type data also misses some games (about 4% of each team's games since 2025-26). We scale each team's play-type totals and each player's play-type numbers up to all the games played.</p>
-<p>Every player now has some estimated plays, mostly a few in play types he rarely runs. When we had to give a player more than 10 plays in play types NBA.com didn't list, and those plays are over 10% of his play-type plays, we mark him with †.</p>
+<p>There are two challenges we have to deal with:</p>
+<ul><li>
+<b>The play-type data can be messy.</b> Not every game is included, players who ran a play type fewer than 10 times are left out, and sometimes high-volume players go missing (for example, a traded player's plays with his second team). It also doesn't include every point, assist and turnover we see in the box score.
+</li><li>
+<b>The sources are not linked together.</b> For example, we know how often a player isolates and how often he shoots pull-up 3s, but not how many pull-up 3s he shoots out of isolations.
+</li></ul>
+<p>We fill in missing play types from what we know about the player and his team. From his box score and his team's totals in each play type, we know how many of his plays are missing; from his own history, we know which play types they likely came from. Where the play-type data skips games, we scale it up to all the games played. For most players this is only a handful of plays, but where we had to fill in bigger gaps (more than 10 plays, and over 10% of his play-type plays), we mark the player with †.</p>
+<p>We connect the different sources by triangulating with what we know about basketball. For example, the play-type data doesn't include where a player shot from in each play type. But if a player runs a lot of cuts and takes a lot of shots within 3 feet, it's a safe bet that most of those close shots came on cuts and not isolations.</p>
+<p>To do this for every player, we start from the typical mix of shot distances in each play type (cuts mostly at the rim, isolations spread across the floor). Then we adjust it until it matches everything we know about that player at once: his shots in each play type, his shots from each distance, and his catch-and-shoot and pull-up jumpers. Shot descriptions give us minimums: a player has at least as many putbacks at the rim as he has tip-ins. We use the same idea to estimate how many of a player's assists led to a shot after a dribble.</p>
+<p>We tested this against 13 seasons of data, and our estimate is that this approach maps about 94% of shots to the right distance. This isn't perfect, but we think it is close enough to be useful for analysis.</p>
 <!-- END methodology content -->
 </section>
 
@@ -380,6 +395,42 @@ Finally, we value those plays. For each extra play above expectations, we use th
 			</div>
 
 		<!-- Scripts -->
+			<script>
+				// Contents list at the top, built from the h2/h3 headings, and a link back to it next to every heading.
+				// Lives outside the BEGIN/END markers so scripts/site/build_methodology.py doesn't overwrite it.
+				(function () {
+					var section = document.querySelector("#main section");
+					var title = section && section.querySelector("header.main");
+					if (!title) return;
+					var heads = section.querySelectorAll("h2[id], h3[id], h4[id]");
+					var nav = document.createElement("nav");
+					nav.className = "toc";
+					nav.id = "contents";
+					nav.innerHTML = '<p class="lead-in"><b>Contents</b></p>';
+					var top = document.createElement("ul"), sub = null;
+					nav.appendChild(top);
+					heads.forEach(function (h) {
+						if (h.tagName !== "H4") {
+							var li = document.createElement("li"), a = document.createElement("a");
+							a.href = "#" + h.id;
+							a.textContent = h.textContent;
+							li.appendChild(a);
+							if (h.tagName === "H2") { top.appendChild(li); sub = null; }
+							else {
+								if (!sub) { sub = document.createElement("ul"); top.lastElementChild.appendChild(sub); }
+								sub.appendChild(li);
+							}
+						}
+						var back = document.createElement("a");
+						back.href = "#contents";
+						back.className = "back-to-contents";
+						back.textContent = "↑ Contents";
+						h.appendChild(back);
+					});
+					title.insertAdjacentElement("afterend", nav);
+					if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+				})();
+			</script>
 			<script src="assets/js/jquery.min.js"></script>
 			<script src="assets/js/browser.min.js"></script>
 			<script src="assets/js/breakpoints.min.js"></script>

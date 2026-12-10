@@ -9,7 +9,7 @@
 (function () {
 	var map = new Map();
 	var COL = "Estimated play-type share";
-	var LINK = "methodology.html#appendix-missing-play-type-rows";
+	var LINK = "methodology.html#appendix-how-we-handle-gaps-in-data-sources";
 	var THRESHOLD = 10;
 
 	function key(player, year) { return String(player).trim() + "|" + String(year).trim(); }
