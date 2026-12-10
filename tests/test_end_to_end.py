@@ -999,9 +999,12 @@ _mkerr = float((_mk - _att).max().max())
 run_check("7", "7h", f"{PRIMARY_SEASON} estimated makes never exceed attempts", _mkerr <= 1e-6,
           f"max excess={_mkerr:.4f}" if _mkerr > 1e-6 else "")
 _two0, _three0 = sz._start_grid()
-_ob_rows = [sz.SLUGS.index(_s) for _s in ("iso", "prballhandler", "postup", "misc")]
-run_check("7", "7h", "On-ball play types start with no catch-and-shoot shots",
-          bool((_three0[_ob_rows, 0] == 0).all() and (_two0[_ob_rows][:, [2, 4]] == 0).all()))
+_ob_rows = [sz.SLUGS.index(_s) for _s in ("iso", "prballhandler", "misc")]
+_pu = sz.SLUGS.index("postup")
+run_check("7", "7h", "ISO, PnR ball handler and Misc start with no catch-and-shoot shots; Post-Up with no "
+          "catch-and-shoot threes",
+          bool((_three0[_ob_rows, 0] == 0).all() and (_two0[_ob_rows][:, [2, 4]] == 0).all()
+               and _three0[_pu, 0] == 0))
 _fgf = _est["lg"]["fg_factor"]
 run_check("7", "7h", f"{PRIMARY_SEASON} league 2P% factor by play type within [0.6, 1.4]",
           bool(((_fgf >= 0.6) & (_fgf <= 1.4)).all()), f"{dict(zip(sz.SLUGS, _fgf.round(2)))}")

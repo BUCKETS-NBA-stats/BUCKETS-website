@@ -45,23 +45,28 @@ SLUGS = ["iso", "prballhandler", "postup", "misc", "prrollman", "handoff",
 #   twos:   share of the play type's 2PA in 0-3, 3-10, 10-16, 16 ft-3PT (sums to 1)
 #   cs2:    share of its 2-point jump shots (10 ft and out) that are catch-and-shoot
 #   cs3:    share of its threes that are catch-and-shoot
-# On-ball play types (iso, ball handler, post-up, misc) never catch and shoot.
+# ISO, ball handler and misc never catch and shoot; post-ups catch and shoot twos (a pass out of the post
+# and back), never threes. One table for every season, fitted on 2013-14 to 2025-26 by
+# scripts/analysis/fit_starting_table.py (docs/starting_table_fit.md): the numbers that place the most
+# assisted and unassisted makes in the right zones. We refit it each summer once the season ends.
 ZONE_TABLE = {
-    #                  0-3   3-10  10-16 16-3PT   cs2   cs3
-    "iso":           ((0.35, 0.25, 0.20, 0.20), 0.00, 0.00),  # drives, and pull-ups off the dribble
-    "prballhandler": ((0.35, 0.30, 0.18, 0.17), 0.00, 0.00),  # drives, floaters, pull-ups
-    "postup":        ((0.35, 0.40, 0.20, 0.05), 0.00, 0.00),  # hooks and short shots; some turnarounds
-    "misc":          ((0.45, 0.25, 0.15, 0.15), 0.00, 0.00),  # scrambles near the rim, late-clock shots
-    "prrollman":     ((0.65, 0.22, 0.08, 0.05), 0.80, 0.95),  # rolls finish at the rim; pops catch and shoot
-    "handoff":       ((0.40, 0.25, 0.17, 0.18), 0.10, 0.35),  # received on the move: drives and pull-ups
-    "spotup":        ((0.30, 0.25, 0.22, 0.23), 0.35, 0.92),  # mostly catch-and-shoot threes; twos attack closeouts
-    "offscreen":     ((0.25, 0.25, 0.25, 0.25), 0.35, 0.75),  # twos less often at the rim than spot-ups; more pull-up threes
-    "cut":           ((0.80, 0.20, 0.00, 0.00), 0.00, 1.00),  # finishes at the rim
-    "offrebound":    ((0.80, 0.20, 0.00, 0.00), 0.00, 1.00),  # putbacks at the rim
-    "transition":    ((0.70, 0.20, 0.08, 0.02), 0.05, 0.60),  # layups and dunks; pull-up jumpers; trailing threes
+    #                  0-3    3-10   10-16  16-3PT    cs2    cs3
+    "iso":           ((0.277, 0.417, 0.147, 0.159), 0.000, 0.000),
+    "prballhandler": ((0.507, 0.272, 0.113, 0.108), 0.000, 0.000),
+    "postup":        ((0.191, 0.277, 0.515, 0.017), 0.168, 0.000),
+    "misc":          ((0.561, 0.098, 0.132, 0.209), 0.000, 0.000),
+    "prrollman":     ((0.567, 0.236, 0.098, 0.098), 0.400, 0.999),
+    "handoff":       ((0.409, 0.472, 0.053, 0.067), 0.500, 0.093),
+    "spotup":        ((0.373, 0.216, 0.172, 0.239), 0.475, 0.594),
+    "offscreen":     ((0.439, 0.217, 0.136, 0.208), 0.332, 1.000),
+    "cut":           ((0.854, 0.146, 0.000, 0.000), 0.000, 1.000),
+    "offrebound":    ((0.822, 0.178, 0.000, 0.000), 0.000, 1.000),
+    "transition":    ((0.640, 0.170, 0.124, 0.066), 0.129, 0.486),
 }
 
 RIM_ONLY = ["cut", "offrebound"]
+
+
 
 # Shot descriptions as minimums (docs/filling_every_cell_plan.md, 3b). A description tells us which play
 # types a shot can have come from, but not every shot from a play type is described, so each one sets a

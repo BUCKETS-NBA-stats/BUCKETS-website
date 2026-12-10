@@ -187,17 +187,22 @@ A tag or description tells us which play types a shot can have come from, but no
 - Even the fast-break tag puts 1-3 players a season above their Transition attempts, so the "can't be met" rule above is needed.
 - **The table is reviewed once a year,** and the daily ingest reports any description not in it.
 
-### 3c. Assisted rates by play type and shot (Decided in principle)
+### 3c. Assisted rates by play type and shot (Decided, measured)
 
-Used only offline, to check and fit the starting table. Rates are the share of makes that are assisted, by play type and kind of shot, grouped the same way as the contexts:
+Used only offline, to check and fit the starting table. A rate is the share of makes that are assisted, by play type and kind of shot. We measure them over all players: his real assisted makes in each distance band (the play-by-play names the assister on every make) against his estimated makes by play type and kind. Details: `scripts/analysis/fit_assisted_rates.py`, results in `docs/assisted_rates_results.md`. All seasons together:
 
-| Kind of shot | ISO, PnR Ball Handler | Post-Up, Misc | Roll/Pop, Handoff, Spot-Up, Off-Screen, Cut | Putbacks | Transition |
-|---|---|---|---|---|---|
-| Catch-and-shoot | none | your table (Post-Up: see below) | ~0.92-0.99 | none | your table |
-| After a dribble (drive, pull-up, post move) | ~0 | your table | ~0.75 | none | your table |
-| At the rim without a dribble (cut, alley-oop, roll) | none | your table | ~1.00 | 0 | your table |
+| Kind of shot | ISO, PnR Ball Handler | Post-Up | Misc | Roll/Pop | Handoff | Spot-Up | Off-Screen | Cut | Putbacks | Transition |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Catch-and-shoot | none | 1.00 | none | 1.00 | 1.00 | 1.00 | 1.00 | none | none | 1.00 |
+| Pull-up | 0.00 | 0.09 | 0.00 | 0.85 | 1.00 | 0.85 | 0.85 | none | none | 0.49 |
+| 0-10 ft | 0.00 | 0.45 | 0.00 | 1.00 | 0.36 | 0.81 | 0.95 | 1.00 | 0 | 0.64 |
 
-The measured rates come from comparing players by their mix of play types, not from tagging each shot. To check: whether one rate fits all off-ball play types, or handoffs differ.
+- **Catch-and-shoot shots are assisted every time, in every play type.** Measured from tracking alone, with no estimate, 99-100% of catch-and-shoot threes are assisted in every season.
+- **Handoffs differ:** a pull-up straight off a handoff is assisted every time, other off-ball pull-ups 85% of the time, and a drive after a handoff 36%.
+- **Each season uses its own rates,** from that season and the one before (weighted 1.0 and 0.7), because some rates have moved: transition pull-ups from 0.15 (2013-14) to 0.65 (2025-26), Spot-Up shots inside 10 ft from 0.43 to 0.79. Two seasons predict the next season's assisted makes 1.5% better than one, and within 0.1% of three.
+- **More assisted dribble shots also come from what players shoot.** Assisted step-back threes rose from 88 in 2013-14 to about 1,000 a season, while the share of step-backs that are assisted stayed between 0.31 and 0.39: players take far more step-backs and pull-ups after a catch.
+- **Checks:** with a flat starting table, rates move by 0.07 or less, except off-ball pull-ups (0.85 to 1.00) and transition pull-ups (0.49 to 0.34), which cover few makes. Leaving out each team in turn moves none by more than 0.09, so arena scorekeeping doesn't bias them.
+- **What they add to the check:** counting every make in Spot-Up, Off-Screen, Roll/Pop, Handoff and Cut as assisted and every other one (Transition left out) as unassisted puts 7.8% of assisted and 8.4% of unassisted makes in the wrong distance band. With the rates, 5.1% and 4.9% (players with 100+ of each, 2013-14 to 2025-26).
 
 **Do the play types match these groups? (checked)** Across 1,575 player-seasons (2016-17, 2018-19, 2021-22, 2023-24, 2024-25; 200+ play-type FGA), we fit each player's catch-and-shoot attempts from NBA.com's tracking to his attempts in each play type.
 
@@ -207,7 +212,7 @@ The measured rates come from comparing players by their mix of play types, not f
 
 So the starting table should give Post-Up a catch-and-shoot share of two-point jumpers, set in the 3d fit.
 
-### 3d. Fitting the starting table (offline; Decided)
+### 3d. Fitting the starting table (offline; Decided, built)
 
 Only the starting zone table is fitted. The other tables are measured directly (assisted rates, play-type rates) or set by review (the mapping table), so there's nothing in them to fit. The order is:
 
@@ -224,13 +229,21 @@ Starting from your table, each change costs something, measured as a percentage 
 - Final check on seasons not used in the fit, including whether one table works for every season or the game has moved enough to need different ones.
 - You approve every row before we adopt it.
 
+**Result.** The table is in `calculation_spec.md` (Shot zones by context). Details: `scripts/analysis/fit_starting_table.py`, results in `docs/starting_table_fit.md`.
+
+- **Score** (share of each player's assisted and unassisted makes in the wrong zone, averaged; players weighted by FGA; 2013-14 to 2025-26): 6.12% for the hand-set table, 5.78% for the fitted one. Starting every play type from the same mix scores 8.13%.
+- **Cost of changes:** none. Fitting on half the players and checking on the other half, no cost did best (5.874%), and every cost up to 0.0001 came within 0.3% of it. The hand-set table was off in enough places that holding the fit near it didn't help.
+- **One table for every season.** We fitted a table for each season on that season and the 1, 2, 3, 4, 6 or all seasons before it, and scored each on the next season (`scripts/analysis/fit_season_tables.py`, results in `docs/season_tables_fit.md`). From 3 seasons up, every window scored 5.91%. The longer the window, the less the table moved from one season to the next (a number moved 0.065 on average with 3 seasons, 0.038 with all of them), and short windows made league numbers jump (Misc twos at 10-16 ft between 5% and 41% of the play type's twos). League trends such as the drop in long twos still show up with one table, because each player's own totals change.
+- **Reviewed:** the league numbers the table gives each play type in each season (`docs/starting_table_by_season.md`), and twelve players' grids, nine stars and the three the check scores worst (`docs/player_grid_check.md`). None has an impossible mix. The worst cases come mostly from the league-wide assisted rates (a point guard's own fast breaks are assisted less often than the league's), and one from the method: each distance gets one factor across all of a player's play types, so Dirk Nowitzki's long catch-and-shoot twos pull his isolations out to 16 ft and beyond.
+- **Open:** in cells with only a few shots, a player's FG% can come out extreme (Giannis Antetokounmpo 2024-25: 2% on 12 catch-and-shoot Spot-Up threes), because his mid-range makes are split by his own catch-and-shoot vs pull-up 2P% from tracking, with nothing pulling a small sample toward the league's.
+
 ## Order, and what runs daily
 
 1. **The play-by-play ingest.** Done for every season; it feeds the minimums in 1a and the free throws in 1d.
 2. **Part 1 (totals).** Next: it changes the totals every grid matches.
 3. **Part 2b (passer dribble share).** Independent of everything else; can run alongside Part 1.
 4. **Part 3a (distances from NBA.com) and 3b in the distance estimate.** Built.
-5. **Part 3c and 3d.** Last, offline.
+5. **Part 3c and 3d.** Last, offline. Both done.
 
 **Daily:** Part 1, 2b, 3a and 3b run in the daily update: each is a fixed rule applied to the day's data. The play-by-play ingest fetches only new games.
 
@@ -249,13 +262,11 @@ How often each is refreshed depends on how much it moves the results.
 | Table | When | Why |
 |---|---|---|
 | League play-type rates per possession (1a), league dribble share and arena effects (2b) | Daily, from the season's own data | Already computed from the current season; no schedule needed. |
-| Assisted rates (3c), starting zone table (3d) | All-Star break and the last day of the regular season | They decide every player's shot distances by context. Both times we refit and use the new tables once you've approved the rows. Each fit already checks itself on players it didn't see, and its cost for changes keeps it close to the current table when there's less data, as at the All-Star break. Until the All-Star break, a new season uses the previous season's tables. |
+| Assisted rates (3c), starting zone table (3d) | Once a year, after the last day of the regular season | The table decides every player's shot distances by context; the rates are used only to fit it. We refit the table on every finished season and, once you've approved the rows, rebuild every season with it. One more season out of thirteen or more moves the table little, so once a year is enough. |
 | Padding for 1a and 2b | Last day of the regular season | They move only a few players, and change little from year to year. |
 | Mapping table (3b) | Before each season | Changes only when NBA.com changes its descriptions; the daily ingest reports new ones in between. |
 
-The starting table's league factors moved by at most 0.12 over 13 seasons, so twice a season is plenty.
-
-**Past seasons are frozen.** A refit applies to the current season from then on; a finished season keeps the tables it ended with. Past seasons are rebuilt only when the method changes (as with this plan), and then each past season gets tables fitted on data up to that season.
+**Past seasons are frozen, except for the starting zone table.** A refit applies to the current season from then on; a finished season keeps the tables it ended with. Past seasons are rebuilt only when the method changes (as with this plan), and then each past season gets tables fitted on data up to that season. The starting zone table is one table for every season, so each year's refit rebuilds every season's shot distances by context.
 
 ## To decide
 
