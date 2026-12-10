@@ -645,7 +645,7 @@ per_75   = (per_game * games) / (possessions / 75)
 rORTG    = 100 * pc_total / plays_total
 ```
 
-All gated by the corresponding "Has data?" flag — null if no data for that category. Playmaking (half-court plus transition passing) is gated on On-ball OR Transition.
+All gated by the corresponding "Has data?" flag — null if no data for that category. Playmaking (half-court plus transition passing) is gated on On-ball OR Transition. rORTG is also null when the player has fewer than 5 plays in that category (`MIN_PLAYS_RORTG`): his rPC there still counts plays he ran below expected, so with almost no plays rPC per 100 plays is meaningless, and with 1-4 plays it swings by hundreds.
 
 ---
 

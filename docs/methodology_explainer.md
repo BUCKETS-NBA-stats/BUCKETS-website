@@ -18,7 +18,7 @@ We built it based on two key principles that we didn't see reflected in any othe
 - **Plays: volume.** The possessions he used trying to score or set up a teammate: his shots, free-throw trips and turnovers, plus his passes that led right to a shot or free throws, and his bad-pass turnovers. **Creation usage** is his plays per 100 possessions while he's on the court.
 - **PC (points created): production.** The points from those plays: every point he scored, free throws included, plus the points his teammates scored right after his passes.
 - **rPC (relative points created): value added.** His points created minus the baseline, accounting for turnovers and teammate shooting luck.
-- **rORTG (relative offensive rating): efficiency.** rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation.
+- **rORTG (relative offensive rating): efficiency.** rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation. We leave it blank when a player has fewer than 5 plays in a context.
 
 Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team.
 

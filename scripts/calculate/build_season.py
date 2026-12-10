@@ -37,6 +37,11 @@ PLAYTYPES = [
 
 TRANSITION_SLUG = "transition"
 
+# rORTG is left blank when a player has fewer plays than this in a context. His rPC there still counts
+# plays he ran below expected, so with a sliver of plays (a filled play type can leave 1e-90) rPC per 100
+# plays runs to absurd values, and with 1-4 plays it swings by hundreds.
+MIN_PLAYS_RORTG = 5.0
+
 
 # ── ScoringShareOfTOV ─────────────────────────────────────────────────────────
 
@@ -1159,7 +1164,7 @@ def phase6_assemble(
         out[f"{prefix} rORTG"] = (
             (100 * base[pc_raw] / base[plays_raw])
             .replace([float("inf"), float("-inf")], float("nan"))
-            .where(base[plays_raw] > 0)
+            .where(base[plays_raw] >= MIN_PLAYS_RORTG)
             .where(has_mask)
         )
         for rate, divisor in rates:

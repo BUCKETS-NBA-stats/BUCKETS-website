@@ -789,6 +789,26 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
                   len(bad) == 0,
                   f"{len(bad)} values > 60 (max={v.abs().max():.2f})" if len(bad) else "")
 
+# 5i. rORTG is blank with fewer than 5 plays in its category (MIN_PLAYS_RORTG), and never beyond 300 when shown.
+# With almost no plays, rPC per 100 plays (rPC counts plays below expected) used to run to 1e93.
+for season, yr in SEASONS:
+    _df = season_dfs[season]
+    _gp = f(_df, "Games")
+    _n_low, _n_big, _worst = 0, 0, 0.0
+    for col in [c for c in _df.columns if c.endswith(" rORTG")]:
+        plays_col = col[:-len("rORTG")] + "Plays/g"
+        if plays_col not in _df.columns:
+            continue
+        r = f(_df, col)
+        plays = f(_df, plays_col) * _gp
+        _n_low += int((r.notna() & (plays < 4.99)).sum())
+        _n_big += int((r.abs() > 300).sum())
+        _worst = max(_worst, float(r.abs().max()) if r.notna().any() else 0.0)
+    run_check("5", "5i", f"{season} rORTG blank under 5 plays and within +/-300",
+              _n_low == 0 and _n_big == 0,
+              f"{_n_low} shown under 5 plays, {_n_big} beyond 300 (max |rORTG|={_worst:.1f})"
+              if (_n_low or _n_big) else "")
+
 # 5i. No Plays/g values exceeding 50
 for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash",
             "Transition", "Total", "Half court", "Off-ball", "Scoring", "Playmaking"]:
