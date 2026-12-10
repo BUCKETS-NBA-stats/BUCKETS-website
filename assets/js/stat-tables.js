@@ -562,7 +562,8 @@
 
 	// "Copy Link" buttons: copy this page's URL with the given query parameters
 	function copyLink(page, params) {
-		var url = window.location.origin + '/' + page + '?' + $.param(params);
+		// relative to this page, so it works when the site lives in a folder (GitHub Pages)
+		var url = new URL(page + '?' + $.param(params), window.location.href).href;
 		navigator.clipboard.writeText(url).then(
 			function () { alert('Link copied: ' + url); },
 			function (err) { console.error('Could not copy text: ', err); }
