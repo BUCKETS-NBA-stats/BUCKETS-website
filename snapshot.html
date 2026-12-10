@@ -157,26 +157,35 @@
 					var MIN_POSS = 600;                     // same seasons as the Player Career page
 					var TABLES = { summary: '#summaryTable', onball: '#onballTable', offball: '#offballTable',
 					              transition: '#transitionTable', shots: '#shotsTable' };
-					var allRows = [];
+					var index = { seasons: [], players: {} };    // site/index.json: each player's 600+ possession seasons
+					var row = null;                              // the player-season shown
 					var player = T.urlParam('player').trim() || DEFAULT_PLAYER;
 					var season = T.urlParam('season').trim();
 
-					function seasonsOf(name) {
-						return allRows.filter(function (r) { return r.Player === name && parseFloat(r.Possessions) >= MIN_POSS; })
-							.sort(function (a, b) { return a.Year.localeCompare(b.Year); });
-					}
-
 					// Fill the season menu for this player; keep the season if the player has it, else take the latest
 					function fillSeasons() {
-						var years = seasonsOf(player).map(function (r) { return r.Year.trim(); });
+						var years = index.players[player] || [];
 						$('#yearSelect').empty();
 						years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
 						if (!years.includes(season)) season = years[years.length - 1] || '';
 						$('#yearSelect').val(season);
 					}
 
+					// Loads the season's files and finds the player's row, then draws (ignoring a load that
+					// another choice has overtaken)
+					function show() {
+						var want = [player, season];
+						if (!season) { row = null; redraw(); return; }
+						T.loadSeason(season, function (rows) {
+							if (want[0] !== player || want[1] !== season) return;
+							row = rows.find(function (r) {
+								return r.Player === player && parseFloat(r.Possessions) >= MIN_POSS;
+							}) || null;
+							redraw();
+						}, { shotChart: true });
+					}
+
 					function redraw() {
-						var row = seasonsOf(player).find(function (r) { return r.Year.trim() === season; });
 						var unit = $('#statUnitSelect').val();
 						$('#careerLink').attr('href', T.careerURL(player)).text(player + ' career');
 						if (!row) {
@@ -196,23 +205,22 @@
 						document.title = player + ' ' + season + ' snapshot';
 					}
 
-					T.loadCSV(function (rows) {
-						allRows = rows;
-						var players = [...new Set(rows.filter(function (r) { return parseFloat(r.Possessions) >= MIN_POSS; })
-							.map(function (r) { return r.Player; }).filter(Boolean))].sort();
+					T.loadIndex(function (idx) {
+						index = idx;
+						var players = Object.keys(index.players).sort();
 						players.forEach(function (p) { $('#playerSelect').append($('<option>', { value: p, text: p })); });
 						if (!players.includes(player)) player = DEFAULT_PLAYER;
 						$('#playerSelect').val(player).select2({ placeholder: 'Select a player' });
 						fillSeasons();
-						redraw();
-					}, { shotChart: true });
+						show();
+					});
 
 					$('#statUnitSelect').on('change', redraw);
-					$('#yearSelect').on('change', function () { season = $(this).val(); redraw(); });
+					$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 					$('#playerSelect').on('change', function () {
 						player = $(this).val() || DEFAULT_PLAYER;
 						fillSeasons();
-						redraw();
+						show();
 					});
 					$('#copyLink').on('click', function () { T.copyLink('snapshot.html', { player: player, season: season }); });
 				});

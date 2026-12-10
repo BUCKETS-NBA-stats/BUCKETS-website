@@ -1,20 +1,19 @@
 # Where the website's stat columns come from
 
-The stat tables on these pages all read `assets/data/league-table-combined.csv`:
+The stat tables show the columns of `assets/data/league-table-combined.csv` and
+`assets/data/shot-chart-combined.csv`, but the pages load copies made by
+`scripts/site/build_site_data.py`, with every number rounded to the digits the tables show:
 
-- League
-- Player Career
-- Team
-- All-time leaders
-- Player Snapshot
+- League, Team: `assets/data/site/{season}.csv`, the season shown
+- Player Snapshot: the same, plus `assets/data/site/{season}-shots.csv`, whose columns it adds to
+  the matching row (same Player, Year, Season type and Tm)
+- Player Career, All-time leaders: `assets/data/league-table-site.csv`, every season
+- Menus: `assets/data/site/index.json`, the seasons and each player's seasons with 600+ possessions
+- All-time peaks: `assets/data/all-time-peaks.csv` (`scripts/site/build_peaks.py`), with each
+  player's five-best-season average worked out
 
-The Player Snapshot also reads `assets/data/shot-chart-combined.csv`. It adds those columns to the
-matching row (same Player, Year, Season type and Tm). The column definitions are in
-`assets/js/stat-tables.js`.
-
-Every stat the site shows comes straight from one of these two files. The page does no
-calculations of its own apart from one: `% Playmaking` is stored as a fraction, so we multiply it
-by 100 to show it.
+The column definitions are in `assets/js/stat-tables.js`. Every stat the site shows comes straight
+from these files: the pages do no calculations of their own.
 
 "Contexts" below means Total, On-ball, Off-ball, Space, Crash, Partner and Transition. "Parts"
 means the scoring and the playmaking part of Total, On-ball and Transition. Columns marked
@@ -29,7 +28,7 @@ means the scoring and the playmaking part of Total, On-ball and Transition. Colu
 | rORTG | `{context} rORTG`, `{part} rORTG` | Same |
 | cUSG% | `{context} creation usage`, `{part} creation usage` | Same. For Space, Crash and Partner it's hidden in the Off-ball view to save space. |
 | Score rPC and Pass rPC (*per unit*) | `Scoring rPC/g`, `Playmaking rPC/g`, `On-ball Scoring rPC/g`, `On-ball Playmaking rPC/g`, `Transition Scoring rPC/g`, `Transition Playmaking rPC/g` | Overall, On-ball and Transition views |
-| Playmaking % | `% Playmaking` (× 100), `On-ball playmaking ratio`, `Transition playmaking ratio` | Overall, On-ball and Transition views; Snapshot |
+| Playmaking % | `% Playmaking`, `On-ball playmaking ratio`, `Transition playmaking ratio` | Overall, On-ball and Transition views; Snapshot |
 | On-ball Share | `On-ball share` | On-ball view; Snapshot |
 | Pts, TOV, Plays (*per unit*) | `{context} Points/g`, `{context} Turnovers/g`, `{context} Plays/g` | On-ball and Transition views; Snapshot |
 | Ast (*per unit*) | `On-ball Assists/g`, `Transition Assists/g` | Same |
@@ -64,4 +63,5 @@ as they are.
 
 Each column's colour scale comes from player-seasons with 1,000+ possessions, across all seasons.
 It runs from the column's 2nd to its 98th percentile, so a few extreme seasons don't wash out the
-rest. Values beyond those get the end colour.
+rest. Values beyond those get the end colour. The pipeline works them out
+(`assets/data/site/colour-ranges.json`), so a page needs only the rows it shows.

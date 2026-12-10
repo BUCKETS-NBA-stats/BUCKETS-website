@@ -534,7 +534,7 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Off-ball | Partner + Space + Crash |
 | Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring relative points created only** (`tr_sc_pc`) for Transition; rPC also includes the scoring part of the volume part |
 | Playmaking | PC = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, rPC = HC Playmaking PAB + **Transition Playmaking relative points created** (`tr_pm_pc`) + the playmaking part of the volume part |
-| % Playmaking | Playmaking Plays / Total Plays |
+| % Playmaking | Playmaking Plays / Total Plays (stored 0-100, like the other percentages) |
 
 **Identity (holds exactly):**
 
@@ -633,7 +633,20 @@ The minimums nest: a row's minimum in a zone also counts the shots of every row 
 
 Each player's estimates add up to his real attempts in every zone, except where his play-type numbers can't hold them (for example, more threes than his play-type FGA minus his 2PM allow). That leaves 0.03-0.08% of the league's shots off their real zone, mostly for low-volume players; no player with 200+ play-type FGA is off by more than 1.3% of his shots (2013-14, 2019-20 and 2025-26). Shot shares are null when the context has no shots. eFG% in a zone is null when the player has fewer than 5 attempts there (`MIN_SHOTS`; estimated attempts for a context, his real ones for Total): with 1-4 shots it swings between 0 and 150.
 
-**Shot chart file** (`assets/data/shot-chart/shot-chart-{year}.csv`, combined into `assets/data/shot-chart-combined.csv` by `scripts/build_master.py`). Kept apart from the season CSV so the stats tables don't download it; only the Player Snapshot page needs it. Same rows and key columns (Player, Year, Season type, Tm) as the season CSV. Values are season totals and percentages (0-100), rounded to 2 decimals.
+**Shot chart file** (`assets/data/shot-chart/shot-chart-{year}.csv`, combined into `assets/data/shot-chart-combined.csv` by `scripts/build_master.py`). Kept apart from the season CSV so the stats tables don't download it; only the Player Snapshot page needs it. Same rows and key columns (Player, Year, Season type, Tm) as the season CSV. Values are season totals and percentages (0-100).
+
+**Files the website loads** (`scripts/site/build_site_data.py`, `scripts/site/build_peaks.py`). The season CSVs, the shot chart files and both combined CSVs keep full precision for the tests and analysis. The pages load copies with each number rounded to the digits the stat tables show: rPC 2; PC, plays, points, assists, turnovers, rORTG and percentages 1; shot attempts, games, minutes and possessions whole numbers. Rounding matches the page's `toFixed()` (halves away from zero, on each number's exact value), so every value shows the same as from the full files; tiny negatives show 0.00 rather than -0.00.
+
+| File | Pages |
+|------|-------|
+| `assets/data/site/{season}.csv`, about 0.7 MB | League, Team, Player Snapshot |
+| `assets/data/site/{season}-shots.csv` | Player Snapshot (shot chart) |
+| `assets/data/league-table-site.csv`, every season, about 10 MB (34 MB at full precision) | Player Career, All-time leaders |
+| `assets/data/site/index.json`: the seasons, and each player's seasons with 600+ possessions | League, Team and Player Snapshot menus |
+| `assets/data/site/colour-ranges.json`: each column's colour scale | Every stat table |
+| `assets/data/all-time-peaks.csv`: each player's regular seasons' Total rPC/g best first, and the average of his five best (missing seasons count 0) | All-time peaks |
+
+Colour scales: for each column, its 2nd and 98th percentile over player-seasons with 1,000+ possessions in every season (the shown, rounded values), so a colour means the same thing on every page and a few extreme seasons don't wash out the rest. Values beyond them get the end colour; a column with no spread there has no scale.
 
 | Column | Source |
 |--------|--------|

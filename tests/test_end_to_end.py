@@ -748,7 +748,7 @@ range_check("Total rPC/g",                       -5,  12,  "5a Total rPC/g in [-
 range_check("Scoring rPC/g",                     -5,   6,  "5b Scoring rPC/g in [-5, 6]")
 range_check("Playmaking rPC/g",                  -3,   6,  "5c Playmaking rPC/g in [-3, 6]")
 range_check("Total creation usage",              0,    65, "5f Total creation usage in [0, 65]")
-range_check("% Playmaking",                      0,  1.0, "5g % Playmaking in [0, 1.0]")
+range_check("% Playmaking",                      0,  100, "5g % Playmaking in [0, 100]")
 
 # 5e. rORTG columns in [-60, 60].
 # For category rORTGs, only check players with >= 1 play/g in that category —
@@ -1145,6 +1145,113 @@ if ok and os.path.exists(MASTER_CSV):
     same = len(_ch) == len(_ms) and (_ch[CHART_KEYS].to_numpy() == _ms[CHART_KEYS].to_numpy()).all()
     run_check("8", "8g", "Combined shot chart rows match the combined master", bool(same),
               f"{len(_ch)} vs {len(_ms)} rows" if not same else "")
+
+# 8h. The rounded copies the website loads: same rows and columns as the full files, every number the
+#     full value rounded by scripts/site/build_site_csv.py's rules
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location("build_site_csv", os.path.join(REPO_ROOT, "scripts", "site", "build_site_csv.py"))
+_bsc = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_bsc)
+_KEYS = {"Player": str, "Year": str, "Season type": str, "Tm": str}
+_SITE = os.path.join(REPO_ROOT, "assets", "data", "site")
+
+
+def _read(path, exact=False):
+    return pd.read_csv(path, keep_default_na=False, na_values=[""], dtype=_KEYS, low_memory=False,
+                       **({"float_precision": "round_trip"} if exact else {}))
+
+
+def _same_values(full, site, label):
+    """site has full's rows and columns, every number full's rounded by build_site_csv's rules."""
+    same = list(full.columns) == list(site.columns) and len(full) == len(site)         and (full[CHART_KEYS].to_numpy() == site[CHART_KEYS].to_numpy()).all()
+    run_check("8", "8h", f"{label} has the full file's rows and columns", bool(same))
+    if not same:
+        return
+    no_rule = [c for c in full.columns if full[c].dtype.kind in "fi" and _bsc.digits(c) is None]
+    run_check("8", "8h", f"{label}: every numeric column has a rounding rule", not no_rule, f"{no_rule[:5]}")
+    bad = []
+    for c in full.columns:
+        d = _bsc.digits(c)
+        if full[c].dtype.kind not in "fi" or d is None:
+            if not (full[c].astype(str).to_numpy() == site[c].astype(str).to_numpy()).all():
+                bad.append(c)
+            continue
+        x, y = _bsc.round_like_page(full[c].astype(float), d).to_numpy(), site[c].astype(float).to_numpy()
+        if (abs(x - y) > 1e-9)[~(pd.isna(x) | pd.isna(y))].any() or (pd.isna(x) != pd.isna(y)).any():
+            bad.append(c)
+    run_check("8", "8h", f"{label}: values are the full file's, rounded", not bad, f"differ: {bad[:5]}")
+
+
+_ok = os.path.exists(os.path.join(REPO_ROOT, "assets", "data", "league-table-site.csv")) and os.path.isdir(_SITE)
+run_check("8", "8h", "Site files exist (league-table-site.csv, site/)", _ok)
+if _ok and os.path.exists(MASTER_CSV) and os.path.exists(CHART_CSV):
+    _full = _read(MASTER_CSV, exact=True)
+    _fullc = _read(CHART_CSV, exact=True)
+    _same_values(_full, _read(os.path.join(REPO_ROOT, "assets", "data", "league-table-site.csv")), "league-table-site.csv")
+    # Season files: together, the same rows as the full files
+    with open(os.path.join(_SITE, "index.json"), encoding="utf-8") as _f:
+        _index = json.load(_f)
+    _seasons = sorted(_full["Year"].str.strip().unique())
+    run_check("8", "8h", "site/index.json lists every season", _index["seasons"] == _seasons)
+    _missing = [s for s in _seasons if not (os.path.exists(os.path.join(_SITE, f"{s}.csv"))
+                                              and os.path.exists(os.path.join(_SITE, f"{s}-shots.csv")))]
+    run_check("8", "8h", "A season file and a shot chart file for every season", not _missing, f"missing: {_missing}")
+    if not _missing:
+        _same_values(_full, pd.concat([_read(os.path.join(_SITE, f"{s}.csv")) for s in _seasons], ignore_index=True),
+                     "site/{season}.csv, all seasons")
+        _same_values(_fullc, pd.concat([_read(os.path.join(_SITE, f"{s}-shots.csv")) for s in _seasons],
+                                       ignore_index=True), "site/{season}-shots.csv, all seasons")
+    _snap = _full[_bsc.round_like_page(_full["Possessions"], 0) >= 600]
+    _exp = {n: sorted(g["Year"].str.strip().unique()) for n, g in _snap.groupby("Player")}
+    run_check("8", "8h", "site/index.json: each player's seasons with 600+ possessions", _index["players"] == _exp,
+              f"{len(_index['players'])} vs {len(_exp)} players")
+    # Colour scales: each column's values over 1,000+ possession seasons (as shown), sorted; the scale
+    # runs from the value at round(0.02 x (n - 1)) to the one at round(0.98 x (n - 1)); none where they're equal
+    with open(os.path.join(_SITE, "colour-ranges.json"), encoding="utf-8") as _f:
+        _cr = json.load(_f)
+    _poss = _bsc.round_like_page(_full["Possessions"], 0) >= _cr["min_poss"]
+    _both = pd.concat([_full, _fullc.drop(columns=CHART_KEYS)], axis=1)
+    _exp = {}
+    for c in _both.columns:
+        if c in CHART_KEYS or _both[c].dtype.kind not in "fi" or c in ("Games", "Minutes", "Possessions"):
+            continue
+        v = np.sort(_bsc.round_like_page(_both.loc[_poss, c].astype(float), _bsc.digits(c)).dropna().to_numpy())
+        if len(v):
+            lo = v[int(np.floor(_cr["trim"] * (len(v) - 1) + 0.5))]
+            hi = v[int(np.floor((1 - _cr["trim"]) * (len(v) - 1) + 0.5))]
+            if lo < hi:
+                _exp[c] = [float(lo), float(hi)]
+    _diff = sorted(set(_exp) ^ set(_cr["ranges"])) + [c for c in _exp if c in _cr["ranges"]
+                                                       and np.abs(np.subtract(_exp[c], _cr["ranges"][c])).max() > 1e-9]
+    run_check("8", "8h", "Colour scales: 2nd to 98th percentile of each column over 1,000+ possession seasons",
+              not _diff, f"differ: {_diff[:5]}")
+
+# 8i. All-time peaks file: each player's regular seasons best first, his five best averaged (missing ones
+#     count 0), one row per player in the combined master
+_peaks_path = os.path.join(REPO_ROOT, "assets", "data", "all-time-peaks.csv")
+ok = os.path.exists(_peaks_path) and os.path.exists(MASTER_CSV)
+run_check("8", "8i", "all-time-peaks.csv exists", ok)
+if ok:
+    _pk = pd.read_csv(_peaks_path, keep_default_na=False, na_values=[""], dtype={"Player": str}, low_memory=False)
+    _ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
+                      usecols=["Player", "Year", "Season type", "Total rPC/g"], float_precision="round_trip")
+    _ms = _ms[(_ms["Season type"] == "RS") & _ms["Total rPC/g"].notna()]
+    _by = _ms.groupby("Player")["Total rPC/g"]
+    _exp_best = _by.apply(lambda v: v.nlargest(5).sum() / 5)
+    _pk = _pk.set_index("Player")
+    run_check("8", "8i", "Peaks: one row per player with a regular season",
+              set(_pk.index) == set(_exp_best.index) and _pk.index.is_unique,
+              f"{len(_pk)} vs {len(_exp_best)} players")
+    _err = (_pk["5 best seasons"] - _exp_best.reindex(_pk.index)).abs()
+    run_check("8", "8i", "Peaks: 5 best seasons = average of his five best Total rPC/g (to the 2 shown digits)",
+              float(_err.max()) <= 0.005 + 1e-9, f"max_err={float(_err.max()):.4f}")
+    run_check("8", "8i", "Peaks: Seasons = his regular seasons",
+              (_pk["Seasons"] == _by.size().reindex(_pk.index)).all())
+    _vals = _pk[[c for c in _pk.columns if c.endswith(" rPC/g")]]
+    _ok_order = (_vals.diff(axis=1).iloc[:, 1:].fillna(0) <= 0.01).all().all()
+    run_check("8", "8i", "Peaks: seasons best first", bool(_ok_order))
+    run_check("8", "8i", "Peaks: rows sorted by 5 best seasons",
+              bool((_pk["5 best seasons"].diff().iloc[1:] <= 0).all()))
 
 
 # ══════════════════════════════════════════════════════════════════════════════

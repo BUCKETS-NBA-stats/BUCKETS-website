@@ -5,7 +5,11 @@
 // column groups. A page supplies the columns that lead the table (Rk / Player / Tm / G and so on)
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
-//   BucketsTables.load(rows)                      after the CSV is parsed
+// Data (all written by scripts/site/build_site_data.py; numbers already rounded to what we show):
+//   BucketsTables.loadCSV(done)                   every season (Player Career, All-time leaders)
+//   BucketsTables.loadIndex(done)                 the seasons, and each player's seasons (menus)
+//   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns
+// Each loader also loads the colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
 //   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition'
 //   t.search(text)                                filter rows (League page search box)
@@ -15,12 +19,12 @@
 
 	var SUFFIX = { 'per game': '/g', 'per 36 minutes': '/36', 'per 75 possessions': '/75' };
 
-	// Colour scales come from player-seasons with at least this many possessions, across all
-	// seasons, so a colour means the same thing on every page. Each scale runs from the 2nd to the
-	// 98th percentile of the column, so a few extreme seasons don't wash out the rest; values
-	// beyond those get the end colour.
-	var MIN_POSS_FOR_COLOUR = 1000;
-	var COLOUR_TRIM = 0.02;
+	// Colour scales come from colour-ranges.json: for each CSV column, its 2nd and 98th percentile
+	// over player-seasons with 1,000+ possessions in every season, so a colour means the same thing on
+	// every page and a few extreme seasons don't wash out the rest. Values beyond those get the end
+	// colour. Worked out by scripts/site/build_site_data.py.
+	var DATA = 'assets/data/';
+	var RANGES = null;
 
 	// Off-ball view: show cUSG% for Space, Crash and Partner as well as for off-ball overall.
 	// Off: with it the table is 20 columns and the numbers run into each other on a laptop screen.
@@ -28,7 +32,6 @@
 
 	var ORANGE = [204, 102, 0], WHITE = [255, 255, 255], GREEN = [0, 102, 34];
 
-	var allRows = [];
 
 	/* ------------------------------------------------------------------ *
 	 *  Reading values                                                     *
@@ -41,8 +44,9 @@
 		return isNaN(v) ? null : v;
 	}
 
-	// A column that comes in /g, /36 and /75: reads the one for the current unit
-	function per1(name) { return function (r, s) { return num(r, name + s); }; }
+	// The CSV column a stat reads: key is a column name, or a function of the unit suffix for a
+	// column that comes in /g, /36 and /75
+	function keyOf(key, s) { return typeof key === 'function' ? key(s) : key; }
 
 	/* ------------------------------------------------------------------ *
 	 *  Column definitions                                                 *
@@ -79,28 +83,29 @@
 		transition: 'Scoring and playmaking plays in transition'
 	};
 
-	function col(kind, label, title, value, extra) {
-		return $.extend({ kind: kind, label: label, title: title, value: value }, extra);
+	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
+	function col(kind, label, title, key, extra) {
+		return $.extend({ kind: kind, label: label, title: title, key: key,
+			value: function (r, s) { return key === null ? null : num(r, keyOf(key, s)); } }, extra);
 	}
 	function per(base) { return function (s) { return base + s; }; }
 
 	var C = {
 		rpc: function (ctx, label, title) {
-			return col('rpc', label || per('rPC'), title || TIP.rpc,
-				function (r, s) { return num(r, ctx + ' rPC' + s); });
+			return col('rpc', label || per('rPC'), title || TIP.rpc, per(ctx + ' rPC'));
 		},
 		pc: function (ctx) {
-			return col('pc', per('PC'), TIP.pc, function (r, s) { return num(r, ctx + ' PC' + s); });
+			return col('pc', per('PC'), TIP.pc, per(ctx + ' PC'));
 		},
 		cusg: function (ctx, extra) {
-			return col('pct', 'cUSG%', TIP.cusg, function (r) { return num(r, ctx + ' creation usage'); }, extra);
+			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', extra);
 		},
 		rortg: function (ctx) {
-			return col('rortg', 'rORTG', TIP.rortg, function (r) { return num(r, ctx + ' rORTG'); });
+			return col('rortg', 'rORTG', TIP.rortg, ctx + ' rORTG');
 		},
-		score: function (value) { return col('rpc', per('Score rPC'), TIP.score, value); },
-		pass:  function (value) { return col('rpc', per('Pass rPC'), TIP.pass, value); },
-		playmakingPct: function (title, value) { return col('pct', 'Play&shy;making %', title, value); },
+		score: function (part) { return col('rpc', per('Score rPC'), TIP.score, per(part + ' rPC')); },
+		pass:  function (part) { return col('rpc', per('Pass rPC'), TIP.pass, per(part + ' rPC')); },
+		playmakingPct: function (title, key) { return col('pct', 'Play&shy;making %', title, key); },
 		box: function (ctx) {
 			return [C.pts(ctx), C.ast(ctx), C.tov(ctx), C.plays(ctx)];
 		},
@@ -111,7 +116,7 @@
 	};
 
 	function boxStat(kind, ctx, name, label, title) {
-		return col(kind, per(label), title, function (r, s) { return num(r, ctx + ' ' + name + s); });
+		return col(kind, per(label), title, per(ctx + ' ' + name));
 	}
 
 	function offballGroup(label, ctx, title) {
@@ -135,25 +140,20 @@
 				C.rpc('Transition', 'Transi&shy;tion', TIP.transition)
 			] },
 			{ label: 'By component', cols: [
-				C.score(function (r, s) { return num(r, 'Scoring rPC' + s); }),
-				C.pass(function (r, s) { return num(r, 'Playmaking rPC' + s); }),
-				C.playmakingPct('% of plays used for playmaking (vs. scoring)', function (r) {
-					var v = num(r, '% Playmaking');          // stored as a fraction
-					return v === null ? null : v * 100;
-				})
+				C.score('Scoring'),
+				C.pass('Playmaking'),
+				C.playmakingPct('% of plays used for playmaking (vs. scoring)', '% Playmaking')
 			] }
 		],
 		onball: [
 			{ label: 'On-ball overall', title: TIP.onball, cols: [
 				C.rpc('On-ball'), C.pc('On-ball'), C.cusg('On-ball'), C.rortg('On-ball'),
-				col('pct', 'Share', "Estimated % of team's on-ball plays used",
-					function (r) { return num(r, 'On-ball share'); })
+				col('pct', 'Share', "Estimated % of team's on-ball plays used", 'On-ball share')
 			] },
 			{ label: 'By component', title: TIP.onball, cols: [
-				C.score(function (r, s) { return num(r, 'On-ball Scoring rPC' + s); }),
-				C.pass(function (r, s) { return num(r, 'On-ball Playmaking rPC' + s); }),
-				C.playmakingPct('% of on-ball plays used for playmaking (vs. scoring)',
-					function (r) { return num(r, 'On-ball playmaking ratio'); })
+				C.score('On-ball Scoring'),
+				C.pass('On-ball Playmaking'),
+				C.playmakingPct('% of on-ball plays used for playmaking (vs. scoring)', 'On-ball playmaking ratio')
 			] },
 			{ label: 'Box score', title: 'On-ball plays only', cols: C.box('On-ball') }
 		],
@@ -168,10 +168,9 @@
 				C.rpc('Transition'), C.pc('Transition'), C.cusg('Transition'), C.rortg('Transition')
 			] },
 			{ label: 'By component', title: TIP.transition, cols: [
-				C.score(per1('Transition Scoring rPC')),
-				C.pass(per1('Transition Playmaking rPC')),
-				C.playmakingPct('% of transition plays used for playmaking (vs. scoring)',
-					function (r) { return num(r, 'Transition playmaking ratio'); })
+				C.score('Transition Scoring'),
+				C.pass('Transition Playmaking'),
+				C.playmakingPct('% of transition plays used for playmaking (vs. scoring)', 'Transition playmaking ratio')
 			] },
 			{ label: 'Box score', title: 'Transition plays only', cols: C.box('Transition') }
 		]
@@ -210,24 +209,10 @@
 		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#3d4449' : '#ffffff';
 	}
 
-	var rangeCache = new Map();          // column → { unit suffix → {min, max} }
-
+	// Colour scale of a column in the current unit, or null (no scale: the cell stays white)
 	function rangeFor(c, s) {
-		var byUnit = rangeCache.get(c);
-		if (!byUnit) rangeCache.set(c, byUnit = {});
-		if (!(s in byUnit)) {
-			var vals = [];
-			allRows.forEach(function (r) {
-				if (!(num(r, 'Possessions') >= MIN_POSS_FOR_COLOUR)) return;
-				var v = c.value(r, s);
-				if (v !== null) vals.push(v);
-			});
-			vals.sort(function (a, b) { return a - b; });
-			var at = function (q) { return vals[Math.round(q * (vals.length - 1))]; };
-			var min = at(COLOUR_TRIM), max = at(1 - COLOUR_TRIM);
-			byUnit[s] = vals.length && min < max ? { min: min, max: max } : null;
-		}
-		return byUnit[s];
+		var r = RANGES && c.key !== null ? RANGES[keyOf(c.key, s)] : null;
+		return r ? { min: r[0], max: r[1] } : null;
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -359,18 +344,17 @@
 
 	function four(ctx) { return [C.rpc(ctx), C.pc(ctx), C.cusg(ctx), C.rortg(ctx)]; }
 
-	var ONBALL_SHARE = col('pct', 'Share', "Estimated % of team's on-ball plays used",
-		function (r) { return num(r, 'On-ball share'); });
+	var ONBALL_SHARE = col('pct', 'Share', "Estimated % of team's on-ball plays used", 'On-ball share');
 	function playmakingRatio(ctx, title) {
-		return C.playmakingPct(title, function (r) { return num(r, ctx + ' playmaking ratio'); });
+		return C.playmakingPct(title, ctx + ' playmaking ratio');
 	}
 	function ts(ctx) {
-		return col('pct', 'TS%', 'True shooting %', function (r) { return num(r, ctx + ' TS%'); });
+		return col('pct', 'TS%', 'True shooting %', ctx + ' TS%');
 	}
 
 	// Shot chart: field goal attempts (season total) and eFG% from each distance, then the share of
 	// shots that were catch-and-shoot. The FGA, catch-and-shoot and play-type columns come from the
-	// shot chart file (BucketsTables.loadCSV with shotChart). Contexts and play types other than
+	// shot chart file (BucketsTables.loadSeason with shotChart). Contexts and play types other than
 	// Total are estimates. Catch-and-shoot % is by context only, so play-type rows leave it blank.
 	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
@@ -378,16 +362,14 @@
 		var cells = [];
 		DISTANCES.forEach(function (d) {
 			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
-				function (r) { return num(r, name + ' ' + d[0] + ' FGA'); }));
-			cells.push(col('pct', 'eFG%', 'Effective field goal % from ' + d[1],
-				function (r) { return num(r, name + ' ' + d[0] + ' eFG%'); }));
+				name + ' ' + d[0] + ' FGA'));
+			cells.push(col('pct', 'eFG%', 'Effective field goal % from ' + d[1], name + ' ' + d[0] + ' eFG%'));
 		});
 		if (!catchShoot) return cells.concat([null, null]);
 		return cells.concat([
 			col('pct', '16 ft-3P', '% of shots from 16 ft to the 3-point line that were catch-and-shoot',
-				function (r) { return num(r, name + ' 16 ft-3PT catch-and-shoot %'); }),
-			col('pct', '3P', '% of 3-point shots that were catch-and-shoot',
-				function (r) { return num(r, name + ' 3PT catch-and-shoot %'); })
+				name + ' 16 ft-3PT catch-and-shoot %'),
+			col('pct', '3P', '% of 3-point shots that were catch-and-shoot', name + ' 3PT catch-and-shoot %')
 		]);
 	}
 	function shotGroup(label, ctx, title, playTypes) {
@@ -541,23 +523,51 @@
 		});
 	}
 
-	// opts.shotChart: also load the shot chart file (Player Snapshot only) and add its columns to
-	// the matching rows
-	function loadCSV(done, opts) {
-		var rows = null, shots = opts && opts.shotChart ? null : [];
-		function both() {
-			if (rows === null || shots === null) return;
-			if (shots.length) {
-				var key = function (r) { return [r.Player, r.Year.trim(), r['Season type'], r.Tm].join('|'); };
-				var byKey = new Map(rows.map(function (r) { return [key(r), r]; }));
-				shots.forEach(function (sr) { var r = byKey.get(key(sr)); if (r) $.extend(r, sr); });
+	// Loads each file once
+	var cache = {};
+	function fetchCSV(file) {
+		if (!cache[file]) cache[file] = new Promise(function (ok) { parseCSV(DATA + file, ok); });
+		return cache[file];
+	}
+	function fetchJSON(file) {
+		if (!cache[file]) cache[file] = Promise.resolve($.getJSON(DATA + file));
+		return cache[file];
+	}
+	function withRanges(p) {
+		return Promise.all([p, fetchJSON('site/colour-ranges.json')]).then(function (res) {
+			RANGES = res[1].ranges;
+			return res[0];
+		});
+	}
+	function ready(rows) {
+		if (window.BucketsEst) BucketsEst.load(rows);
+		return rows;
+	}
+
+	// Every season
+	function loadCSV(done) {
+		withRanges(fetchCSV('league-table-site.csv')).then(ready).then(done);
+	}
+
+	// {seasons: [...], players: {player: [his seasons with 600+ possessions]}}
+	function loadIndex(done) {
+		withRanges(fetchJSON('site/index.json')).then(done);
+	}
+
+	// One season's rows. opts.shotChart: also its shot chart file, with its columns added to the
+	// matching rows (same row order in both files).
+	function loadSeason(season, done, opts) {
+		var file = 'site/' + encodeURIComponent(season);
+		var parts = [fetchCSV(file + '.csv')];
+		if (opts && opts.shotChart) parts.push(fetchCSV(file + '-shots.csv'));
+		withRanges(Promise.all(parts)).then(function (res) {
+			var rows = res[0];
+			if (res[1] && !rows.shotsAdded) {
+				res[1].forEach(function (sr, i) { if (rows[i] && rows[i].Player === sr.Player) $.extend(rows[i], sr); });
+				rows.shotsAdded = true;
 			}
-			BucketsTables.load(rows);
-			if (window.BucketsEst) BucketsEst.load(rows);
-			done(rows);
-		}
-		parseCSV('assets/data/league-table-combined.csv', function (data) { rows = data; both(); });
-		if (shots === null) parseCSV('assets/data/shot-chart-combined.csv', function (data) { shots = data; both(); });
+			return rows;
+		}).then(ready).then(done);
 	}
 
 	// "Copy Link" buttons: copy this page's URL with the given query parameters
@@ -590,11 +600,12 @@
 	}
 
 	window.BucketsTables = {
-		load: function (rows) { allRows = rows; rangeCache.clear(); },
 		create: create,
 		views: VIEWS,
 		urlParam: urlParam,
 		loadCSV: loadCSV,
+		loadIndex: loadIndex,
+		loadSeason: loadSeason,
 		copyLink: copyLink,
 		playerLink: playerLink,
 		snapshotURL: snapshotURL,

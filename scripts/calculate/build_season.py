@@ -1575,6 +1575,7 @@ def main() -> int:
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     # Multiply percentage columns by 100 for website display (e.g. 0.643 → 64.3)
     pct_cols = [
+        "% Playmaking",
         "On-ball share",
         "On-ball playmaking ratio",
         "Transition playmaking ratio",
@@ -1594,10 +1595,12 @@ def main() -> int:
     out_df.to_csv(out_path, index=False)
     print(f"[OK]   Written: {out_path}")
 
-    # Shot chart file: same rows and keys as the season CSV, percentages 0-100, rounded to 2 decimals
+    # Shot chart file: same rows and keys as the season CSV, percentages 0-100 (full precision; the
+    # website's rounded copy is made by scripts/site/build_site_csv.py)
     chart_df = chart_out["df"][keep].copy()
     for col in chart_df.columns[4:]:
-        chart_df[col] = (chart_df[col] * (100 if col.endswith("%") else 1)).round(2)
+        if col.endswith("%"):
+            chart_df[col] = chart_df[col] * 100
     chart_path = args.shot_chart_output or os.path.join(
         REPO_ROOT, "assets", "data", "shot-chart", f"shot-chart-20{season.split('-')[1]}.csv")
     os.makedirs(os.path.dirname(chart_path), exist_ok=True)

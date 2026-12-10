@@ -170,24 +170,32 @@
 				}
 
 				function fill(sel, values, current) {
+					$(sel).empty();
 					values.forEach(function (v) { $(sel).append($('<option>', { value: v, text: v })); });
 					var pick = values.includes(current) ? current : values[values.length - 1];
 					$(sel).val(pick);
 					return pick;
 				}
 
-				T.loadCSV(function (rows) {
-					allRows = rows;
-					var unique = function (key) {
-						return [...new Set(rows.map(function (r) { return r[key].trim(); }))].sort();
-					};
-					season = fill('#yearSelect', unique('Year'), season);
-					team = fill('#teamSelect', unique('Tm'), team);
-					redraw();
+				// Loads the season's file, fills the team menu with its teams, then draws (ignoring a load
+				// that another season has overtaken)
+				function show() {
+					var want = season;
+					T.loadSeason(want, function (rows) {
+						if (want !== season) return;
+						allRows = rows;
+						team = fill('#teamSelect', [...new Set(rows.map(function (r) { return r.Tm.trim(); }))].sort(), team);
+						redraw();
+					});
+				}
+
+				T.loadIndex(function (index) {
+					season = fill('#yearSelect', index.seasons, season);
+					show();
 				});
 
 				$('#dataSelect, #statUnitSelect').on('change', redraw);
-				$('#yearSelect').on('change', function () { season = $(this).val(); redraw(); });
+				$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 				$('#teamSelect').on('change', function () { team = $(this).val(); redraw(); });
 				$('#copyLink').on('click', function () { T.copyLink('team.html', { team: team, season: season }); });
 			});

@@ -10,6 +10,9 @@ on:
       - "mappings/name_fixer_inputs/**"
       - "scripts/build_player_aliases.py"
       - "scripts/build_master.py"
+      - "scripts/site/build_site_csv.py"
+      - "scripts/site/build_site_data.py"
+      - "scripts/site/build_peaks.py"
       - ".github/workflows/build-master.yml"
       - "requirements.txt"
 
@@ -41,13 +44,15 @@ jobs:
         run: |
           python scripts/build_master.py --season-dir "assets/data/season" --output "assets/data/league-table-combined.csv"
           python scripts/build_master.py --season-dir "assets/data/shot-chart" --output "assets/data/shot-chart-combined.csv" --no-name-report
+          python scripts/site/build_site_data.py
+          python scripts/site/build_peaks.py
 
       - name: Commit updated outputs (if changed)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git add mappings/players.csv mappings/player_aliases.csv assets/data/league-table-combined.csv assets/data/shot-chart-combined.csv
+          git add mappings/players.csv mappings/player_aliases.csv assets/data/league-table-combined.csv assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/site assets/data/all-time-peaks.csv
 
           git diff --cached --quiet || git commit -m "Auto-update mappings and combined league table"
           git push

@@ -136,6 +136,12 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "build_master failed (exit code $LASTEXITCODE)." }
   & $VenvPython scripts/build_master.py --season-dir assets/data/shot-chart --output assets/data/shot-chart-combined.csv --no-name-report
   if ($LASTEXITCODE -ne 0) { throw "build_master (shot chart) failed (exit code $LASTEXITCODE)." }
+  # Files the website loads: rounded copies, split by season, the index and colour scales (the
+  # full-precision files stay for tests and analysis)
+  & $VenvPython scripts/site/build_site_data.py
+  if ($LASTEXITCODE -ne 0) { throw "build_site_data failed (exit code $LASTEXITCODE)." }
+  & $VenvPython scripts/site/build_peaks.py
+  if ($LASTEXITCODE -ne 0) { throw "build_peaks failed (exit code $LASTEXITCODE)." }
 
   Write-Log "Running end-to-end test suite..."
   & $VenvPython tests/test_end_to_end.py
@@ -143,7 +149,7 @@ try {
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
-  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv reports
+  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/site assets/data/all-time-peaks.csv reports
 
   $diff = git diff --cached --name-only
   if (-not $diff) {

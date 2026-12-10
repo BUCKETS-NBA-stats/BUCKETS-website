@@ -176,17 +176,26 @@
 						table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
 					}
 
-					T.loadCSV(function (rows) {
-						allRows = rows;
-						var years = [...new Set(rows.map(function (r) { return r.Year.trim(); }))].sort();
+					// Loads the season's file, then draws (ignoring a load that another season has overtaken)
+					function show() {
+						var want = season;
+						T.loadSeason(want, function (rows) {
+							if (want !== season) return;
+							allRows = rows;
+							redraw();
+						});
+					}
+
+					T.loadIndex(function (index) {
+						var years = index.seasons;
 						years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
 						if (!years.includes(season)) season = years[years.length - 1];   // fall back to the latest season
 						$('#yearSelect').val(season);
-						redraw();
+						show();
 					});
 
 					$('#dataSelect, #statUnitSelect').on('change', redraw);
-					$('#yearSelect').on('change', function () { season = $(this).val(); redraw(); });
+					$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 					$('#tableSearch').on('input', function () { table.search(this.value); });
 					$('#copyLink').on('click', function () { T.copyLink('league.html', { season: season }); });
 				});
