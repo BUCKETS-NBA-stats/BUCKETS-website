@@ -703,8 +703,12 @@ def phase4_transition(
     HC/TR split from Phase 3b, then computes Points Created with a
     scoring/playmaking decomposition.
 
+    Playmaking points created (PC) are his actual transition playmaking points. His playmaking rPC
+    uses his padded transition PPPA instead (tr_padded_pppa, the same padding as the half court):
+        playmaking_pts_padded = playmaking_plays * tr_padded_pppa
+
     Transition plays are scoring plays + playmaking plays. The league transition average and
-    turnover rate are over those plays (rows with an NBA.com transition row):
+    turnover rate are over those plays (rows with an NBA.com transition row), from actual points:
         lg_tr_avg_ppp  = SUM(pts + playmaking_pts) / SUM(total_plays)
         lg_tr_tov_rate = SUM(tov_total) / SUM(total_plays)
     (tov_total = scoring TOVs + transition bad passes, NBA.com transition TOVs.)
@@ -722,7 +726,7 @@ def phase4_transition(
                   Required columns: PLAYER_ID, poss, pts, poss_played,
                   tov_total, scoring_tovs, transition_playmaking_tovs, scoring_plays.
         pt3b:     Phase 3b output DataFrame.
-                  Required columns: PLAYER_ID, est_tr_pm_plays_final, est_tr_pm_pts.
+                  Required columns: PLAYER_ID, est_tr_pm_plays_final, est_tr_pm_pts, tr_padded_pppa.
         ob:       On-ball averages (onball_averages).
         cfg:      Config dict (needs CTG_TOV_PENALTY).
         share:    Player's share of transition volume (config VOLUME_SHARE["transition"]).
@@ -730,7 +734,7 @@ def phase4_transition(
 
     Returns:
         pt2 DataFrame augmented with:
-            playmaking_plays, playmaking_pts, playmaking_tovs,
+            playmaking_plays, playmaking_pts, playmaking_pts_padded, playmaking_tovs,
             transition_prf, total_plays, transition_poss_per_100,
             tov_penalty_val, prf_w_tov,
             lg_tr_avg_ppp, lg_tr_tov_rate, expected_plays, volume_credit,
@@ -746,13 +750,15 @@ def phase4_transition(
     pen = cfg["CTG_TOV_PENALTY"]
 
     # ── Join Phase 3b playmaking inputs ──────────────────────────────────────
-    pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts"]].copy()
+    pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts", "tr_padded_pppa"]].copy()
     df = df.merge(pm, on="PLAYER_ID", how="left")
     df["est_tr_pm_plays_final"] = df["est_tr_pm_plays_final"].fillna(0.0)
     df["est_tr_pm_pts"]         = df["est_tr_pm_pts"].fillna(0.0)
+    df["tr_padded_pppa"]        = df["tr_padded_pppa"].fillna(0.0)
 
     df["playmaking_plays"] = df["est_tr_pm_plays_final"]
     df["playmaking_pts"]   = df["est_tr_pm_pts"]
+    df["playmaking_pts_padded"] = df["playmaking_plays"] * df["tr_padded_pppa"]
     df["playmaking_tovs"]  = df["transition_playmaking_tovs"]
 
     # ── PRF and Total Plays ───────────────────────────────────────────────────
@@ -765,8 +771,9 @@ def phase4_transition(
     ).where(df["poss_played"] > 0, 0.0)
 
     # ── TOV penalty and PRF w/ TOV ────────────────────────────────────────────
+    # rPC side: padded playmaking points (PC above stays actual)
     df["tov_penalty_val"] = df["tov_total"] * pen
-    df["prf_w_tov"]       = df["transition_prf"] + df["tov_penalty_val"]
+    df["prf_w_tov"]       = df["pts"] + df["playmaking_pts_padded"] + df["tov_penalty_val"]
 
     # ── League transition average and TOV rate (scoring + playmaking plays) ───
     tr_plays = df["total_plays"].sum()
@@ -807,7 +814,7 @@ def phase4_transition(
     df["scoring_points_created"] = df["scoring_prf_w_tov"] - df["scoring_prf_baseline_w_xtov"]
 
     # ── Playmaking decomposition ──────────────────────────────────────────────
-    df["playmaking_prf_w_tov"]          = df["playmaking_pts"] + pen * df["playmaking_tovs"]
+    df["playmaking_prf_w_tov"]          = df["playmaking_pts_padded"] + pen * df["playmaking_tovs"]
     df["playmaking_prf_baseline_w_xtov"] = df["prf_baseline"] * (1 - sc_share) + pen * df["x_playmaking_tovs"]
     df["playmaking_points_created"] = df["playmaking_prf_w_tov"] - df["playmaking_prf_baseline_w_xtov"]
 

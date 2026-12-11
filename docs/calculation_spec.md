@@ -385,7 +385,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | Est. Transition playmaking points | `est Transition playmaking plays (final) * Est. Actual TR PPPA` | | 3b |
 | Est. HC playmaking points | `est HC playmaking plays (final) * Est. Actual HC PPPA` | | 3b |
 | HC padded PPPA | `(PPPA (padded) * Playmaking Plays ex TOV) / (est Transition playmaking plays (final) * TR_PPP_RATIO + est HC playmaking plays (final))` | Stabilized HC points per playmaking play. The denominator includes turnovers, so turnovers count as plays worth nothing | 3b |
-| TR padded PPPA | `HC padded PPPA * TR_PPP_RATIO` | Stabilized Transition PPPA | 3b |
+| TR padded PPPA | `HC padded PPPA * TR_PPP_RATIO` | Stabilized Transition PPPA, used for transition playmaking rPC (Phase 4) | 3b |
 | ↓ | **OB_AVG_PPP, OB_TOV_RATE and OB_NET_PPP computed here (Computed parameters)** | | |
 | xTOV | `est HC playmaking plays (final) * OB_TOV_RATE` | Expected turnovers | 3b |
 | HC Playmaking PAB | `HC padded PPPA * est HC playmaking plays (final) + CTG_TOV_PENALTY * HC Playmaking TOVs - est HC playmaking plays (final) * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV` | HC playmaking points above the on-ball average. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty | 3b |
@@ -408,13 +408,14 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Name | Formula | Description |
 |------|---------|-------------|
 | Playmaking Plays | `[from Phase 3: est Transition playmaking plays (final)]` | |
-| Playmaking Points | `[from Phase 3: Est. Transition playmaking points]` | |
+| Playmaking Points | `[from Phase 3: Est. Transition playmaking points]` | Actual; used for PC and the league transition average |
+| Padded playmaking points | `Playmaking Plays * TR padded PPPA` | Used for rPC, as half-court playmaking uses HC padded PPPA |
 | Playmaking TOVs | `TOV Total - Scoring TOVs` | Transition playmaking turnovers |
 | Transition PC | `Playmaking Points + PTS` | Total points created |
 | Transition Total Plays | `Scoring Plays + Playmaking Plays` | All transition plays |
 | Transition Poss/100 | `100 * Transition Total Plays / Possessions Played` | |
 | TOV penalty | `TOV Total * CTG_TOV_PENALTY` | |
-| PC w/ TOV penalty | `Transition PC + TOV penalty` | |
+| PC w/ TOV penalty | `PTS + Padded playmaking points + TOV penalty` | |
 | ↓ | **lg_tr_avg_ppp and lg_tr_tov_rate computed here, over players with an NBA.com transition row** | |
 | Expected plays (E) | See Phase 1, "Expected plays" | On Transition Total Plays |
 | Extra plays | `0.80 * (Transition Total Plays - E)` | Share from VOLUME_SHARE |
@@ -437,7 +438,7 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Scoring PC baseline w/ xTOV | `PC baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PC baseline when Total Plays = 0 |
 | Scoring relative points created | `Scoring PC w/ TOV penalty - Scoring PC baseline w/ xTOV` | → Final output |
 | Scoring rPC/g | `Scoring relative points created / GP` | Checksum input |
-| Playmaking PC w/ TOV penalty | `Playmaking Points + CTG_TOV_PENALTY * Playmaking TOVs` | |
+| Playmaking PC w/ TOV penalty | `Padded playmaking points + CTG_TOV_PENALTY * Playmaking TOVs` | |
 | Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
 | Playmaking relative points created | `Playmaking PC w/ TOV penalty - Playmaking PC baseline w/ xTOV` | → Final output |
 | Playmaking rPC/g | `Playmaking relative points created / GP` | Checksum input |
