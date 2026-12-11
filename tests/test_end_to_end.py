@@ -1278,32 +1278,74 @@ if _ok and os.path.exists(MASTER_CSV) and os.path.exists(CHART_CSV):
         run_check("8", "8h", f"Colour scales ({_kind}): 2nd to 98th percentile of each column over "
                   f"{_colour_min:,}+ possession seasons", not _diff, f"differ: {_diff[:5]}")
 
-# 8i. All-time peaks file: each player's regular seasons best first, his five best averaged (missing ones
-#     count 0), one row per player in the combined master
+# 8i. All-time peaks file (scripts/site/build_peaks.py): for each season type, one row per player with
+#     his seasons that count (the League table's minimum of possessions) best first, and his best span
+#     for each span. Top N: his N best seasons by Total rPC/g. Stretch N: N such seasons in a row, one
+#     year allowed in between (playoffs: only a year he played 2 playoff games or fewer). Regular
+#     season: the seasons' average; playoffs: rPC over games. Blank where he has no such span.
 _peaks_path = os.path.join(REPO_ROOT, "assets", "data", "all-time-peaks.csv")
 ok = os.path.exists(_peaks_path) and os.path.exists(MASTER_CSV)
 run_check("8", "8i", "all-time-peaks.csv exists", ok)
 if ok:
     _pk = pd.read_csv(_peaks_path, keep_default_na=False, na_values=[""], dtype={"Player": str}, low_memory=False)
     _ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
-                      usecols=["Player", "Year", "Season type", "Total rPC/g"], float_precision="round_trip")
-    _ms = _ms[(_ms["Season type"] == "RS") & _ms["Total rPC/g"].notna()]
-    _by = _ms.groupby("Player")["Total rPC/g"]
-    _exp_best = _by.apply(lambda v: v.nlargest(5).sum() / 5)
-    _pk = _pk.set_index("Player")
-    run_check("8", "8i", "Peaks: one row per player with a regular season",
-              set(_pk.index) == set(_exp_best.index) and _pk.index.is_unique,
-              f"{len(_pk)} vs {len(_exp_best)} players")
-    _err = (_pk["5 best seasons"] - _exp_best.reindex(_pk.index)).abs()
-    run_check("8", "8i", "Peaks: 5 best seasons = average of his five best Total rPC/g (to the 2 shown digits)",
-              float(_err.max()) <= 0.005 + 1e-9, f"max_err={float(_err.max()):.4f}")
-    run_check("8", "8i", "Peaks: Seasons = his regular seasons",
-              (_pk["Seasons"] == _by.size().reindex(_pk.index)).all())
-    _vals = _pk[[c for c in _pk.columns if c.endswith(" rPC/g")]]
-    _ok_order = (_vals.diff(axis=1).iloc[:, 1:].fillna(0) <= 0.01).all().all()
-    run_check("8", "8i", "Peaks: seasons best first", bool(_ok_order))
-    run_check("8", "8i", "Peaks: rows sorted by 5 best seasons",
-              bool((_pk["5 best seasons"].diff().iloc[1:] <= 0).all()))
+                      usecols=["Player", "Year", "Season type", "Games", "Possessions", "Total rPC/g"],
+                      float_precision="round_trip")
+    _ms["Year"] = _ms["Year"].str.strip()
+    _spans = ["top-1", "top-3", "top-5", "top-7", "stretch-3", "stretch-5", "stretch-7"]
+    _most = max(int(c.split()[1]) for c in _pk.columns if c.startswith("Season ") and c.endswith(" year"))
+    for _kind, _min in (("RS", 1000), ("Playoffs", 300)):
+        _q = _ms[(_ms["Season type"] == _kind) & _ms["Total rPC/g"].notna()
+                 & (_bsc.round_like_page(_ms["Possessions"], 0) >= _min)].copy()
+        _q["yr"] = _q["Year"].str[:4].astype(int) + 1
+        _all = _ms[_ms["Season type"] == _kind]
+        _gp = {(pl, int(y[:4]) + 1): g for pl, y, g in zip(_all["Player"], _all["Year"], _all["Games"])}
+        _seas = {pl: g.sort_values("yr") for pl, g in _q.groupby("Player")}
+        _val = (lambda g: g["Total rPC/g"].mean()) if _kind == "RS" else \
+               (lambda g: (g["Total rPC/g"] * g["Games"]).sum() / g["Games"].sum())
+        _got = _pk[_pk["Season type"] == _kind].set_index("Player")
+        run_check("8", "8i", f"Peaks {_kind}: one row per player with a season that counts",
+                  _got.index.is_unique and set(_got.index) == set(_seas), f"{len(_got)} vs {len(_seas)} players")
+        if not len(_got):
+            continue
+        # his seasons, best first, as many as count
+        _bad = []
+        for pl, r in _got.iterrows():
+            g = _seas.get(pl)
+            if g is None:
+                continue
+            best = g.sort_values("Total rPC/g", ascending=False, kind="mergesort")
+            v = [r[f"Season {i} rPC/g"] for i in range(1, _most + 1)]
+            y = [r[f"Season {i} year"] for i in range(1, _most + 1)]
+            exp_v = list(_bsc.round_like_page(best["Total rPC/g"], 2)) + [np.nan] * (_most - len(best))
+            exp_y = list(best["Year"]) + [np.nan] * (_most - len(best))
+            if int(r["Seasons"]) != len(best) or not all(
+                    (pd.isna(a) and pd.isna(b)) or a == b for a, b in zip(y, exp_y)) or not all(
+                    (pd.isna(a) and pd.isna(b)) or abs(a - b) < 1e-9 for a, b in zip(v, exp_v)):
+                _bad.append(pl)
+        run_check("8", "8i", f"Peaks {_kind}: each row lists his seasons that count, best first",
+                  not _bad, f"{len(_bad)} rows, e.g. {_bad[:3]}")
+        for _span in _spans:
+            _n = int(_span.split("-")[1])
+            _exp = {}
+            for pl, g in _seas.items():
+                if _span.startswith("top"):
+                    if len(g) >= _n:
+                        _exp[pl] = _val(g.nlargest(_n, "Total rPC/g"))
+                else:
+                    _w = [g.iloc[i:i + _n] for i in range(len(g) - _n + 1)]
+                    _w = [w for w in _w if w["yr"].iloc[-1] - w["yr"].iloc[0] <= _n
+                          and (_kind == "RS" or all(_gp.get((pl, yy), 0) <= 2 for yy in
+                                                    range(w["yr"].iloc[0], w["yr"].iloc[-1]) if yy not in set(w["yr"])))]
+                    if _w:
+                        _exp[pl] = max(_val(w) for w in _w)
+            _has = _got[_span].dropna()
+            run_check("8", "8i", f"Peaks {_kind} {_span}: a value for each player with such a span",
+                      set(_has.index) == set(_exp), f"{len(_has)} vs {len(_exp)} players")
+            if len(_has):
+                _err = (_has - pd.Series(_exp).reindex(_has.index)).abs()
+                run_check("8", "8i", f"Peaks {_kind} {_span}: his best span (to the 2 shown digits)",
+                          float(_err.max()) <= 0.005 + 1e-9, f"max_err={float(_err.max()):.4f}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -10,7 +10,7 @@ The stat tables show the columns of `assets/data/league-table-combined.csv` and
 - Player Career, All-time leaders: `assets/data/league-table-site.csv`, every season
 - Menus: `assets/data/site/index.json`, the seasons and each player's seasons with 600+ possessions
 - All-time peaks: `assets/data/all-time-peaks.csv` (`scripts/site/build_peaks.py`), with each
-  player's five-best-season average worked out
+  player's best span of seasons worked out for each season type and span
 
 The column definitions are in `assets/js/stat-tables.js`. Every stat the site shows comes straight
 from these files: the pages do no calculations of their own.

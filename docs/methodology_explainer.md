@@ -75,7 +75,7 @@ These stats aren't the final word on offense. But the players with the highest r
 
 ### Do deeper research
 
-Our [All-time leaders](leaders.html) page ranks every player-season since 2013-14 by any of our stats, per game, per 36 minutes or per 75 possessions. That can turn up patterns worth digging into on film.
+Our [All-time leaders](leaders.html) page ranks every regular season and playoff run since 2013-14 by any of our stats, per game, per 36 minutes or per 75 possessions. That can turn up patterns worth digging into on film.
 
 ---
 

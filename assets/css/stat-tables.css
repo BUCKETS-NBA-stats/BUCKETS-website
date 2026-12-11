@@ -70,12 +70,19 @@
 
 .custom-controls {
 	display: flex;
+	flex-wrap: wrap;
 	width: 100%;
-	align-items: center;
+	align-items: flex-end;
+	row-gap: 10px;
 }
 
 .custom-controls > div {
 	margin-right: 10px;
+}
+
+/* Labels stay on one line; on a narrow screen the menus move to a new row instead */
+.custom-controls label {
+	white-space: nowrap;
 }
 
 .flex-spacer {

@@ -644,10 +644,10 @@ Each player's estimates add up to his real attempts in every zone, except where 
 |------|-------|
 | `assets/data/site/{season}.csv`, about 0.7 MB | League, Team, Player Snapshot |
 | `assets/data/site/{season}-shots.csv` | Player Snapshot (shot chart) |
-| `assets/data/league-table-site.csv`, every season, about 10 MB (34 MB at full precision) | Player Career, All-time leaders |
+| `assets/data/league-table-site.csv`, every season, about 10 MB (34 MB at full precision); `league-table-site-playoffs.csv`, every playoffs | Player Career, All-time leaders |
 | `assets/data/site/index.json`: the seasons, and each player's seasons with 600+ possessions | League, Team and Player Snapshot menus |
 | `assets/data/site/colour-ranges.json`: each column's colour scale | Every stat table |
-| `assets/data/all-time-peaks.csv`: each player's regular seasons' Total rPC/g best first, and the average of his five best (missing seasons count 0) | All-time peaks |
+| `assets/data/all-time-peaks.csv`: for each season type, each player's seasons with the League table's minimum of possessions, Total rPC/g best first, and his best span for each span (his 1, 3, 5 or 7 best seasons; his best 3, 5 or 7 in a row, one year allowed in between: in the regular season one that doesn't count, in the playoffs one he played 2 playoff games or fewer). A span's Total rPC/g is the seasons' average in the regular season, rPC over games in the playoffs; blank where he has no such span | All-time peaks |
 
 Colour scales: for each column, its 2nd and 98th percentile over player-seasons with 1,000+ possessions in every season (the shown, rounded values), so a colour means the same thing on every page and a few extreme seasons don't wash out the rest. Values beyond them get the end colour; a column with no spread there has no scale.
 

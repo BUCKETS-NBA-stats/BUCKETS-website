@@ -10,6 +10,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css" />
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js"></script>
@@ -30,9 +31,18 @@
 				table-layout: fixed;
 				overflow: hidden;
 			}
+			/* Names stay on one line; a screen too narrow for the table scrolls it sideways */
+			#allTimeTable td:nth-child(2) {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.peaks-scroll {
+				overflow-x: auto;
+			}
 			
 			#allTimeTable td:nth-child(2), /* Player column */
-			#allTimeTable td:nth-child(3) /* 5 best seasons column */
+			#allTimeTable td:nth-child(3) /* the span column */
 			{
 				font-weight: bold;
 			}
@@ -42,6 +52,11 @@
 			}
 			table.dataTable td.text-center {
     			text-align: center !important;
+			}
+			#allTimeTable a.peak-link {
+				border-bottom: none;
+				text-decoration: none;
+				color: inherit;
 			}
 
 		</style>
@@ -68,14 +83,36 @@
 								<section>
 									<h2>All-time peaks</h2>
 									<h5 class="data-through" style="display:none"></h5>
-									<p>Players ranked by the average of their five best regular seasons in Total rPC per game. A player with fewer than five seasons gets zero for each missing one. Seasons from 2013-14 on.</p>
+									<div class="row top-controls">
+										<div class="col-sm-12 custom-controls">
+											<div>
+												<label for="typeSelect">Season type:</label>
+												<select id="typeSelect">
+													<option value="RS" selected>Regular season</option>
+													<option value="Playoffs">Playoffs</option>
+												</select>
+											</div>
+											<div>
+												<label for="spanSelect">Span:</label>
+												<select id="spanSelect">
+													<option value="top-1">Best season</option>
+													<option value="top-3">3 best seasons</option>
+													<option value="top-5" selected>5 best seasons</option>
+													<option value="top-7">7 best seasons</option>
+													<option value="stretch-3">Best 3 in a row</option>
+													<option value="stretch-5">Best 5 in a row</option>
+													<option value="stretch-7">Best 7 in a row</option>
+												</select>
+											</div>
+										</div>
+									</div>
 
 									<table id="allTimeTable" class="display compact">
 										<thead>
 											<tr id="peaksGroupRow">
 												<th rowspan="2">Rk</th>
 												<th rowspan="2">Player</th>
-												<th title="Average of his 5 best seasons in Total rPC/g" rowspan="2">5 best seasons</th>
+												<th id="spanHeader" rowspan="2"></th>
 												<th id="nthHeader" colspan="1">Total rPC/g in his Nth best season</th>
 											</tr>
 											<tr id="peaksNthRow"></tr>
@@ -96,7 +133,7 @@
 											return `rgb(${r}, ${g}, ${b})`;
 										}
 										function getDivergingGradient(value, min, max, colorLow, colorZero, colorHigh) {
-											if (value === 0) return colorZero;
+											if (value === 0) { const z = hexToRgb(colorZero); return `rgb(${z.r}, ${z.g}, ${z.b})`; }
 											if (value > 0) return getGradientColor(Math.min(value, max), 0, max, colorZero, colorHigh);
 											return getGradientColor(Math.max(value, min), min, 0, colorLow, colorZero);
 										}
@@ -109,16 +146,16 @@
 											return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.5 ? '#3d4449' : '#f5f5f5';
 										}
 
-										// One row per player from assets/data/all-time-peaks.csv (worked out by scripts/site/build_peaks.py):
-										// his seasons' Total rPC/g, best first, and the average of his five best. Also hands the seasons'
-										// estimated shares to BucketsEst for the marks.
-										function readPeaks(data) {
+										// The season type's rows from assets/data/all-time-peaks.csv (worked out by
+										// scripts/site/build_peaks.py) for players with the span: the span's Total rPC/g and his seasons'
+										// Total rPC/g, best first. Also hands the seasons' estimated shares to BucketsEst for the marks.
+										function readPeaks(data, type, span) {
 											let maxSeasons = 0;
 											const est = [];
-											const rows = data.map(r => {
+											const rows = data.filter(r => r["Season type"] === type && r[span] !== "").map(r => {
 												const n = parseInt(r.Seasons, 10);
 												maxSeasons = Math.max(maxSeasons, n);
-												const row = { Player: r.Player, best: parseFloat(r["5 best seasons"]) };
+												const row = { Player: r.Player, best: parseFloat(r[span]) };
 												for (let i = 1; i <= n; i++) {
 													row["s" + i] = parseFloat(r["Season " + i + " rPC/g"]);
 													row["y" + i] = r["Season " + i + " year"];
@@ -129,67 +166,108 @@
 											return { rows: rows, maxSeasons: maxSeasons, est: est };
 										}
 
+										function urlParam(name) { return new URLSearchParams(window.location.search).get(name); }
+										function link(page, params) { return page + '?' + new URLSearchParams(params).toString(); }
+
 										$(document).ready(function () {
+											let data = [];
+											$('#typeSelect').val(urlParam('type') === 'playoffs' ? 'Playoffs' : 'RS');
+											if ($('#spanSelect option[value="' + urlParam('span') + '"]').length) $('#spanSelect').val(urlParam('span'));
+
+											function draw() {
+												const type = $('#typeSelect').val(), span = $('#spanSelect').val();
+												const playoffs = type === 'Playoffs';
+												const params = {};
+												if (playoffs) params.type = 'playoffs';
+												if (span !== 'top-5') params.span = span;
+												const q = new URLSearchParams(params).toString();
+												history.replaceState(null, '', q ? '?' + q : location.pathname);
+												$('#spanHeader').text($('#spanSelect option:selected').text()).attr('title', 'Total rPC/g over the span');
+
+												const peaks = readPeaks(data, type, span);
+												BucketsEst.load(peaks.est);
+												const n = peaks.maxSeasons;
+												peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (!(("s" + i) in r)) r["s" + i] = null; });
+
+												if (table) { table.destroy(); $('#allTimeTable tbody').empty(); }
+												$('#nthHeader').attr('colspan', n);
+												// Rk, Player and the span column; narrower on a phone so all three fit on screen (wide enough
+												// for every name but the very longest, which is cut short)
+												const phone = window.matchMedia('(max-width: 767px)').matches;
+												const w = phone ? [36, 174, 60] : [50, 225, 75];
+												// room for every column at its width, about 50px a season
+												$('#allTimeTable').css('min-width', (w[0] + w[1] + w[2] + 50 * n) + 'px');
+												$('#peaksNthRow').empty();
+												for (let i = 1; i <= n; i++) $('#peaksNthRow').append(`<th>${i}</th>`);
+
+												const allVals = [];
+												peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (r["s" + i] !== null) allVals.push(r["s" + i]); });
+												const lo = Math.min(...allVals), hi = Math.max(...allVals);
+
+												const columns = [
+													{ data: null, orderable: false, width: w[0] + "px" },
+													{ data: "Player", width: w[1] + "px",
+													  render: (d, type) => type === 'display' ? `<a href="${link('player.html', Object.assign({ player: d }, playoffs ? { type: 'playoffs' } : {}))}">${d}</a>` : d },
+													{ data: "best", width: w[2] + "px" }
+												];
+												for (let i = 1; i <= n; i++) columns.push({ data: "s" + i });
+												const numCols = columns.map((c, i) => i).filter(i => i >= 2);
+
+												// A season's value, linked to its snapshot, with the season on hover
+												function seasonCell(player, year, text) {
+													const url = link('snapshot.html', Object.assign({ player: player, season: year }, playoffs ? { type: 'playoffs' } : {}));
+													return `<a class="peak-link" href="${url}" title="${year}">${text}</a>`;
+												}
+
+												table = $('#allTimeTable').DataTable({
+													data: peaks.rows,
+													columns: columns,
+													paging: true,
+													searching: true,
+													info: false,
+													fixedHeader: true,
+													pageLength: 25,
+													lengthChange: false,
+													order: [[2, "desc"]],
+													autoWidth: !phone,   // on a phone, exactly the widths above
+													columnDefs: [{
+														targets: numCols,
+														className: "text-center",
+														render: (d, type, row, meta) => (d === null || isNaN(d)) ? (type === 'display' ? "" : -1e9)
+														: (type === 'display' ? '<span style="white-space:nowrap">' + (meta.col >= 3
+															? seasonCell(row.Player, row["y" + (meta.col - 2)], d.toFixed(2)) + BucketsEst.mark(row.Player, row["y" + (meta.col - 2)])
+															: d.toFixed(2)) + '</span>' : d)
+													}],
+													drawCallback: function () {
+														// rank = position in the current sort and search, across pages
+														this.api().column(0, { order: "applied", search: "applied" }).nodes()
+															.each(function (cell, i) { cell.innerHTML = i + 1; });
+													},
+													createdRow: function (row, data) {
+														numCols.forEach(idx => {
+															const v = data[columns[idx].data];
+															if (v === null || isNaN(v)) return;
+															const bg = getDivergingGradient(v, lo, hi, '#cc6600', '#ffffff', '#006622');
+															$('td', row).eq(idx).css({ 'background-color': bg, 'color': textColorFor(bg) });
+														});
+													}
+												});
+												// only the table scrolls sideways, not the search box or the page buttons
+												if (!$('#allTimeTable').parent().hasClass('peaks-scroll')) $('#allTimeTable').wrap('<div class="peaks-scroll"></div>');
+											}
+
 											Papa.parse('assets/data/all-time-peaks.csv', {
 												download: true,
 												header: true,
 												skipEmptyLines: true,
 												complete: function (results) {
-													const peaks = readPeaks(results.data);
-													BucketsEst.load(peaks.est);
+													data = results.data;
 													BucketsEst.watch('#allTimeTable');
-													const n = peaks.maxSeasons;
-													peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (!(("s" + i) in r)) r["s" + i] = null; });
-
-													$('#nthHeader').attr('colspan', n);
-													for (let i = 1; i <= n; i++) $('#peaksNthRow').append(`<th>${i}</th>`);
-
-													const allVals = [];
-													peaks.rows.forEach(r => { for (let i = 1; i <= n; i++) if (r["s" + i] !== null) allVals.push(r["s" + i]); });
-													const lo = Math.min(...allVals), hi = Math.max(...allVals);
-
-													const columns = [
-														{ data: null, orderable: false, width: "50px" },
-														{ data: "Player", width: "225px",
-														  render: (d, type) => type === 'display' ? `<a href="player.html?player=${encodeURIComponent(d)}">${d}</a>` : d },
-														{ data: "best", width: "75px" }
-													];
-													for (let i = 1; i <= n; i++) columns.push({ data: "s" + i });
-													const numCols = columns.map((c, i) => i).filter(i => i >= 2);
-
-													table = $('#allTimeTable').DataTable({
-														data: peaks.rows,
-														columns: columns,
-														paging: true,
-														searching: true,
-														info: false,
-														fixedHeader: true,
-														pageLength: 25,
-														lengthChange: false,
-														order: [[2, "desc"]],
-														columnDefs: [{
-															targets: numCols,
-															className: "text-center",
-															render: (d, type, row, meta) => (d === null || isNaN(d)) ? (type === 'display' ? "" : -1e9)
-															: (type === 'display' ? '<span style="white-space:nowrap">' + d.toFixed(2) + (meta.col >= 3 ? BucketsEst.mark(row.Player, row["y" + (meta.col - 2)]) : "") + '</span>' : d)
-														}],
-														drawCallback: function () {
-															// rank = position in the current sort and search, across pages
-															this.api().column(0, { order: "applied", search: "applied" }).nodes()
-																.each(function (cell, i) { cell.innerHTML = i + 1; });
-														},
-														createdRow: function (row, data) {
-															numCols.forEach(idx => {
-																const v = data[columns[idx].data];
-																if (v === null || isNaN(v)) return;
-																const bg = getDivergingGradient(v, lo, hi, '#cc6600', '#ffffff', '#006622');
-																$('td', row).eq(idx).css({ 'background-color': bg, 'color': textColorFor(bg) });
-															});
-														}
-													});
+													draw();
 												},
 												error: function (err) { console.error("Error loading CSV file:", err); }
 											});
+											$('#typeSelect, #spanSelect').on('change', () => { if (data.length) draw(); });
 										});
 									</script>
 								</section>

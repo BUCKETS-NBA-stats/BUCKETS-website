@@ -65,6 +65,13 @@
 											</select>
 										</div>
 										<div>
+											<label for="typeSelect">Season type:</label>
+											<select id="typeSelect">
+												<option value="regular" selected>Regular season</option>
+												<option value="playoffs">Playoffs</option>
+											</select>
+										</div>
+										<div>
 											<label for="statUnitSelect">Units:</label>
 											<select id="statUnitSelect">
 												<option value="per game" selected>per game</option>
@@ -145,6 +152,7 @@
 				$(function () {
 					var T = BucketsTables;
 					var allRows = [];
+					var type = T.pageType();
 
 					var table = T.create({
 						el: '#playerTable',
@@ -154,18 +162,18 @@
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, width: '14em',
 							  className: 'name-col bold-name',
-							  render: function (d, type) { return type === 'display' ? '<a href="' + T.careerURL(d) + '">' + d + '</a>' : d; } },
+							  render: function (d, how) { return how === 'display' ? '<a href="' + T.careerURL(d, type) + '">' + d + '</a>' : d; } },
 							{ label: 'Season', data: function (r) { return r.Year.trim(); }, width: '6em', className: 'nowrap',
-							  render: function (d, type, r) {
-								  if (type !== 'display') return d;
-								  return '<a href="' + T.snapshotURL(r.Player, d) + '">' + d + '</a>' + BucketsEst.mark(r.Player, r.Year);
+							  render: function (d, how, r) {
+								  if (how !== 'display') return d;
+								  return '<a href="' + T.snapshotURL(r.Player, d, type) + '">' + d + '</a>' + BucketsEst.mark(r.Player, r.Year);
 							  } },
 							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '3.5em',
-							  render: function (d, type, r) { return type === 'display' ? T.teamLink(d, r.Year.trim()) : d; } },
+							  render: function (d, how, r) { return how === 'display' ? T.teamLink(d, r.Year.trim(), type) : d; } },
 							{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 						],
 						rows: function () {
-							return allRows.filter(function (r) { return parseFloat(r.Possessions) >= 1000; });
+							return allRows.filter(function (r) { return parseFloat(r.Possessions) >= T.types[type].minPoss; });
 						}
 					});
 
@@ -173,12 +181,26 @@
 						table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
 					}
 
-					T.loadCSV(function (rows) {
-						allRows = rows;
-						redraw();
-					});
+					// Loads the type's seasons, then draws (ignoring a load that another type has overtaken)
+					function show() {
+						var wantType = type;
+						T.loadCSV(function (rows) {
+							if (wantType !== type) return;
+							allRows = rows;
+							redraw();
+						}, type);
+					}
+
+					$('#typeSelect').val(type);
+					show();
 
 					$('#dataSelect, #statUnitSelect').on('change', redraw);
+					$('#typeSelect').on('change', function () {
+						type = $(this).val();
+						var q = $.param(T.withType({}, type));
+						history.replaceState(null, '', q ? '?' + q : location.pathname);
+						show();
+					});
 					$('#tableSearch').on('input', function () { table.search(this.value); });
 				});
 			</script>

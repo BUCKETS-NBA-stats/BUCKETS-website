@@ -52,7 +52,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git add mappings/players.csv mappings/player_aliases.csv assets/data/league-table-combined.csv assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/site assets/data/all-time-peaks.csv
+          git add mappings/players.csv mappings/player_aliases.csv assets/data/league-table-combined.csv assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/league-table-site-playoffs.csv assets/data/site assets/data/all-time-peaks.csv
 
           git diff --cached --quiet || git commit -m "Auto-update mappings and combined league table"
           git push
