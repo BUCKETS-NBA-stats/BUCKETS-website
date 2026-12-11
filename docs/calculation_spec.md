@@ -238,8 +238,8 @@ Scoring TOVs[t] = total * NONPASS_TOV_SHARE[t] * TOV Total[t] / SUM(NONPASS_TOV_
 | 0.94 | 0.25 | 0.76 | 0.41 | 0.88 | 0.64 | 0.71 | 0.58 | 1.00 | 1.00 |
 
 - These shares predict a player's non-pass share of his play-type turnovers with an error of 0.09, against 0.13 for one league share (0.51) for every play type. Fits on single seasons are noisy for the smaller play types (Handoff, Off-Screen), so we use the pooled fit; 2013-14 to 2018-19 and 2019-20 to 2025-26 agree within 0.05 except Off-Screen (0.53 vs 0.70).
-- A play type never gets more Scoring TOVs than its TOV Total; the excess goes to his other play types in the same proportions. Rounding keeps each player's sum equal to `total`.
-- Example, Stephen Curry 2024-25: 200 turnovers, 140 bad passes (ScoringShareOfTOV 0.30). His half-court play types hold 155 turnovers, so total = 46 (0.30 × 155 = 46.5, rounded to even). With his one share for every play type, On-ball got 27 and Off-ball 20; by play type it is 20 On-ball (ISO 6, PNRBH 9, Misc 5) and 26 Off-ball (Handoff 9, Off-Screen 8, Spot-Up 3, Cut 3, Roll and Pop 2, Putbacks 1).
+- A play type never gets more Scoring TOVs than its TOV Total; the excess goes to his other play types in the same proportions. They're kept as decimals: this splits an estimate.
+- Example, Stephen Curry 2024-25: 200 turnovers, 140 bad passes (ScoringShareOfTOV 0.30). His half-court play types hold 156.0 turnovers, so total = 0.30 × 156.0 = 46.8. With his one share for every play type, On-ball got 27.9 and Off-ball 18.9; by play type it is 20.7 On-ball (ISO 5.7, PNRBH 9.3, Post-Up 0.4, Misc 5.2) and 26.1 Off-ball (Handoff 9.0, Off-Screen 7.8, Spot-Up 3.0, Cut 3.0, Roll and Pop 2.1, Putbacks 1.2).
 
 **Per-playtype aggregates (computed after Scoring Plays for all players):**
 
@@ -683,6 +683,21 @@ rORTG    = 100 * pc_total / plays_total
 All gated by the corresponding "Has data?" flag — null if no data for that category. Playmaking (half-court plus transition passing) is gated on On-ball OR Transition. rORTG is also null when the player has fewer than 5 plays in that category (`MIN_PLAYS_RORTG`): his rPC there still counts plays he ran below expected, so with almost no plays rPC per 100 plays is meaningless, and with 1-4 plays it swings by hundreds.
 
 ---
+
+## Player explainer reports
+
+`scripts/tools/player_explainer.py` writes a one-page report on how one player-season's relative points created add up. It's an offline tool: the daily run and the website don't use it. Run it with no arguments for a window with season and player menus, or with `--season` and `--player`. `--data-root` reads the data from another clone (raw files aren't in git), and reports go to an `explainers` folder next to the data root.
+
+The report reruns the season in memory from the staging and raw files with the functions in `build_season.py`, Phases 1 to 5, and works out each figure the way its text explains it:
+
+- **On-ball scoring:** points + CTG_TOV_PENALTY × scoring turnovers over ISO, PNRBH, Post-Up and Misc.
+- **On-ball playmaking:** Playmaking Pts over Playmaking Plays ex TOV, padded (Phase 3a), then the half-court part: HC padded PPPA × est HC playmaking plays (final), plus CTG_TOV_PENALTY × HC Playmaking TOVs.
+- **On-ball baseline:** his on-ball plays × OB_NET_PPP, less the volume part (Phase 5), shown as the equal share E, his extra or missing plays due to his team environment ((1 − OB_VOLUME_SHARE) of the gap) and due to him, the value of the plays he displaced (OB_NET_PPP + the OB_VOLUME_CURVE value, at both ends and on average) and the league adjustment `c`.
+- **Off ball, by play type:** baseline = expected plays × the play type's net average + extra plays due to his team environment × the same average + extra plays due to him × OB_NET_PPP (Phase 1b).
+- **Transition:** scoring and padded playmaking points after the turnover charge, against (plays − extra plays due to him) × the transition net average + extra plays due to him × OB_NET_PPP (Phase 4).
+- From XFG_FIRST_SEASON on, each baseline adds the shot quality from his passers.
+
+Numbers in the text are rounded to whole points and plays, per-play values to 3 decimals and rPC to 1; the off-ball table shows points and plays to 1 decimal. Each report checks its figures against the season CSV row (Total, On-ball, Off-ball, Transition, Scoring and Playmaking rPC/g, Total Plays/g, Total creation usage and Total rORTG) and says at the top if they differ, for example when the staging files changed after the CSV was built. `tests/test_end_to_end.py` (section 9) runs the same check for every player-season.
 
 ## Computation Order
 

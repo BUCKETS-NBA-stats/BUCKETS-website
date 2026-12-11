@@ -1266,6 +1266,41 @@ if ok:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# SECTION 9 — PLAYER EXPLAINER REPORTS (scripts/tools/player_explainer.py)
+# ══════════════════════════════════════════════════════════════════════════════
+# Each report reruns its season in memory and works out every figure the way its text explains it
+# (net points, baselines, volume). For every player-season, those figures must reach the season CSV's
+# Total, On-ball, Off-ball, Transition, Scoring and Playmaking rPC/g, plays, creation usage and rORTG,
+# and the report must render. Needs the raw files (not in git), so it runs where the pipeline runs.
+print("\n[Section 9] Player explainer reports...", flush=True)
+sys.path.insert(0, REPO_ROOT)
+import scripts.tools.player_explainer as _pe
+for _season, _yr in SEASONS:
+    _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _season, "regular")
+    if not os.path.isdir(_raw):
+        run_check("9", "9a", f"{_season}: raw files present for the explainer", False, _raw)
+        continue
+    try:
+        _S = _pe.compute_season(REPO_ROOT, _season)
+    except Exception as _e:
+        run_check("9", "9a", f"{_season}: explainer reruns the season", False, f"{type(_e).__name__}: {_e}")
+        continue
+    _bad, _err = [], []
+    for _p in _pe.list_players(REPO_ROOT, _season):
+        try:
+            _F = _pe.player_figures(_S, _p)
+            _pr = _pe.check_figures(_F)
+            _pe.render(_F, _pr)
+            if _pr:
+                _bad.append(f"{_p}: {_pr[0]}")
+        except Exception as _e:
+            _err.append(f"{_p}: {type(_e).__name__}: {_e}")
+    run_check("9", "9a", f"{_season}: every report renders", not _err, "; ".join(_err[:3]))
+    run_check("9", "9b", f"{_season}: every report's figures match the season CSV", not _bad,
+              f"{len(_bad)} players, e.g. " + "; ".join(_bad[:3]))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # RESULTS SUMMARY
 # ══════════════════════════════════════════════════════════════════════════════
 print()
@@ -1291,7 +1326,7 @@ if failed:
 print("Section breakdown:")
 print(f"  {'Section':<12}  {'Pass':>5}  {'Fail':>5}  {'Total':>6}")
 print(f"  {'-'*36}")
-for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
+for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]:
     sec_results = [r for r in _results if r[0] == sec_num]
     sp = sum(1 for r in sec_results if r[3])
     sf = sum(1 for r in sec_results if not r[3])
@@ -1305,6 +1340,7 @@ for sec_num in ["0", "1", "2", "3", "4", "5", "6", "7", "8"]:
         "6": "Master CSV",
         "7": "Context detail",
         "8": "Parts and shot chart",
+        "9": "Player explainer",
     }.get(sec_num, sec_num)
     print(f"  {label:<22}  {sp:>5}  {sf:>5}  {len(sec_results):>6}")
 
