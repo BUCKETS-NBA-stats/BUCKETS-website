@@ -209,7 +209,9 @@
 						}
 						var mark = BucketsEst.mark(player, season);
 						$('#seasonLine').html([
-							season + (playoffs ? ' Playoffs' : ''), T.teamLink(row.Tm, season, type),
+							'<a href="league.html?' + $.param(T.withType({ season: season }, type)) + '">' +
+								season + (playoffs ? ' Playoffs' : '') + '</a>',
+							T.teamLink(row.Tm, season, type),
 							parseInt(row.Games, 10) + ' games',
 							Math.round(parseFloat(row.Possessions)).toLocaleString('en-US') + ' possessions'
 						].join(' &middot; ') + mark);
