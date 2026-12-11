@@ -31,6 +31,7 @@ Columns (one row per season type and player with a season that counts):
     top-1 .. top-7, stretch-3 .. stretch-7
                                      the span's Total rPC/g, summed up as above; blank where he has
                                      no such span
+    stretch-3 from .. stretch-7 to   the stretch's first and last season
     Season {n} rPC/g, Season {n} year, Season {n} estimated share
                                      his nth best season that counts (n = 1 .. the most any player
                                      has): Total rPC/g, the season, and its "Estimated play-type share"
@@ -101,6 +102,9 @@ def peaks(master: pd.DataFrame) -> pd.DataFrame:
             found = best_spans(g.sort_values("yr", kind="mergesort"), kind, games[player])
             for span in spans:
                 row[span] = span_value(found[span], kind) if span in found else None
+                if span.startswith("stretch") and span in found:
+                    row[f"{span} from"] = found[span]["Year"].iloc[0].strip()
+                    row[f"{span} to"] = found[span]["Year"].iloc[-1].strip()
             best = g.sort_values(VALUE, ascending=False, kind="mergesort")
             for i, (_, r) in enumerate(best.iterrows(), start=1):
                 row[f"Season {i} rPC/g"] = r[VALUE]
@@ -109,7 +113,8 @@ def peaks(master: pd.DataFrame) -> pd.DataFrame:
             rows.append(row)
     out = pd.DataFrame(rows)
     most = int(out["Seasons"].max())
-    cols = ["Season type", "Player", "Seasons"] + spans
+    cols = ["Season type", "Player", "Seasons"] + spans + [
+        f"{s} {end}" for s in spans if s.startswith("stretch") for end in ("from", "to")]
     for i in range(1, most + 1):
         cols += [f"Season {i} rPC/g", f"Season {i} year", f"Season {i} estimated share"]
     out = out.reindex(columns=cols)

@@ -1346,6 +1346,18 @@ if ok:
                 _err = (_has - pd.Series(_exp).reindex(_has.index)).abs()
                 run_check("8", "8i", f"Peaks {_kind} {_span}: his best span (to the 2 shown digits)",
                           float(_err.max()) <= 0.005 + 1e-9, f"max_err={float(_err.max()):.4f}")
+            if _span.startswith("stretch") and len(_has):
+                # its first and last season: N of his seasons that count, giving the span's value
+                _bad = []
+                for pl in _has.index:
+                    g = _seas[pl]
+                    w = g[(g["Year"] >= _got.at[pl, f"{_span} from"]) & (g["Year"] <= _got.at[pl, f"{_span} to"])]
+                    if len(w) != _n or w["Year"].iloc[0] != _got.at[pl, f"{_span} from"] \
+                            or w["Year"].iloc[-1] != _got.at[pl, f"{_span} to"] or abs(_val(w) - _exp[pl]) > 1e-9:
+                        _bad.append(pl)
+                _blank = _got.loc[~_got.index.isin(_has.index), [f"{_span} from", f"{_span} to"]].notna().any(axis=None)
+                run_check("8", "8i", f"Peaks {_kind} {_span}: from and to are his best stretch's first and last season",
+                          not _bad and not _blank, f"{len(_bad)} rows, e.g. {_bad[:3]}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

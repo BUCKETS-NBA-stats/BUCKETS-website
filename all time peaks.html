@@ -53,6 +53,11 @@
 			table.dataTable td.text-center {
     			text-align: center !important;
 			}
+			#allTimeTable .peak-years {
+				font-size: 0.75em;
+				font-weight: normal;
+				margin-left: 3px;
+			}
 			#allTimeTable a.peak-link {
 				border-bottom: none;
 				text-decoration: none;
@@ -155,7 +160,7 @@
 											const rows = data.filter(r => r["Season type"] === type && r[span] !== "").map(r => {
 												const n = parseInt(r.Seasons, 10);
 												maxSeasons = Math.max(maxSeasons, n);
-												const row = { Player: r.Player, best: parseFloat(r[span]) };
+												const row = { Player: r.Player, best: parseFloat(r[span]), from: r[span + " from"], to: r[span + " to"] };
 												for (let i = 1; i <= n; i++) {
 													row["s" + i] = parseFloat(r["Season " + i + " rPC/g"]);
 													row["y" + i] = r["Season " + i + " year"];
@@ -194,7 +199,9 @@
 												// Rk, Player and the span column; narrower on a phone so all three fit on screen (wide enough
 												// for every name but the very longest, which is cut short)
 												const phone = window.matchMedia('(max-width: 767px)').matches;
-												const w = phone ? [36, 174, 60] : [50, 225, 75];
+												// (a stretch's column is wider, for its years)
+												const stretch = span.startsWith('stretch');
+												const w = phone ? [36, 174, stretch ? 88 : 60] : [50, 225, stretch ? 105 : 75];
 												// room for every column at its width, about 50px a season
 												$('#allTimeTable').css('min-width', (w[0] + w[1] + w[2] + 50 * n) + 'px');
 												$('#peaksNthRow').empty();
@@ -212,6 +219,12 @@
 												];
 												for (let i = 1; i <= n; i++) columns.push({ data: "s" + i });
 												const numCols = columns.map((c, i) => i).filter(i => i >= 2);
+
+												// A stretch's years, by the seasons' end years (2023-24 to 2025-26: 24-26), the seasons on hover
+												function stretchYears(row) {
+													if (!row.from) return '';
+													return `<span class="peak-years" title="${row.from} to ${row.to}">${row.from.slice(-2)}-${row.to.slice(-2)}</span>`;
+												}
 
 												// A season's value, linked to its snapshot, with the season on hover
 												function seasonCell(player, year, text) {
@@ -236,7 +249,7 @@
 														render: (d, type, row, meta) => (d === null || isNaN(d)) ? (type === 'display' ? "" : -1e9)
 														: (type === 'display' ? '<span style="white-space:nowrap">' + (meta.col >= 3
 															? seasonCell(row.Player, row["y" + (meta.col - 2)], d.toFixed(2)) + BucketsEst.mark(row.Player, row["y" + (meta.col - 2)])
-															: d.toFixed(2)) + '</span>' : d)
+															: d.toFixed(2) + stretchYears(row)) + '</span>' : d)
 													}],
 													drawCallback: function () {
 														// rank = position in the current sort and search, across pages
