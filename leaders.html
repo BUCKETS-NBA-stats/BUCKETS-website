@@ -154,10 +154,11 @@
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, width: '14em',
 							  className: 'name-col bold-name',
-							  render: function (d, type, r) { return type === 'display' ? T.playerLink(d, r.Year) : d; } },
-							{ label: 'Season', data: function (r) { return r.Year.trim(); }, width: '5.5em', className: 'nowrap',
-							  render: function (d, type) {
-								  return type === 'display' ? '<a href="league.html?season=' + encodeURIComponent(d) + '">' + d + '</a>' : d;
+							  render: function (d, type) { return type === 'display' ? '<a href="' + T.careerURL(d) + '">' + d + '</a>' : d; } },
+							{ label: 'Season', data: function (r) { return r.Year.trim(); }, width: '6em', className: 'nowrap',
+							  render: function (d, type, r) {
+								  if (type !== 'display') return d;
+								  return '<a href="' + T.snapshotURL(r.Player, d) + '">' + d + '</a>' + BucketsEst.mark(r.Player, r.Year);
 							  } },
 							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '3.5em',
 							  render: function (d, type, r) { return type === 'display' ? T.teamLink(d, r.Year.trim()) : d; } },
