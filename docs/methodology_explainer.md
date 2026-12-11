@@ -52,7 +52,7 @@ Our stats show that difference. Both added a lot of value, but in different plac
 
 In our stats you can see that, despite scoring less, Leonard contributed a bit more offense than Davis when you include playmaking. We can also see the difference in where they drove their value between on ball and off ball.
 
-You can explore more players on our [Player overview](player.html) page.
+You can explore more players on our [Player Career](player.html) page.
 
 ### Analyze how team offenses fit together
 
