@@ -65,6 +65,13 @@
 											</select>
 										</div>
 										<div>
+											<label for="typeSelect">Season type:</label>
+											<select id="typeSelect">
+												<option value="regular" selected>Regular season</option>
+												<option value="playoffs">Playoffs</option>
+											</select>
+										</div>
+										<div>
 											<label for="yearSelect">Season: </label>
 											<select id="yearSelect"></select>
 										</div>
@@ -152,6 +159,7 @@
 					var T = BucketsTables;
 					var allRows = [];
 					var season = T.urlParam('season') || '2026-27';
+					var type = T.pageType();
 
 					var table = T.create({
 						el: '#playerTable',
@@ -160,14 +168,14 @@
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, width: '225px',
 							  className: 'name-col bold-name',
-							  render: function (d, type, r) { return type === 'display' ? T.playerLink(d, r.Year) : d; } },
+							  render: function (d, how, r) { return how === 'display' ? T.playerLink(d, r.Year, type) : d; } },
 							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '50px',
-							  render: function (d, type, r) { return type === 'display' ? T.teamLink(d, r.Year) : d; } },
+							  render: function (d, how, r) { return how === 'display' ? T.teamLink(d, r.Year, type) : d; } },
 							{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 						],
 						rows: function () {
 							return allRows.filter(function (r) {
-								return parseFloat(r.Possessions) >= 1000 && r.Year.trim() === season;
+								return parseFloat(r.Possessions) >= T.types[type].minPoss && r.Year.trim() === season;
 							});
 						}
 					});
@@ -176,28 +184,38 @@
 						table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
 					}
 
-					// Loads the season's file, then draws (ignoring a load that another season has overtaken)
+					// Loads the season's file, then draws (ignoring a load that another season or type has overtaken)
 					function show() {
-						var want = season;
+						var want = season, wantType = type;
 						T.loadSeason(want, function (rows) {
-							if (want !== season) return;
+							if (want !== season || wantType !== type) return;
 							allRows = rows;
 							redraw();
-						});
+						}, { type: type });
 					}
 
-					T.loadIndex(function (index) {
-						var years = index.seasons;
-						years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
-						if (!years.includes(season)) season = years[years.length - 1];   // fall back to the latest season
-						$('#yearSelect').val(season);
-						show();
-					});
+					// The type's seasons in the Season menu (the same season if it has one, else its latest)
+					function loadSeasons() {
+						var wantType = type;
+						T.loadIndex(function (index) {
+							if (wantType !== type) return;
+							var years = index.seasons;
+							$('#yearSelect').empty();
+							years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
+							if (!years.includes(season)) season = years[years.length - 1];
+							$('#yearSelect').val(season);
+							show();
+						}, type);
+					}
+
+					$('#typeSelect').val(type);
+					loadSeasons();
 
 					$('#dataSelect, #statUnitSelect').on('change', redraw);
+					$('#typeSelect').on('change', function () { type = $(this).val(); loadSeasons(); });
 					$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 					$('#tableSearch').on('input', function () { table.search(this.value); });
-					$('#copyLink').on('click', function () { T.copyLink('league.html', { season: season }); });
+					$('#copyLink').on('click', function () { T.copyLink('league.html', T.withType({ season: season }, type)); });
 				});
 			</script>
 

@@ -51,6 +51,13 @@
 									<select id="teamSelect"></select>
 								</div>
 								<div>
+									<label for="typeSelect">Season type:</label>
+									<select id="typeSelect">
+										<option value="regular" selected>Regular season</option>
+										<option value="playoffs">Playoffs</option>
+									</select>
+								</div>
+								<div>
 									<label for="yearSelect">Season: </label>
 									<select id="yearSelect"></select>
 								</div>
@@ -150,17 +157,19 @@
 				var allRows = [];
 				var team = T.urlParam('team') || 'ATL';
 				var season = T.urlParam('season');          // default: latest season, set once the CSV loads
+				var type = T.pageType();
 
 				var table = T.create({
 					el: '#playerTable',
 					lead: [
 						{ label: 'Player', data: function (r) { return r.Player; }, width: '200px', className: 'name-col',
-						  render: function (d, type, r) { return type === 'display' ? T.playerLink(d, r.Year) : d; } },
+						  render: function (d, how, r) { return how === 'display' ? T.playerLink(d, r.Year, type) : d; } },
 						{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 					],
 					rows: function () {
 						return allRows.filter(function (r) {
-							return parseFloat(r.Possessions) >= 600 && r.Year.trim() === season && r.Tm.trim() === team;
+							return parseFloat(r.Possessions) >= T.types[type].snapshotPoss && r.Year.trim() === season &&
+								r.Tm.trim() === team;
 						});
 					}
 				});
@@ -178,26 +187,37 @@
 				}
 
 				// Loads the season's file, fills the team menu with its teams, then draws (ignoring a load
-				// that another season has overtaken)
+				// that another season or type has overtaken)
 				function show() {
-					var want = season;
+					var want = season, wantType = type;
 					T.loadSeason(want, function (rows) {
-						if (want !== season) return;
+						if (want !== season || wantType !== type) return;
 						allRows = rows;
 						team = fill('#teamSelect', [...new Set(rows.map(function (r) { return r.Tm.trim(); }))].sort(), team);
 						redraw();
-					});
+					}, { type: type });
 				}
 
-				T.loadIndex(function (index) {
-					season = fill('#yearSelect', index.seasons, season);
-					show();
-				});
+				// The type's seasons in the Season menu (the same season if it has one, else its latest)
+				function loadSeasons() {
+					var wantType = type;
+					T.loadIndex(function (index) {
+						if (wantType !== type) return;
+						season = fill('#yearSelect', index.seasons, season);
+						show();
+					}, type);
+				}
+
+				$('#typeSelect').val(type);
+				loadSeasons();
 
 				$('#dataSelect, #statUnitSelect').on('change', redraw);
+				$('#typeSelect').on('change', function () { type = $(this).val(); loadSeasons(); });
 				$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 				$('#teamSelect').on('change', function () { team = $(this).val(); redraw(); });
-				$('#copyLink').on('click', function () { T.copyLink('team.html', { team: team, season: season }); });
+				$('#copyLink').on('click', function () {
+					T.copyLink('team.html', T.withType({ team: team, season: season }, type));
+				});
 			});
 		</script>
 	</body>

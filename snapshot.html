@@ -53,6 +53,13 @@
 										<select id="playerSelect" style="width:250px;"></select>
 									</div>
 									<div>
+										<label for="typeSelect">Season type:</label>
+										<select id="typeSelect">
+											<option value="regular" selected>Regular season</option>
+											<option value="playoffs">Playoffs</option>
+										</select>
+									</div>
+									<div>
 										<label for="yearSelect">Season: </label>
 										<select id="yearSelect"></select>
 									</div>
@@ -154,13 +161,17 @@
 				$(function () {
 					var T = BucketsTables;
 					var DEFAULT_PLAYER = 'LeBron James';
-					var MIN_POSS = 600;                     // same seasons as the Player Career page
 					var TABLES = { summary: '#summaryTable', onball: '#onballTable', offball: '#offballTable',
 					              transition: '#transitionTable', shots: '#shotsTable' };
-					var index = { seasons: [], players: {} };    // site/index.json: each player's 600+ possession seasons
+					// site/index.json: each player's seasons with the type's minimum of possessions (the same
+					// seasons as the Player Career page)
+					var index = { seasons: [], players: {} };
 					var row = null;                              // the player-season shown
 					var player = T.urlParam('player').trim() || DEFAULT_PLAYER;
 					var season = T.urlParam('season').trim();
+					var type = T.pageType();
+					var started = false;                         // a player has been shown (keep him across types)
+					function minPoss() { return T.types[type].snapshotPoss; }
 
 					// Fill the season menu for this player; keep the season if the player has it, else take the latest
 					function fillSeasons() {
@@ -174,47 +185,67 @@
 					// Loads the season's files and finds the player's row, then draws (ignoring a load that
 					// another choice has overtaken)
 					function show() {
-						var want = [player, season];
+						var want = [player, season, type];
 						if (!season) { row = null; redraw(); return; }
 						T.loadSeason(season, function (rows) {
-							if (want[0] !== player || want[1] !== season) return;
+							if (want[0] !== player || want[1] !== season || want[2] !== type) return;
 							row = rows.find(function (r) {
-								return r.Player === player && parseFloat(r.Possessions) >= MIN_POSS;
+								return r.Player === player && parseFloat(r.Possessions) >= minPoss();
 							}) || null;
 							redraw();
-						}, { shotChart: true });
+						}, { shotChart: true, type: type });
 					}
 
 					function redraw() {
 						var unit = $('#statUnitSelect').val();
-						$('#careerLink').attr('href', T.careerURL(player)).text(player + ' career');
+						var playoffs = type === 'playoffs';
+						$('#careerLink').attr('href', T.careerURL(player, type)).text(player + ' career');
 						if (!row) {
-							$('#seasonLine').text('No seasons with ' + MIN_POSS + '+ possessions');
+							$('#seasonLine').text('No ' + (playoffs ? 'playoff runs' : 'seasons') + ' with ' + minPoss() +
+								'+ possessions');
 							$.each(TABLES, function (key, el) { $(el).empty(); });
 							$('#estNote').empty();
 							return;
 						}
 						var mark = BucketsEst.mark(player, season);
 						$('#seasonLine').html([
-							season, T.teamLink(row.Tm, season),
+							season + (playoffs ? ' Playoffs' : ''), T.teamLink(row.Tm, season, type),
 							parseInt(row.Games, 10) + ' games',
 							Math.round(parseFloat(row.Possessions)).toLocaleString('en-US') + ' possessions'
 						].join(' &middot; ') + mark);
 						$('#estNote').html(mark ? BucketsEst.note() : '');
 						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit); });
-						document.title = player + ' ' + season + ' snapshot';
+						document.title = player + ' ' + season + (playoffs ? ' playoffs' : '') + ' snapshot';
 					}
 
-					T.loadIndex(function (idx) {
-						index = idx;
-						var players = Object.keys(index.players).sort();
-						players.forEach(function (p) { $('#playerSelect').append($('<option>', { value: p, text: p })); });
-						if (!players.includes(player)) player = DEFAULT_PLAYER;
-						$('#playerSelect').val(player).select2({ placeholder: 'Select a player' });
-						fillSeasons();
-						show();
-					});
+					// The type's players and seasons in the menus. A player picked earlier stays (with no
+					// seasons if he has none of this type); a name from the URL that isn't there falls back
+					// to the default.
+					function loadPlayers() {
+						var wantType = type;
+						T.loadIndex(function (idx) {
+							if (wantType !== type) return;
+							index = idx;
+							var players = Object.keys(index.players).sort();
+							if (!players.includes(player)) {
+								if (started) players = players.concat([player]).sort();
+								else player = DEFAULT_PLAYER;
+							}
+							started = true;
+							$('#playerSelect').empty();
+							players.forEach(function (p) { $('#playerSelect').append($('<option>', { value: p, text: p })); });
+							$('#playerSelect').val(player);
+							if ($('#playerSelect').hasClass('select2-hidden-accessible')) $('#playerSelect').trigger('change.select2');
+							else $('#playerSelect').select2({ placeholder: 'Select a player' });
+							fillSeasons();
+							show();
+						}, type);
+					}
 
+					$('#typeSelect').val(type);
+					loadPlayers();
+
+					$('#typeSelect').on('change', function () { type = $(this).val(); loadPlayers(); });
 					$('#statUnitSelect').on('change', redraw);
 					$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
 					$('#playerSelect').on('change', function () {
@@ -222,7 +253,9 @@
 						fillSeasons();
 						show();
 					});
-					$('#copyLink').on('click', function () { T.copyLink('snapshot.html', { player: player, season: season }); });
+					$('#copyLink').on('click', function () {
+						T.copyLink('snapshot.html', T.withType({ player: player, season: season }, type));
+					});
 				});
 			</script>
 

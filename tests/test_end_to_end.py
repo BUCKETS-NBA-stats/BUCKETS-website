@@ -25,13 +25,33 @@ MASTER_CSV = os.path.join(REPO_ROOT, "assets", "data", "league-table-combined.cs
 CHART_DIR  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart")
 CHART_CSV  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart-combined.csv")
 
-SEASONS = [
+SEASONS_RS = [
     ("2013-14", "2014"), ("2014-15", "2015"), ("2015-16", "2016"),
     ("2016-17", "2017"), ("2017-18", "2018"), ("2018-19", "2019"),
     ("2019-20", "2020"), ("2020-21", "2021"), ("2021-22", "2022"),
     ("2022-23", "2023"), ("2023-24", "2024"), ("2024-25", "2025"),
     ("2025-26", "2026"), ("2026-27", "2027"),
 ]
+# Every season file the checks run on: each regular season, then each playoffs that has been built
+# (key "2024-25 Playoffs", file league-table-2025-playoffs.csv). season_of / type_of / slug_of read a key.
+SEASONS = SEASONS_RS + [
+    (f"{s} Playoffs", f"{yr}-playoffs") for s, yr in SEASONS_RS
+    if os.path.exists(os.path.join(SEASON_DIR, f"league-table-{yr}-playoffs.csv"))
+]
+
+
+def season_of(key: str) -> str:
+    return key.split()[0]
+
+
+def type_of(key: str) -> str:
+    """The CSVs' Season type: "RS" or "Playoffs"."""
+    return "Playoffs" if key.endswith("Playoffs") else "RS"
+
+
+def slug_of(key: str) -> str:
+    """The raw and staging folders' season type: "regular" or "playoffs"."""
+    return "playoffs" if type_of(key) == "Playoffs" else "regular"
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
@@ -179,23 +199,25 @@ for season, yr in SEASONS:
     run_check("1", "1c", f"{season} no literal 'nan' strings", ok, details)
 
     # 1d. Year column matches season
-    bad_year = df[df["Year"] != season]
+    bad_year = df[df["Year"] != season_of(season)]
     ok = len(bad_year) == 0
-    run_check("1", "1d", f"{season} Year column = '{season}'", ok,
+    run_check("1", "1d", f"{season} Year column = '{season_of(season)}'", ok,
               f"{len(bad_year)} rows with wrong Year: {bad_year['Year'].unique().tolist()}"
               if not ok else "")
 
-    # 1e. Season type = "RS" for all rows
-    bad_st = df[df["Season type"] != "RS"]
+    # 1e. Season type = "RS" (or "Playoffs") for all rows
+    bad_st = df[df["Season type"] != type_of(season)]
     ok = len(bad_st) == 0
-    run_check("1", "1e", f"{season} Season type = 'RS'", ok,
+    run_check("1", "1e", f"{season} Season type = '{type_of(season)}'", ok,
               f"{len(bad_st)} rows with wrong type: {bad_st['Season type'].unique().tolist()}"
               if not ok else "")
 
-    # 1f. Games and Minutes must be positive; Possessions may be blank (players with no PBPStats data)
+    # 1f. Games and Minutes must be positive; Possessions may be blank (players with no PBPStats data).
+    #     Known exception: NBA.com lists Tyson Chandler's one 2019-20 playoff game with 0 minutes.
+    KNOWN_NO_MINUTES = {"2019-20 Playoffs": {"Tyson Chandler"}}
     for col in ["Games", "Minutes"]:
         vals = f(df, col)
-        bad = df[(vals.isna()) | (vals <= 0)]
+        bad = df[((vals.isna()) | (vals <= 0)) & ~df["Player"].isin(KNOWN_NO_MINUTES.get(season, set()))]
         ok = len(bad) == 0
         run_check("1", "1f", f"{season} {col} > 0 for all rows", ok,
                   f"{len(bad)} rows with {col} <= 0 or missing" if not ok else "")
@@ -510,13 +532,15 @@ for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscree
                                 f"{_col} rPC/g", _group_pc(_slugs), _flag)
 
 # 2za. League PC nets to zero within each category, every season: each play type is judged against
-#      its own league average, and on-ball plays against the on-ball average. On-ball keeps a small
-#      remainder from passing padding and players with passing plays but no on-ball scoring row.
-_NET_TOL = {"Off-ball: Space": 0.05, "Off-ball: Partner": 0.05, "Off-ball: Crash": 0.05,
-            "Transition": 0.05, "On-ball": 0.25}
+#      its own league average, on-ball plays against the on-ball average, and padded passing against
+#      the league's padded passing.
+_NET_TOL = {"Off-ball: Space": 0.01, "Off-ball: Partner": 0.01, "Off-ball: Crash": 0.01,
+            "Transition": 0.01, "On-ball": 0.01}
 _net_fail = []
 for _s, _df in season_dfs.items():
-    _tg = 30 * f(_df, "Games").max()
+    # team games: 30 teams x the season's games in the regular season; each playoff team's games
+    _tg = (30 * f(_df, "Games").max() if type_of(_s) == "RS"
+           else float(f(_df, "Games").groupby(_df["Tm"]).max().sum()))
     for _c, _tol in _NET_TOL.items():
         _v = float((f(_df, f"{_c} rPC/g") * f(_df, "Games")).sum()) / _tg
         if abs(_v) > _tol:
@@ -844,9 +868,9 @@ if ok:
 
     # 6c. All seasons present in Year column
     master_years = set(master["Year"].unique())
-    expected_years = {s for s, _ in SEASONS}
+    expected_years = {season_of(s) for s, _ in SEASONS}
     missing = expected_years - master_years
-    run_check("6", "6c", f"All {len(SEASONS)} seasons present in master Year column",
+    run_check("6", "6c", f"All {len(expected_years)} seasons present in master Year column",
               len(missing) == 0,
               f"missing: {sorted(missing)}" if missing else "")
 
@@ -953,7 +977,7 @@ _sum_fail = []
 _TOL_BOX = 1.5   # NBA.com's game log (the fill's box score per team) and season totals differ by a stat
                  # correction or so for a few players
 for _s, _df in season_dfs.items():
-    _sp = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{_s}__regular.parquet")
+    _sp = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season_of(_s)}__{slug_of(_s)}.parquet")
     if not os.path.exists(_sp):
         _sum_fail.append(f"{_s}: no staging")
         continue
@@ -1193,49 +1217,66 @@ def _same_values(full, site, label):
     run_check("8", "8h", f"{label}: values are the full file's, rounded", not bad, f"differ: {bad[:5]}")
 
 
+# For each season type (scripts/site/build_site_data.py SEASON_TYPES): its rows of the full files, its
+# minimum of possessions for the Snapshot menus and for the colour scales
+_SITE_TYPES = [("RS", "", 600, 1000), ("Playoffs", "-playoffs", 150, 300)]
 _ok = os.path.exists(os.path.join(REPO_ROOT, "assets", "data", "league-table-site.csv")) and os.path.isdir(_SITE)
 run_check("8", "8h", "Site files exist (league-table-site.csv, site/)", _ok)
 if _ok and os.path.exists(MASTER_CSV) and os.path.exists(CHART_CSV):
-    _full = _read(MASTER_CSV, exact=True)
-    _fullc = _read(CHART_CSV, exact=True)
-    _same_values(_full, _read(os.path.join(REPO_ROOT, "assets", "data", "league-table-site.csv")), "league-table-site.csv")
-    # Season files: together, the same rows as the full files
-    with open(os.path.join(_SITE, "index.json"), encoding="utf-8") as _f:
-        _index = json.load(_f)
-    _seasons = sorted(_full["Year"].str.strip().unique())
-    run_check("8", "8h", "site/index.json lists every season", _index["seasons"] == _seasons)
-    _missing = [s for s in _seasons if not (os.path.exists(os.path.join(_SITE, f"{s}.csv"))
-                                              and os.path.exists(os.path.join(_SITE, f"{s}-shots.csv")))]
-    run_check("8", "8h", "A season file and a shot chart file for every season", not _missing, f"missing: {_missing}")
-    if not _missing:
-        _same_values(_full, pd.concat([_read(os.path.join(_SITE, f"{s}.csv")) for s in _seasons], ignore_index=True),
-                     "site/{season}.csv, all seasons")
-        _same_values(_fullc, pd.concat([_read(os.path.join(_SITE, f"{s}-shots.csv")) for s in _seasons],
-                                       ignore_index=True), "site/{season}-shots.csv, all seasons")
-    _snap = _full[_bsc.round_like_page(_full["Possessions"], 0) >= 600]
-    _exp = {n: sorted(g["Year"].str.strip().unique()) for n, g in _snap.groupby("Player")}
-    run_check("8", "8h", "site/index.json: each player's seasons with 600+ possessions", _index["players"] == _exp,
-              f"{len(_index['players'])} vs {len(_exp)} players")
-    # Colour scales: each column's values over 1,000+ possession seasons (as shown), sorted; the scale
-    # runs from the value at round(0.02 x (n - 1)) to the one at round(0.98 x (n - 1)); none where they're equal
-    with open(os.path.join(_SITE, "colour-ranges.json"), encoding="utf-8") as _f:
-        _cr = json.load(_f)
-    _poss = _bsc.round_like_page(_full["Possessions"], 0) >= _cr["min_poss"]
-    _both = pd.concat([_full, _fullc.drop(columns=CHART_KEYS)], axis=1)
-    _exp = {}
-    for c in _both.columns:
-        if c in CHART_KEYS or _both[c].dtype.kind not in "fi" or c in ("Games", "Minutes", "Possessions"):
+    _full_all = _read(MASTER_CSV, exact=True)
+    _fullc_all = _read(CHART_CSV, exact=True)
+    _kinds = _full_all["Season type"].str.strip()
+    run_check("8", "8h", "Every row's season type has site files",
+              set(_kinds) <= {k for k, *_ in _SITE_TYPES}, f"{sorted(set(_kinds))}")
+    for _kind, _sfx, _snap_min, _colour_min in _SITE_TYPES:
+        _rows = (_kinds == _kind).to_numpy()
+        if not _rows.any():
             continue
-        v = np.sort(_bsc.round_like_page(_both.loc[_poss, c].astype(float), _bsc.digits(c)).dropna().to_numpy())
-        if len(v):
-            lo = v[int(np.floor(_cr["trim"] * (len(v) - 1) + 0.5))]
-            hi = v[int(np.floor((1 - _cr["trim"]) * (len(v) - 1) + 0.5))]
-            if lo < hi:
-                _exp[c] = [float(lo), float(hi)]
-    _diff = sorted(set(_exp) ^ set(_cr["ranges"])) + [c for c in _exp if c in _cr["ranges"]
-                                                       and np.abs(np.subtract(_exp[c], _cr["ranges"][c])).max() > 1e-9]
-    run_check("8", "8h", "Colour scales: 2nd to 98th percentile of each column over 1,000+ possession seasons",
-              not _diff, f"differ: {_diff[:5]}")
+        _full = _full_all[_rows].reset_index(drop=True)
+        _fullc = _fullc_all[_rows].reset_index(drop=True)
+        _same_values(_full, _read(os.path.join(REPO_ROOT, "assets", "data", f"league-table-site{_sfx}.csv")),
+                     f"league-table-site{_sfx}.csv")
+        # Season files: together, the same rows as the full files
+        with open(os.path.join(_SITE, f"index{_sfx}.json"), encoding="utf-8") as _f:
+            _index = json.load(_f)
+        _seasons = sorted(_full["Year"].str.strip().unique())
+        run_check("8", "8h", f"site/index{_sfx}.json lists every season", _index["seasons"] == _seasons)
+        _missing = [s for s in _seasons if not (os.path.exists(os.path.join(_SITE, f"{s}{_sfx}.csv"))
+                                                  and os.path.exists(os.path.join(_SITE, f"{s}{_sfx}-shots.csv")))]
+        run_check("8", "8h", f"A season file and a shot chart file for every season ({_kind})", not _missing,
+                  f"missing: {_missing}")
+        if not _missing:
+            _same_values(_full, pd.concat([_read(os.path.join(_SITE, f"{s}{_sfx}.csv")) for s in _seasons],
+                                          ignore_index=True), f"site/{{season}}{_sfx}.csv, all seasons")
+            _same_values(_fullc, pd.concat([_read(os.path.join(_SITE, f"{s}{_sfx}-shots.csv")) for s in _seasons],
+                                           ignore_index=True), f"site/{{season}}{_sfx}-shots.csv, all seasons")
+        _snap = _full[_bsc.round_like_page(_full["Possessions"], 0) >= _snap_min]
+        _exp = {n: sorted(g["Year"].str.strip().unique()) for n, g in _snap.groupby("Player")}
+        run_check("8", "8h", f"site/index{_sfx}.json: each player's seasons with {_snap_min}+ possessions",
+                  _index["players"] == _exp, f"{len(_index['players'])} vs {len(_exp)} players")
+        # Colour scales: each column's values over the type's minimum of possessions (as shown), sorted;
+        # the scale runs from the value at round(0.02 x (n - 1)) to the one at round(0.98 x (n - 1)); none
+        # where they're equal
+        with open(os.path.join(_SITE, f"colour-ranges{_sfx}.json"), encoding="utf-8") as _f:
+            _cr = json.load(_f)
+        run_check("8", "8h", f"colour-ranges{_sfx}.json: minimum {_colour_min} possessions",
+                  _cr["min_poss"] == _colour_min, f"got {_cr['min_poss']}")
+        _poss = _bsc.round_like_page(_full["Possessions"], 0) >= _cr["min_poss"]
+        _both = pd.concat([_full, _fullc.drop(columns=CHART_KEYS)], axis=1)
+        _exp = {}
+        for c in _both.columns:
+            if c in CHART_KEYS or _both[c].dtype.kind not in "fi" or c in ("Games", "Minutes", "Possessions"):
+                continue
+            v = np.sort(_bsc.round_like_page(_both.loc[_poss, c].astype(float), _bsc.digits(c)).dropna().to_numpy())
+            if len(v):
+                lo = v[int(np.floor(_cr["trim"] * (len(v) - 1) + 0.5))]
+                hi = v[int(np.floor((1 - _cr["trim"]) * (len(v) - 1) + 0.5))]
+                if lo < hi:
+                    _exp[c] = [float(lo), float(hi)]
+        _diff = sorted(set(_exp) ^ set(_cr["ranges"])) + [c for c in _exp if c in _cr["ranges"]
+                                                           and np.abs(np.subtract(_exp[c], _cr["ranges"][c])).max() > 1e-9]
+        run_check("8", "8h", f"Colour scales ({_kind}): 2nd to 98th percentile of each column over "
+                  f"{_colour_min:,}+ possession seasons", not _diff, f"differ: {_diff[:5]}")
 
 # 8i. All-time peaks file: each player's regular seasons best first, his five best averaged (missing ones
 #     count 0), one row per player in the combined master
@@ -1275,7 +1316,7 @@ if ok:
 print("\n[Section 9] Player explainer reports...", flush=True)
 sys.path.insert(0, REPO_ROOT)
 import scripts.tools.player_explainer as _pe
-for _season, _yr in SEASONS:
+for _season, _yr in SEASONS_RS:
     _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _season, "regular")
     if not os.path.isdir(_raw):
         run_check("9", "9a", f"{_season}: raw files present for the explainer", False, _raw)

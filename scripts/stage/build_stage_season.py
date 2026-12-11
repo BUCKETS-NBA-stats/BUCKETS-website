@@ -220,6 +220,50 @@ def carry_forward_columns_from_prev(
     return report
 
 
+PLAYTYPE_COUNTS = ["POSS", "PTS", "FGM", "FGA", "FGMX"]
+
+
+def take_out_play_in(df_pt: pd.DataFrame, df_pt_team: pd.DataFrame, team_games: pd.DataFrame,
+                     raw_dir: str, report: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Take play-in games out of a playoff team's play types where NBA.com counts them (Portland, 2019-20:
+    6 games against 5 in the playoffs). Each of the team's players keeps his playoff minutes / (playoff +
+    play-in minutes) of his plays, points and shots; the team keeps the same share of its own. Rates are
+    unchanged. Teams whose play types show only their playoff games are left as they are.
+    """
+    path = os.path.join(raw_dir, "nba_play_in_minutes.parquet")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Missing {path}. Run scripts/ingest/nba_opponents.py first.")
+    play_in = pd.read_parquet(path)
+    po_games = team_games.groupby("TEAM_ABBREVIATION")["TEAM_GP"].max()
+    pt_games = df_pt_team.groupby("TEAM_ABBREVIATION")["GP"].max()
+    teams = sorted(t for t in pt_games.index
+                   if pt_games[t] > po_games.get(t, pt_games[t]) and t in set(play_in["TEAM"]))
+    if not teams:
+        return df_pt, df_pt_team
+    po_min = team_games.groupby(["PLAYER_ID", "TEAM_ABBREVIATION"])["MIN"].sum()
+    pi_min = play_in.groupby(["PLAYER_ID", "TEAM"])["MIN"].sum()
+    df_pt = df_pt.astype({c: float for c in PLAYTYPE_COUNTS})
+    df_pt_team = df_pt_team.astype({c: float for c in PLAYTYPE_COUNTS})
+    for t in teams:
+        rows = df_pt["TEAM_ABBREVIATION"] == t
+        ids = df_pt.loc[rows, "PLAYER_ID"]
+        po = pd.Series([po_min.get((i, t), 0.0) for i in ids], index=ids.index)
+        pi = pd.Series([pi_min.get((i, t), 0.0) for i in ids], index=ids.index)
+        share = (po / (po + pi)).where(po + pi > 0, 1.0)
+        df_pt.loc[rows, PLAYTYPE_COUNTS] = df_pt.loc[rows, PLAYTYPE_COUNTS].mul(share, axis=0)
+        t_po = po_min.xs(t, level=1).sum()
+        t_pi = pi_min.xs(t, level=1).sum() if t in pi_min.index.get_level_values(1) else 0.0
+        trows = df_pt_team["TEAM_ABBREVIATION"] == t
+        df_pt_team.loc[trows, PLAYTYPE_COUNTS] = df_pt_team.loc[trows, PLAYTYPE_COUNTS] * (t_po / (t_po + t_pi))
+        df_pt_team.loc[trows, "GP"] = po_games[t]
+        po_gp = team_games.groupby(["PLAYER_ID", "TEAM_ABBREVIATION"])["GP"].sum()
+        df_pt.loc[rows, "GP"] = [min(g, po_gp.get((i, t), g)) for i, g in zip(ids, df_pt.loc[rows, "GP"])]
+        if report:
+            print(f"[INFO] Play-type: took {t}'s play-in games out ({t_pi:.0f} of {t_po + t_pi:.0f} minutes)")
+    return df_pt, df_pt_team
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", required=True)
@@ -289,6 +333,7 @@ def main() -> None:
         if not os.path.exists(pth):
             raise FileNotFoundError(f"Missing {pth}. Run playtypes ingest first.")
     team_games = pd.read_parquet(path_games)
+    df_pt_team = pd.read_parquet(path_pt_team)
     # NBA.com's play-type data occasionally files a player under another ID than its box score
     # (Milos Teodosic, 2017-18 and 2018-19): match those by name
     known_ids = set(df_trad[key])
@@ -300,6 +345,29 @@ def main() -> None:
     if remap:
         df_pt = df_pt.assign(**{key: df_pt[key].replace(remap)})
         print(f"[INFO] Play-type: matched {len(remap)} play-type player IDs to box-score IDs by name: {remap}")
+    def seen_filter(rows: pd.DataFrame) -> pd.DataFrame:
+        """Rows listed on an earlier day get the same ID matches as today's (and, in the playoffs, the
+        same play-in treatment)."""
+        rows = rows.assign(**{key: rows[key].replace(remap)}) if remap else rows
+        return playoff_rows(rows) if season_type_slug == "playoffs" else rows
+
+    if season_type_slug == "playoffs":
+        # NBA.com's playoff play types include play-in games (2019-20 and 2020-21): keep the teams that
+        # played a playoff game, and the players in the playoff box score (Zach Collins, 2019-20, played
+        # only Portland's play-in game). The same goes for rows listed on an earlier day.
+        teams = set(team_games["TEAM_ABBREVIATION"])
+        pt_team_listed = df_pt_team
+
+        def playoff_rows(rows: pd.DataFrame, report: bool = False) -> pd.DataFrame:
+            out = ~rows["TEAM_ABBREVIATION"].isin(teams) | ~rows[key].isin(known_ids)
+            if report and out.any():
+                print(f"[INFO] Play-type: dropped {int(out.sum())} play-in rows for "
+                      f"{rows.loc[out, key].nunique()} players")
+            return take_out_play_in(rows[~out], pt_team_listed, team_games, raw_dir, report)[0]
+
+        df_pt = playoff_rows(df_pt, report=True)
+        df_pt_team = take_out_play_in(df_pt.iloc[:0], df_pt_team[df_pt_team["TEAM_ABBREVIATION"].isin(teams)],
+                                      team_games, raw_dir)[1]
     if "FGA" not in team_games.columns:
         raise RuntimeError(f"{path_games} has no box score; rerun scripts/ingest/nba_playtypes.py")
 
@@ -328,8 +396,9 @@ def main() -> None:
     if positions.empty:
         print(f"[WARN] Missing {path_pos}; expected play-type rates use the league rate for everyone")
     staging_dir = os.path.join("assets", "data", "staging")
-    cells = fp.fill_season(df_pt, pd.read_parquet(path_pt_team), team_games, off_poss, positions,
-                           calc_config.fill_config(), season, raw_dir, staging_dir, season_type_slug)
+    cells = fp.fill_season(df_pt, df_pt_team, team_games, off_poss, positions,
+                           calc_config.fill_config(), season, raw_dir, staging_dir, season_type_slug,
+                           seen_filter=seen_filter)
     ensure_dir(staging_dir)
     atomic_write_parquet(cells, os.path.join(staging_dir, f"{season}__{season_type_slug}__playtypes.parquet"))
     df = df.merge(fp.to_wide(cells, df_pt), on=key, how="outer")

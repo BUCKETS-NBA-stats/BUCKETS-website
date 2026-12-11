@@ -77,6 +77,7 @@ Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM C
 | scripts/ingest/nba_pbpstats.py | PBPStats scoring + turnovers |
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
+| scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/calculate/build_season.py | Calculates all metrics → season CSV |
@@ -84,7 +85,8 @@ Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM C
 | scripts/calculate/compute_pct_ast_pts.py | Computes pct_ast_pts_in_pa constant |
 | scripts/build_master.py | Combines all season CSVs into master |
 | scripts/build_player_aliases.py | Builds canonical name mappings |
-| scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler) |
+| scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
+| scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
 | tests/test_end_to_end.py | End-to-end validation suite (1368 checks) |
 

@@ -44,7 +44,8 @@ def load_shot_quality(path: str) -> pd.DataFrame:
 
 
 def shot_quality_estimate(shots: pd.DataFrame, cfg: dict,
-                          shooters_part: pd.Series | None = None) -> tuple[pd.Series, float]:
+                          shooters_part: pd.Series | None = None,
+                          prior: pd.Series | None = None) -> tuple[pd.Series, float]:
     """
     Returns (estimate by passer PLAYER_ID, league value for passers with no assisted makes),
     both in expected points per attempt (before Phase 3a's rescale to PPPA units).
@@ -52,6 +53,9 @@ def shot_quality_estimate(shots: pd.DataFrame, cfg: dict,
     shooters_part: points by passer from passer_shooter_split.split(), the part of his passes' shot
     quality that his shooters created. Taken out of the points on his assisted makes, so the
     estimate keeps only the quality he created.
+
+    prior: by passer, the quality the extra makes are at instead of the league's (the playoffs use
+    each passer's regular-season estimate; a passer with none gets the league's).
     """
     a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
     a = a[~has_dribble_move(a["descriptor"])]
@@ -65,5 +69,6 @@ def shot_quality_estimate(shots: pd.DataFrame, cfg: dict,
     own = g["v"]
     if shooters_part is not None:
         own = own - shooters_part.reindex(g.index).fillna(0.0)
-    est = (own + m * v_lg) / (g["w"] + m * v_lg / x_lg)
+    x0 = pd.Series(x_lg, index=g.index) if prior is None else prior.reindex(g.index).fillna(x_lg)
+    est = (own + m * v_lg) / (g["w"] + m * v_lg / x0)
     return est, float(x_lg)

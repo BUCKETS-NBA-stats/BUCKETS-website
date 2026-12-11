@@ -6,10 +6,12 @@
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
 // Data (all written by scripts/site/build_site_data.py; numbers already rounded to what we show):
-//   BucketsTables.loadCSV(done)                   every season (Player Career, All-time leaders)
-//   BucketsTables.loadIndex(done)                 the seasons, and each player's seasons (menus)
-//   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns
-// Each loader also loads the colour scales (colour-ranges.json) before calling done.
+//   BucketsTables.loadCSV(done, type)             every season (Player Career, All-time leaders)
+//   BucketsTables.loadIndex(done, type)           the seasons, and each player's seasons (menus)
+//   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns,
+//                                                 opts.type the season type
+// type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
+// that type's colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
 //   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition'
 //   t.search(text)                                filter rows (League page search box)
@@ -20,11 +22,22 @@
 	var SUFFIX = { 'per game': '/g', 'per 36 minutes': '/36', 'per 75 possessions': '/75' };
 
 	// Colour scales come from colour-ranges.json: for each CSV column, its 2nd and 98th percentile
-	// over player-seasons with 1,000+ possessions in every season, so a colour means the same thing on
-	// every page and a few extreme seasons don't wash out the rest. Values beyond those get the end
+	// over player-seasons with 1,000+ possessions in every season (300+ for the playoffs, which have
+	// their own scales), so a colour means the same thing on every page and a few extreme seasons don't
+	// wash out the rest. Values beyond those get the end
 	// colour. Worked out by scripts/site/build_site_data.py.
 	var DATA = 'assets/data/';
 	var RANGES = null;
+
+	// Season types. The playoffs' files end in "-playoffs". minPoss: the colour scales' minimum, which
+	// is also the League table's; snapshotPoss: the Player Snapshot menus' minimum, which is also the
+	// Team and Player Career tables' (scripts/site/build_site_data.py). The playoffs' are lower because
+	// a playoff run is a fraction of a season.
+	var TYPES = {
+		regular:  { sfx: '',          label: 'Regular season', minPoss: 1000, snapshotPoss: 600 },
+		playoffs: { sfx: '-playoffs', label: 'Playoffs',       minPoss: 300,  snapshotPoss: 150 }
+	};
+	function typeOf(t) { return t === 'playoffs' ? 'playoffs' : 'regular'; }
 
 	// Off-ball view: show cUSG% for Space, Crash and Partner as well as for off-ball overall.
 	// Off: with it the table is 20 columns and the numbers run into each other on a laptop screen.
@@ -537,8 +550,9 @@
 		if (!cache[file]) cache[file] = Promise.resolve($.getJSON(DATA + file));
 		return cache[file];
 	}
-	function withRanges(p) {
-		return Promise.all([p, fetchJSON('site/colour-ranges.json')]).then(function (res) {
+	function withRanges(p, type) {
+		var file = 'site/colour-ranges' + TYPES[typeOf(type)].sfx + '.json';
+		return Promise.all([p, fetchJSON(file)]).then(function (res) {
 			RANGES = res[1].ranges;
 			return res[0];
 		});
@@ -549,22 +563,23 @@
 	}
 
 	// Every season
-	function loadCSV(done) {
-		withRanges(fetchCSV('league-table-site.csv')).then(ready).then(done);
+	function loadCSV(done, type) {
+		withRanges(fetchCSV('league-table-site' + TYPES[typeOf(type)].sfx + '.csv'), type).then(ready).then(done);
 	}
 
-	// {seasons: [...], players: {player: [his seasons with 600+ possessions]}}
-	function loadIndex(done) {
-		withRanges(fetchJSON('site/index.json')).then(done);
+	// {seasons: [...], players: {player: [his seasons with 600+ possessions (playoffs: 150+)]}}
+	function loadIndex(done, type) {
+		withRanges(fetchJSON('site/index' + TYPES[typeOf(type)].sfx + '.json'), type).then(done);
 	}
 
 	// One season's rows. opts.shotChart: also its shot chart file, with its columns added to the
-	// matching rows (same row order in both files).
+	// matching rows (same row order in both files). opts.type: the season type.
 	function loadSeason(season, done, opts) {
-		var file = 'site/' + encodeURIComponent(season);
+		var type = opts && opts.type;
+		var file = 'site/' + encodeURIComponent(season) + TYPES[typeOf(type)].sfx;
 		var parts = [fetchCSV(file + '.csv')];
 		if (opts && opts.shotChart) parts.push(fetchCSV(file + '-shots.csv'));
-		withRanges(Promise.all(parts)).then(function (res) {
+		withRanges(Promise.all(parts), type).then(function (res) {
 			var rows = res[0];
 			if (res[1] && !rows.shotsAdded) {
 				res[1].forEach(function (sr, i) { if (rows[i] && rows[i].Player === sr.Player) $.extend(rows[i], sr); });
@@ -584,29 +599,42 @@
 		);
 	}
 
+	// The page's season type, from its URL (?type=playoffs)
+	function pageType() { return typeOf(urlParam('type')); }
+
+	// Query parameters with the season type added for the playoffs (the regular season is the default)
+	function withType(params, type) {
+		if (typeOf(type) === 'playoffs') params.type = 'playoffs';
+		return params;
+	}
+
 	// Player Snapshot page for one player-season
-	function snapshotURL(name, season) {
-		return 'snapshot.html?' + $.param({ player: name, season: season });
+	function snapshotURL(name, season, type) {
+		return 'snapshot.html?' + $.param(withType({ player: name, season: season }, type));
 	}
 
 	// A player's name, linked to that player-season's snapshot
-	function playerLink(name, season) {
-		return '<a href="' + snapshotURL(name, season) + '">' + name + '</a>' +
+	function playerLink(name, season, type) {
+		return '<a href="' + snapshotURL(name, season, type) + '">' + name + '</a>' +
 			(window.BucketsEst ? BucketsEst.mark(name, season) : '');
 	}
 
-	function careerURL(name) {
-		return 'player.html?' + $.param({ player: name });
+	function careerURL(name, type) {
+		return 'player.html?' + $.param(withType({ player: name }, type));
 	}
 
-	function teamLink(team, season) {
-		return '<a href="team.html?team=' + encodeURIComponent(team) + '&season=' + encodeURIComponent(season) + '">' + team + '</a>';
+	function teamLink(team, season, type) {
+		return '<a href="team.html?' + $.param(withType({ team: team, season: season }, type)) + '">' + team + '</a>';
 	}
 
 	window.BucketsTables = {
 		create: create,
 		views: VIEWS,
 		urlParam: urlParam,
+		types: TYPES,
+		typeOf: typeOf,
+		pageType: pageType,
+		withType: withType,
 		loadCSV: loadCSV,
 		loadIndex: loadIndex,
 		loadSeason: loadSeason,

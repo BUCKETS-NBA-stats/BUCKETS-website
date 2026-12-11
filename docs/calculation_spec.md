@@ -13,7 +13,7 @@ Every possession is judged against what it would otherwise have been worth. That
 - **Situation difficulty.** What would a typical team score in this kind of possession? For off-ball play types, putbacks and transition, we use the play type's league average. For on-ball plays (ISO, PNRBH, Post-Up, Misc and half-court playmaking), which are interchangeable ways of attacking a set defense, we use one league average across all on-ball plays.
 - **Opportunity cost.** If this player hadn't used the possession, what would his team have done with it instead? On-ball plays answer this with the on-ball volume part (Phase 5): a player who takes more on-ball plays than a random player pushes out his teammates' weakest options, and one who takes fewer leaves plays for the team's best remaining options. Off-ball play types, putbacks and transition answer it with the volume credit (Phases 1 and 4): plays beyond the volume expected for a player's position are partly his own doing, and his share of them is valued against the on-ball average (the on-ball play each one displaced) instead of the play type's average.
 
-All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own PBPStats split), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league. The on-ball volume part is centred so it also nets to zero.
+All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own PBPStats split), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league. The on-ball volume part is centred so it also nets to zero. Padded passing is compared with the league's padded passing (padding adjustment, Phases 3 and 4), so it nets to zero too.
 
 ---
 
@@ -388,7 +388,8 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | TR padded PPPA | `HC padded PPPA * TR_PPP_RATIO` | Stabilized Transition PPPA, used for transition playmaking rPC (Phase 4) | 3b |
 | ↓ | **OB_AVG_PPP, OB_TOV_RATE and OB_NET_PPP computed here (Computed parameters)** | | |
 | xTOV | `est HC playmaking plays (final) * OB_TOV_RATE` | Expected turnovers | 3b |
-| HC Playmaking PAB | `HC padded PPPA * est HC playmaking plays (final) + CTG_TOV_PENALTY * HC Playmaking TOVs - est HC playmaking plays (final) * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV` | HC playmaking points above the on-ball average. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty | 3b |
+| HC padding adjustment | `est HC playmaking plays (final) * SUM(HC padded PPPA * est HC playmaking plays (final) - Est. HC playmaking points) / SUM(est HC playmaking plays (final))` | The league's net gain from padding, per half-court passing play. We pull each passer toward the target, and the pulls don't cancel: passers with few passes, pulled most, are mostly below the target | 3b |
+| HC Playmaking PAB | `HC padded PPPA * est HC playmaking plays (final) + CTG_TOV_PENALTY * HC Playmaking TOVs - est HC playmaking plays (final) * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV - HC padding adjustment` | HC playmaking points above the on-ball average, with padded passing compared with the league's padded passing. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty | 3b |
 | HC Playmaking PAB/G | `HC Playmaking PAB / GP` | | 3b |
 
 **Outputs used downstream:** Playmaking Plays ex TOV, Total playmaking plays, est HC playmaking plays (final), est Transition playmaking plays (final), Est. Transition playmaking points, Est. HC playmaking points, HC Playmaking PAB, HC Playmaking PAB/G, OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
@@ -410,6 +411,7 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Playmaking Plays | `[from Phase 3: est Transition playmaking plays (final)]` | |
 | Playmaking Points | `[from Phase 3: Est. Transition playmaking points]` | Actual; used for PC and the league transition average |
 | Padded playmaking points | `Playmaking Plays * TR padded PPPA` | Used for rPC, as half-court playmaking uses HC padded PPPA |
+| Padding adjustment | `Playmaking Plays * SUM(Padded playmaking points - Playmaking Points) / SUM(Playmaking Plays)` | The league's net gain from padding, per transition passing play, as in the half court |
 | Playmaking TOVs | `TOV Total - Scoring TOVs` | Transition playmaking turnovers |
 | Transition PC | `Playmaking Points + PTS` | Total points created |
 | Transition Total Plays | `Scoring Plays + Playmaking Plays` | All transition plays |
@@ -424,7 +426,7 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Volume credit | `Extra * (lg_tr_avg_ppp + CTG_TOV_PENALTY * lg_tr_tov_rate - OB_NET_PPP)` | Reported; already inside the baseline |
 | Baseline PPP | `PC baseline / Transition Total Plays` (`lg_tr_avg_ppp` when there are no plays) | Same formula as the off-ball play types |
 | baseline xTOV penalty | `xTOV * CTG_TOV_PENALTY` | |
-| PC baseline w/ xTOV | `PC baseline + baseline xTOV penalty + shot quality from passers` (the last from XFG_FIRST_SEASON on, Phase 3) | |
+| PC baseline w/ xTOV | `PC baseline + baseline xTOV penalty + shot quality from passers + Padding adjustment` (shot quality from XFG_FIRST_SEASON on, Phase 3) | |
 | Relative relative points created | `PC w/ TOV penalty - PC baseline w/ xTOV` | Value added |
 | rPC/g | `Relative relative points created / GP` | Checksum input |
 
@@ -439,7 +441,7 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Scoring relative points created | `Scoring PC w/ TOV penalty - Scoring PC baseline w/ xTOV` | → Final output |
 | Scoring rPC/g | `Scoring relative points created / GP` | Checksum input |
 | Playmaking PC w/ TOV penalty | `Padded playmaking points + CTG_TOV_PENALTY * Playmaking TOVs` | |
-| Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs` | |
+| Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs + Padding adjustment` | |
 | Playmaking relative points created | `Playmaking PC w/ TOV penalty - Playmaking PC baseline w/ xTOV` | → Final output |
 | Playmaking rPC/g | `Playmaking relative points created / GP` | Checksum input |
 | Checksum | `Playmaking rPC/g + Scoring rPC/g - rPC/g` | Should be ≈ 0 |

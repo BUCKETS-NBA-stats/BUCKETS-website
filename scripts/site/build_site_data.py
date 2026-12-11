@@ -6,19 +6,20 @@ is rounded to the digits the tables show (build_site_csv.py), so the pages only 
 
     python scripts/site/build_site_data.py
 
-Writes:
+Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoffs"):
     assets/data/league-table-site.csv     every season, one row per player-season (Player Career and
                                           All-time leaders, which show seasons from every year)
     assets/data/site/{season}.csv         one season of the same (League, Team, Player Snapshot)
     assets/data/site/{season}-shots.csv   one season of the shot chart file (Player Snapshot)
     assets/data/site/index.json           {"seasons": [...], "players": {player: [seasons]}}: the seasons,
-                                          and each player's seasons with SNAPSHOT_MIN_POSS+ possessions
-                                          (the Player Snapshot's menus)
+                                          and each player's seasons with the type's snapshot minimum of
+                                          possessions (the Player Snapshot's menus)
     assets/data/site/colour-ranges.json   {"min_poss": .., "trim": .., "ranges": {column: [lo, hi]}}: each
-                                          column's colour scale, from player-seasons with COLOUR_MIN_POSS+
-                                          possessions across all seasons, from its TRIM to its 1 - TRIM
-                                          percentile (rounded values, as the page shows them). Columns where
-                                          lo == hi have none.
+                                          column's colour scale, from player-seasons with the type's colour
+                                          minimum of possessions across all seasons, from its TRIM to its
+                                          1 - TRIM percentile (rounded values, as the page shows them).
+                                          Columns where lo == hi have none.
+e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
 """
 
 import argparse
@@ -34,9 +35,14 @@ from build_site_csv import round_frame  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEYS = ["Player", "Year", "Season type", "Tm"]
-COLOUR_MIN_POSS = 1000      # same player-seasons as the League and All-time leaders tables
 COLOUR_TRIM = 0.02          # a few extreme seasons don't wash out the rest
-SNAPSHOT_MIN_POSS = 600     # same seasons as the Player Career page
+# Season type in the CSVs -> file suffix, colour minimum (the League table's default too) and snapshot
+# minimum (the Player Career page's too). The playoffs' minimums come from docs/playoffs_plan.md: below
+# 150 possessions a player's playoff numbers bear no relation to his regular season.
+SEASON_TYPES = {
+    "RS":       {"suffix": "",          "colour_min_poss": 1000, "snapshot_min_poss": 600},
+    "Playoffs": {"suffix": "-playoffs", "colour_min_poss": 300,  "snapshot_min_poss": 150},
+}
 
 
 def read_full(path: str) -> pd.DataFrame:
@@ -44,10 +50,10 @@ def read_full(path: str) -> pd.DataFrame:
                        dtype={k: str for k in KEYS}, float_precision="round_trip")
 
 
-def colour_ranges(frames: list[pd.DataFrame], poss: pd.Series) -> dict[str, list[float]]:
-    """Each numeric column's colour scale over rows with COLOUR_MIN_POSS+ possessions. Picks the values
-    at round(q * (n - 1)) in the sorted list, halves rounded up like the page's Math.round."""
-    ok = poss >= COLOUR_MIN_POSS
+def colour_ranges(frames: list[pd.DataFrame], poss: pd.Series, min_poss: float) -> dict[str, list[float]]:
+    """Each numeric column's colour scale over rows with min_poss+ possessions. Picks the values at
+    round(q * (n - 1)) in the sorted list, halves rounded up like the page's Math.round."""
+    ok = poss >= min_poss
     out = {}
     for df in frames:
         for col in df.columns:
@@ -101,28 +107,41 @@ def main() -> int:
         print("[ERROR] The shot chart file's rows don't match the master's")
         return 1
 
-    write_csv(master, os.path.join(out_dir, "league-table-site.csv"))
-    seasons = sorted(master["Year"].str.strip().unique())
+    kinds = master["Season type"].str.strip()
+    unknown = sorted(set(kinds) - set(SEASON_TYPES))
+    if unknown:
+        print(f"[ERROR] Season types with no site files: {unknown}")
+        return 1
     site_dir = os.path.join(out_dir, "site")
-    for season in seasons:
-        rows = master["Year"].str.strip() == season
-        write_csv(master[rows], os.path.join(site_dir, f"{season}.csv"))
-        write_csv(shots[rows], os.path.join(site_dir, f"{season}-shots.csv"))
-
-    snap = master[master["Possessions"] >= SNAPSHOT_MIN_POSS]
-    players = {name: sorted(g["Year"].str.strip().unique()) for name, g in snap.groupby("Player")}
-    write_json({"seasons": seasons, "players": dict(sorted(players.items()))}, os.path.join(site_dir, "index.json"))
-
-    ranges = colour_ranges([master, shots], master["Possessions"])
-    write_json({"min_poss": COLOUR_MIN_POSS, "trim": COLOUR_TRIM, "ranges": ranges},
-               os.path.join(site_dir, "colour-ranges.json"))
-
     size = lambda f: os.path.getsize(os.path.join(site_dir, f)) / 1e6
-    last = seasons[-1]
-    print(f"[OK]   Written: league-table-site.csv ({os.path.getsize(os.path.join(out_dir, 'league-table-site.csv')) / 1e6:.1f} MB), "
-          f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots), "
-          f"index.json ({len(players)} players, {size('index.json') * 1e3:.0f} KB), "
-          f"colour-ranges.json ({len(ranges)} columns, {size('colour-ranges.json') * 1e3:.0f} KB)")
+    for kind, st in SEASON_TYPES.items():
+        sfx = st["suffix"]
+        of_kind = (kinds == kind).to_numpy()
+        m, sh = master[of_kind], shots[of_kind]
+        if not len(m):
+            continue
+        write_csv(m, os.path.join(out_dir, f"league-table-site{sfx}.csv"))
+        seasons = sorted(m["Year"].str.strip().unique())
+        for season in seasons:
+            rows = (m["Year"].str.strip() == season).to_numpy()
+            write_csv(m[rows], os.path.join(site_dir, f"{season}{sfx}.csv"))
+            write_csv(sh[rows], os.path.join(site_dir, f"{season}{sfx}-shots.csv"))
+
+        snap = m[m["Possessions"] >= st["snapshot_min_poss"]]
+        players = {name: sorted(g["Year"].str.strip().unique()) for name, g in snap.groupby("Player")}
+        write_json({"seasons": seasons, "players": dict(sorted(players.items()))},
+                   os.path.join(site_dir, f"index{sfx}.json"))
+
+        ranges = colour_ranges([m, sh], m["Possessions"], st["colour_min_poss"])
+        write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
+                   os.path.join(site_dir, f"colour-ranges{sfx}.json"))
+
+        last = seasons[-1] + sfx
+        print(f"[OK]   Written ({kind}): league-table-site{sfx}.csv "
+              f"({os.path.getsize(os.path.join(out_dir, f'league-table-site{sfx}.csv')) / 1e6:.1f} MB), "
+              f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots), "
+              f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
+              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)")
     return 0
 
 

@@ -47,6 +47,85 @@ MIN_PLAYS_RORTG = 5.0
 MIN_SHOTS = 5.0
 
 
+# ── Playoffs (docs/playoffs_plan.md) ──────────────────────────────────────────
+# A playoff year reuses some of the same season's regular-season values, per player, which the
+# regular-season build writes to staging: his split of turnovers, his share of assisted points within
+# one dribble, his padded PPPA, his shot-quality estimate and his passer and shooter parts of shot
+# quality, plus the season's LG_AVG_PPPA, TR_PPP_RATIO and league shot quality.
+
+def team_played_for(raw_dir: str) -> pd.Series:
+    """
+    The team each player played for, by PLAYER_ID: his latest team (the one he joined last) in NBA.com's
+    game log (nba_player_team_games.parquet). NBA.com's season totals can give a team he joined after
+    the season (Desmond Bane, 2024-25: Orlando, though he played every game for Memphis).
+    """
+    g = pd.read_parquet(os.path.join(raw_dir, "nba_player_team_games.parquet"))
+    g = g[g["GP"] > 0].sort_values(["PLAYER_ID", "FIRST_GAME_DATE", "GP"])
+    return g.drop_duplicates("PLAYER_ID", keep="last").set_index("PLAYER_ID")["TEAM_ABBREVIATION"]
+
+
+def rates_path(season: str) -> str:
+    return os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular__rates.parquet")
+
+
+def write_regular_rates(season: str, df: pd.DataFrame, pt3a: pd.DataFrame, agg3a: dict, tr_agg: dict,
+                        shot_q: tuple[pd.Series, float] | None, sq_split: dict | None) -> str:
+    """Per-player regular-season values the same season's playoffs reuse (one row per PLAYER_ID)."""
+    st = df.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+    pid = st["PLAYER_ID"].astype("int64")
+    out = pd.DataFrame({"PLAYER_ID": pid.to_numpy(),
+                        "scoring_share_of_tov": st["ScoringShareOfTOV"].to_numpy()})
+    p3 = pt3a.assign(PLAYER_ID=pt3a["PLAYER_ID"].astype("int64")).set_index("PLAYER_ID")
+    out["ast_pts_share"] = out["PLAYER_ID"].map(p3["ast_pts_share"])
+    out["pppa_padded"] = out["PLAYER_ID"].map(p3["pppa_padded"].where(p3["playmaking_plays_ex_tov"] > 0))
+    out["sq_estimate"] = out["PLAYER_ID"].map(shot_q[0]) if shot_q is not None else np.nan
+    out["passer_part"] = out["PLAYER_ID"].map(sq_split["passer_part"]) if sq_split is not None else np.nan
+    out["shooter_part"] = out["PLAYER_ID"].map(sq_split["shooter_part"]) if sq_split is not None else np.nan
+    out["LG_AVG_PPPA"] = agg3a["LG_AVG_PPPA"]
+    out["TR_PPP_RATIO"] = tr_agg["TR_PPP_RATIO"]
+    out["SQ_LEAGUE"] = shot_q[1] if shot_q is not None else np.nan
+    path = rates_path(season)
+    tmp = path + ".tmp"
+    out.to_parquet(tmp, index=False)
+    os.replace(tmp, path)
+    return path
+
+
+def load_regular_rates(season: str) -> pd.DataFrame:
+    path = rates_path(season)
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Missing {path}. Build the regular season before its playoffs.")
+    return pd.read_parquet(path).set_index("PLAYER_ID")
+
+
+def opponent_factor(raw_dir: str) -> pd.Series:
+    """
+    Each player's opponents' regular-season defence, by PLAYER_ID: the average over his playoff games of
+    the opponent's points allowed per 100 possessions / the league's, weighted by his minutes
+    (scripts/ingest/nba_opponents.py). Above 1: weaker defences than average.
+    """
+    opp = pd.read_parquet(os.path.join(raw_dir, "nba_player_opponents.parquet"))
+    d = pd.read_parquet(os.path.join(raw_dir, "nba_opponent_defense.parquet")).set_index("TEAM")
+    lg = (d["DEF_RATING"] * d["POSS"]).sum() / d["POSS"].sum()
+    opp = opp[opp["MIN"] > 0]
+    f = opp["OPP"].map(d["DEF_RATING"] / lg)
+    return (f * opp["MIN"]).groupby(opp["PLAYER_ID"]).sum() / opp["MIN"].groupby(opp["PLAYER_ID"]).sum()
+
+
+def opp_scale(ids: pd.Series, plays: pd.Series, cfg: dict) -> np.ndarray:
+    """
+    Opponent adjustment for one category's baseline (playoffs only; 1 otherwise): each player's opponent
+    factor, scaled so its play-weighted average over the category is 1. The adjustment moves players
+    against each other and leaves the category's league total, which nets to zero, unchanged.
+    """
+    f_all = cfg.get("OPP_FACTOR")
+    if f_all is None:
+        return np.ones(len(ids))
+    f = ids.astype("int64").map(f_all).fillna(1.0).to_numpy(float)
+    w = plays.fillna(0.0).clip(lower=0.0).to_numpy(float)
+    return f * (w.sum() / (w * f).sum()) if (w * f).sum() > 0 else f
+
+
 # ── ScoringShareOfTOV ─────────────────────────────────────────────────────────
 
 def compute_scoring_share_of_tov(df: pd.DataFrame) -> pd.DataFrame:
@@ -246,6 +325,7 @@ def phase1b_playtype(
     else:
         baseline_pts = n * ob["OB_AVG_PPP"]
         df["xTOVs"]  = n * ob["OB_TOV_RATE"]
+    baseline_pts = baseline_pts * opp_scale(df["PLAYER_ID"], n, cfg)   # playoffs: his opponents
 
     df["sq_adj"] = 0.0
     if sq_adj is not None:
@@ -456,6 +536,10 @@ def phase3a_passing(
 
     # His assisted points within one dribble, to match potential assists
     base["ast_pts_share"] = ast_pts_within_dribble(df_stg, cfg).reindex(base.index).fillna(cfg["PCT_AST_PTS_IN_PA"])
+    rs = cfg.get("RS_RATES")
+    if rs is not None:   # playoffs: his regular-season share, used as it is
+        base["ast_pts_share"] = (base.index.to_series().astype("int64").map(rs["ast_pts_share"])
+                                 .fillna(base["ast_pts_share"]).to_numpy())
     base["playmaking_pts"] = (
         passing["nba_pass__AST_PTS_CREATED"] * base["ast_pts_share"]
         + base["ft_assist"] * cfg["LG_AVG_PP_FT_AST"]
@@ -541,7 +625,17 @@ def phase3a_passing(
     # Padding target: the league average, or from XFG_FIRST_SEASON on the passer's shot-quality
     # estimate, rescaled so its play-weighted league average equals LG_AVG_PPPA.
     plays, pts = base["playmaking_plays_ex_tov"], base["playmaking_pts"]
-    if shot_quality is None:
+    if shot_quality is None and rs is not None:
+        # Playoffs: his regular-season padded PPPA (the league's where he has none) for his opponents,
+        # rescaled so its play-weighted average equals the playoffs' LG_AVG_PPPA. Playoff passers are
+        # better than the league's average passer, so without the rescale padding would lift them all.
+        ids = base.index.to_series().astype("int64")
+        x = ids.map(rs["pppa_padded"]).fillna(rs["LG_AVG_PPPA"].iloc[0]).to_numpy() * opp_scale(ids, plays, cfg)
+        x = pd.Series(x, index=base.index)
+        has = plays > 0
+        base["pppa_target"] = x * (lg_avg_pppa * plays[has].sum() / (x[has] * plays[has]).sum())
+        padding = cfg["PADDING_VOLUME"]
+    elif shot_quality is None:
         base["pppa_target"] = lg_avg_pppa
         padding = cfg["PADDING_VOLUME"]
     else:
@@ -667,20 +761,29 @@ def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
     (its denominator includes them), so it applies to every HC playmaking play.
 
         xtov              = est_hc_pm_plays_final * OB_TOV_RATE
+        padding_adj       = plays * SUM(hc_padded_pppa * plays - est_hc_pm_pts) / SUM(plays)
         hc_playmaking_pab = hc_padded_pppa * plays + CTG_TOV_PENALTY * hc_playmaking_tovs
-                            - plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov
+                            - plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov - padding_adj
 
-    Returns pt3b with added columns xtov, hc_playmaking_pab.
+    Padded passing is compared with the league's padded passing: we pull each passer toward the target,
+    and those pulls don't cancel across the league (passers with few passes, pulled most, are
+    mostly below the target). padding_adj takes the league's net gain from padding back off every
+    half-court passing play, so the On-ball category nets to zero.
+
+    Returns pt3b with added columns xtov, padding_adj, hc_playmaking_pab.
     """
     df = pt3b.copy()
     pen = cfg["CTG_TOV_PENALTY"]
     hc_f = df["est_hc_pm_plays_final"]
     df["xtov"] = hc_f * ob["OB_TOV_RATE"]
+    gain = (df["hc_padded_pppa"] * hc_f - df["est_hc_pm_pts"]).sum()
+    df["padding_adj"] = hc_f * (gain / hc_f.sum()) if hc_f.sum() > 0 else 0.0
     df["hc_playmaking_pab"] = (
         df["hc_padded_pppa"] * hc_f
         + pen * df["hc_playmaking_tovs"]
-        - hc_f * ob["OB_AVG_PPP"]
+        - hc_f * ob["OB_AVG_PPP"] * opp_scale(df["PLAYER_ID"], hc_f, cfg)   # playoffs: his opponents
         - pen * df["xtov"]
+        - df["padding_adj"]
     )
     return df
 
@@ -704,8 +807,11 @@ def phase4_transition(
     scoring/playmaking decomposition.
 
     Playmaking points created (PC) are his actual transition playmaking points. His playmaking rPC
-    uses his padded transition PPPA instead (tr_padded_pppa, the same padding as the half court):
+    uses his padded transition PPPA instead (tr_padded_pppa, the same padding as the half court),
+    compared with the league's padded transition passing as in the half court (hc_playmaking_pab):
         playmaking_pts_padded = playmaking_plays * tr_padded_pppa
+        padding_adj           = playmaking_plays * SUM(playmaking_pts_padded - playmaking_pts)
+                                                 / SUM(playmaking_plays)
 
     Transition plays are scoring plays + playmaking plays. The league transition average and
     turnover rate are over those plays (rows with an NBA.com transition row), from actual points:
@@ -719,7 +825,8 @@ def phase4_transition(
         xtov         = (n - extra) * lg_tr_tov_rate + extra * OB_TOV_RATE
     Baseline points and expected TOVs are split between scoring and playmaking by their plays.
     From XFG_FIRST_SEASON on, the scoring baseline also adds sq_adj: the quality of the transition
-    shots his passers set up for him (passer_shooter_split.py).
+    shots his passers set up for him (passer_shooter_split.py). The playmaking baseline also adds
+    padding_adj, so the category nets to zero.
 
     Args:
         pt2:      Phase 2 per-player Transition DataFrame.
@@ -739,7 +846,7 @@ def phase4_transition(
             tov_penalty_val, prf_w_tov,
             lg_tr_avg_ppp, lg_tr_tov_rate, expected_plays, volume_credit,
             xtov, x_playmaking_tovs, baseline_ppp,
-            prf_baseline, baseline_xtov_penalty, prf_baseline_w_xtov,
+            prf_baseline, padding_adj, baseline_xtov_penalty, prf_baseline_w_xtov,
             points_created,
             scoring_prf_w_tov, x_scoring_tovs, scoring_prf_baseline_w_xtov,
             scoring_points_created,
@@ -786,7 +893,7 @@ def phase4_transition(
     n = df["total_plays"]
     df["expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
     extra = share * (n - df["expected_plays"])
-    df["prf_baseline"]  = (n - extra) * tr_avg  + extra * ob["OB_AVG_PPP"]
+    df["prf_baseline"]  = ((n - extra) * tr_avg  + extra * ob["OB_AVG_PPP"]) * opp_scale(df["PLAYER_ID"], n, cfg)
     df["xtov"]          = (n - extra) * tr_rate + extra * ob["OB_TOV_RATE"]
     df["volume_credit"] = extra * ((tr_avg + pen * tr_rate) - ob["OB_NET_PPP"])
     df["baseline_ppp"]  = (df["prf_baseline"] / n.where(n > 0)).fillna(tr_avg)
@@ -797,8 +904,12 @@ def phase4_transition(
         pid = df["PLAYER_ID"].astype("int64")
         first = ~pid.duplicated()
         df.loc[first, "sq_adj"] = pid[first].map(sq_adj).fillna(0.0).to_numpy()
+    pm_plays = df["playmaking_plays"]
+    gain = (df["playmaking_pts_padded"] - df["playmaking_pts"]).sum()
+    df["padding_adj"] = pm_plays * (gain / pm_plays.sum()) if pm_plays.sum() > 0 else 0.0
     df["baseline_xtov_penalty"] = df["xtov"] * pen
-    df["prf_baseline_w_xtov"]   = df["prf_baseline"] + df["baseline_xtov_penalty"] + df["sq_adj"]
+    df["prf_baseline_w_xtov"]   = (df["prf_baseline"] + df["baseline_xtov_penalty"] + df["sq_adj"]
+                                   + df["padding_adj"])
     df["points_created"]        = df["prf_w_tov"] - df["prf_baseline_w_xtov"]
 
     # Baseline and expected TOVs split between scoring and playmaking by their plays
@@ -815,7 +926,8 @@ def phase4_transition(
 
     # ── Playmaking decomposition ──────────────────────────────────────────────
     df["playmaking_prf_w_tov"]          = df["playmaking_pts_padded"] + pen * df["playmaking_tovs"]
-    df["playmaking_prf_baseline_w_xtov"] = df["prf_baseline"] * (1 - sc_share) + pen * df["x_playmaking_tovs"]
+    df["playmaking_prf_baseline_w_xtov"] = (df["prf_baseline"] * (1 - sc_share) + pen * df["x_playmaking_tovs"]
+                                            + df["padding_adj"])
     df["playmaking_points_created"] = df["playmaking_prf_w_tov"] - df["playmaking_prf_baseline_w_xtov"]
 
     return df
@@ -1424,8 +1536,9 @@ def main() -> int:
                                 f"{season}__{season_type_slug}.parquet")
     ctg_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                             season, season_type_slug, "ctg_league_averages.json")
+    # The playoffs use the regular season's share of assisted points within one dribble
     pct_ast_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
-                                season, season_type_slug, "pct_ast_pts_in_pa.json")
+                                season, "regular", "pct_ast_pts_in_pa.json")
     pos_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                             season, season_type_slug, "bbref_positions.parquet")
     sq_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
@@ -1446,6 +1559,12 @@ def main() -> int:
     print(f"[INFO] Loading staging: {staging_path}")
     df = pd.read_parquet(staging_path)
     print(f"[INFO] Staging shape: {df.shape[0]} rows × {df.shape[1]} cols")
+    team = team_played_for(os.path.join(REPO_ROOT, "assets", "data", "raw", season, season_type_slug))
+    pid = df["PLAYER_ID"].astype("Int64")
+    moved = pid.map(team).notna() & (pid.map(team) != df["nba_trad__TEAM_ABBREVIATION"])
+    df["nba_trad__TEAM_ABBREVIATION"] = pid.map(team).fillna(df["nba_trad__TEAM_ABBREVIATION"])
+    if moved.any():
+        print(f"[INFO] Team from the game log for {int(moved.sum())} players whose season totals give another team")
 
     import json as _json
     with open(pct_ast_path, encoding="utf-8") as _f:
@@ -1455,11 +1574,23 @@ def main() -> int:
     cfg = build_config(ctg_path)
     cfg["PCT_AST_PTS_IN_PA"] = pct_ast_pts_in_pa
     cfg["SEASON"] = season
+    playoffs = season_type_slug == "playoffs"
+    rs_rates = None
+    if playoffs:
+        rs_rates = load_regular_rates(season)
+        cfg["RS_RATES"] = rs_rates
+        cfg["OPP_FACTOR"] = opponent_factor(os.path.join(REPO_ROOT, "assets", "data", "raw", season, "playoffs"))
+        of = cfg["OPP_FACTOR"]
+        print(f"[INFO] Playoffs: regular-season rates for {len(rs_rates)} players; opponent factor "
+              f"{of.min():.3f} to {of.max():.3f} ({len(of)} players)")
     print(f"[INFO] CTG_HC_PPP={cfg['CTG_HC_PPP']:.4f}  CTG_TOV_PENALTY={cfg['CTG_TOV_PENALTY']:.4f}")
     print(f"[INFO] PCT_AST_PTS_IN_PA={cfg['PCT_AST_PTS_IN_PA']:.4f}")
 
     # ScoringShareOfTOV
     df = compute_scoring_share_of_tov(df)
+    if playoffs:   # his regular-season split of turnovers (his playoff split where he has none)
+        df["ScoringShareOfTOV"] = (df["PLAYER_ID"].astype("int64").map(rs_rates["scoring_share_of_tov"])
+                                   .fillna(df["ScoringShareOfTOV"]))
 
     # Phase 1a
     print("[INFO] Running Phase 1a...")
@@ -1474,6 +1605,8 @@ def main() -> int:
     # Phase 2
     print("[INFO] Running Phase 2 (Transition)...")
     pt2, tr_agg = phase2_transition(df, cfg)
+    if playoffs:   # how much a transition pass is worth relative to a half-court pass: regular season
+        tr_agg["TR_PPP_RATIO"] = float(rs_rates["TR_PPP_RATIO"].iloc[0])
     print(f"[OK]   Transition: {len(pt2)} players")
     print(f"[OK]   TR_AVG_PPP={tr_agg['TR_AVG_PPP']:.4f} (pts/poss)  "
           f"TR_PPP_RATIO={tr_agg['TR_PPP_RATIO']:.4f}")
@@ -1485,15 +1618,22 @@ def main() -> int:
     sq_split = None
     if season >= cfg["XFG_FIRST_SEASON"]:
         shots = sq.load_shot_quality(sq_path)
-        sq_split = pss.split(shots, cfg)
+        parts = None
+        if playoffs:   # each player's regular-season passer and shooter parts, not refitted
+            parts = (rs_rates["passer_part"].dropna(), rs_rates["shooter_part"].dropna())
+        sq_split = pss.split(shots, cfg, parts=parts)
         si = sq_split["info"]
         print(f"[OK]   Passer/shooter split of shot quality: {si['makes']} assisted makes; "
               f"SD {si['sd_from_passers']:.2f} pts from passers per shooter, "
               f"{si['sd_shooters_part']:.2f} pts from shooters per passer")
-        shot_q = sq.shot_quality_estimate(shots, cfg, shooters_part=sq_split["shooters_part"])
+        shot_q = sq.shot_quality_estimate(
+            shots, cfg, shooters_part=sq_split["shooters_part"],
+            prior=rs_rates["sq_estimate"].dropna() if playoffs else None)   # playoffs: from his regular season
         print(f"[OK]   Shot quality estimates for {len(shot_q[0])} passers "
               f"(padding {cfg['XFG_PADDING_VOLUME']} plays toward each passer's estimate)")
     pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg, shot_quality=shot_q)
+    if not playoffs:
+        print(f"[OK]   Written: {write_regular_rates(season, df, pt3a, agg3a, tr_agg, shot_q, sq_split)}")
     print(f"[OK]   Phase 3a: {len(pt3a)} players")
     print(f"[OK]   LG_AVG_PPPA            = {agg3a['LG_AVG_PPPA']:.4f}")
     print("[OK] Phase 3a complete.")
@@ -1589,7 +1729,7 @@ def main() -> int:
         out_path = args.output
     else:
         season_year = season.split("-")[1]  # "2024-25" → "25"
-        out_filename = f"league-table-20{season_year}.csv"
+        out_filename = f"league-table-20{season_year}{'-playoffs' if playoffs else ''}.csv"
         out_path = os.path.join(REPO_ROOT, "assets", "data", "season", out_filename)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     # Multiply percentage columns by 100 for website display (e.g. 0.643 → 64.3)
@@ -1621,7 +1761,8 @@ def main() -> int:
         if col.endswith("%"):
             chart_df[col] = chart_df[col] * 100
     chart_path = args.shot_chart_output or os.path.join(
-        REPO_ROOT, "assets", "data", "shot-chart", f"shot-chart-20{season.split('-')[1]}.csv")
+        REPO_ROOT, "assets", "data", "shot-chart",
+        f"shot-chart-20{season.split('-')[1]}{'-playoffs' if season_type_slug == 'playoffs' else ''}.csv")
     os.makedirs(os.path.dirname(chart_path), exist_ok=True)
     chart_df.to_csv(chart_path, index=False)
     print(f"[OK]   Written: {chart_path} ({len(chart_df.columns)} columns)")

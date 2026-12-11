@@ -154,7 +154,8 @@ def main() -> int:
         print(f"[OK] Fetched play type [{play_type}]: {df.shape[0]} rows")
 
     df_all = pd.concat(frames, ignore_index=True)
-    validate_playtypes_df(df_all, "nba_playtypes")
+    # Playoffs from 2023-24 on list only players with 10+ plays: about 500 rows
+    validate_playtypes_df(df_all, "nba_playtypes", min_rows=500 if season_type == "Regular Season" else 300)
 
     out_path = os.path.join(out_dir, "nba_playtypes.parquet")
     atomic_write_parquet(df_all, out_path)

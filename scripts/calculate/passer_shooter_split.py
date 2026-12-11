@@ -82,8 +82,12 @@ def _ridge(a: pd.DataFrame, lam: float) -> tuple[pd.Series, pd.Series]:
     return pd.Series(coef[:k], index=P.categories), pd.Series(coef[k:], index=S.categories)
 
 
-def split(shots: pd.DataFrame, cfg: dict) -> dict:
-    """Returns {"from_passers": DataFrame (shooter x COLUMNS), "shooters_part": Series (passer), "info": dict}."""
+def split(shots: pd.DataFrame, cfg: dict, parts: tuple[pd.Series, pd.Series] | None = None) -> dict:
+    """Returns {"from_passers": DataFrame (shooter x COLUMNS), "shooters_part": Series (passer),
+    "passer_part": Series, "shooter_part": Series (each player's fitted part, before centring), "info": dict}.
+
+    parts: (passer part, shooter part) by PLAYER_ID to use instead of fitting, for the playoffs (the
+    same season's regular-season parts; a player with none gets 0, the league average)."""
     a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
     a["kind"] = pass_kind(a, cfg)
     a = a[a["kind"].notna()].copy()
@@ -96,7 +100,12 @@ def split(shots: pd.DataFrame, cfg: dict) -> dict:
     a["y"] = a["v"] * q - a["kind"].map(lg["v"] / lg["w"])
 
     lam = cfg["XFG_PRIOR_MAKES"] * a["w"].mean()
-    pe, se = _ridge(a, lam)
+    if parts is None:
+        pe, se = _ridge(a, lam)
+    else:
+        pe, se = parts
+        pe = pe.reindex(a["passer"].unique()).fillna(0.0)
+        se = se.reindex(a["shooter"].unique()).fillna(0.0)
     a["pp"] = a["passer"].map(pe)
     a["sp"] = a["shooter"].map(se)
     for c in ("pp", "sp"):                    # each part nets to zero within each kind
@@ -109,6 +118,7 @@ def split(shots: pd.DataFrame, cfg: dict) -> dict:
     from_passers = from_passers.reindex(columns=list(COLUMNS), fill_value=0.0)
     shooters_part = a.groupby("passer")["wsp"].sum()
     return {"from_passers": from_passers, "shooters_part": shooters_part,
+            "passer_part": pe, "shooter_part": se,
             "info": {"makes": len(a), "lambda": lam,
                      "sd_from_passers": float((a["wpp"].groupby(a["shooter"]).sum()).std()),
                      "sd_shooters_part": float(shooters_part.std())}}

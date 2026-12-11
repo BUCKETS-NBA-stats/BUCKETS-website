@@ -26,7 +26,9 @@ Steps, per season:
       they come off each player's box-score points and free throws first.
 
 Each player's expected plays use only this season and earlier ones: previous seasons' filled
-tables ({season}__{type}__playtypes.parquet in staging), so seasons are built in order.
+tables ({season}__{type}__playtypes.parquet in staging), so seasons are built in order. A playoff
+year uses the same season's regular-season table instead (docs/playoffs_plan.md), so the regular
+season is staged first.
 """
 
 import os
@@ -100,7 +102,14 @@ def shot_tags(path: str, season: str) -> pd.DataFrame:
 
 def history(staging_dir: str, season: str, slug: str, n_seasons: dict, weights: tuple) -> pd.DataFrame:
     """Previous seasons' plays and possessions per PLAYER_ID x PLAY_TYPE, weighted by season (most
-    recent first), using n_seasons[slug] earlier seasons for each play type."""
+    recent first), using n_seasons[slug] earlier seasons for each play type. For the playoffs
+    (slug "playoffs"): the same season's regular-season table, every play type."""
+    if slug == "playoffs":
+        p = os.path.join(staging_dir, f"{season}__regular__playtypes.parquet")
+        if not os.path.exists(p):
+            raise FileNotFoundError(f"{p} (stage the regular season before its playoffs)")
+        h = pd.read_parquet(p, columns=["PLAYER_ID", "PLAY_TYPE", "POSS", "OFF_POSS"])
+        return h.groupby(["PLAYER_ID", "PLAY_TYPE"], as_index=False)[["POSS", "OFF_POSS"]].sum()
     y = int(season[:4])
     parts = []
     for i, w in enumerate(weights, start=1):
@@ -216,7 +225,7 @@ def fill_team(cells: pd.DataFrame, row_t: pd.DataFrame, col_t: pd.DataFrame) -> 
 
 def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.DataFrame,
                 off_poss: pd.Series, positions: pd.Series, cfg: dict, season: str, raw_dir: str,
-                staging_dir: str, slug: str) -> pd.DataFrame:
+                staging_dir: str, slug: str, seen_filter=None) -> pd.DataFrame:
     """
     Args:
         df_pt:      NBA.com play-type rows (PLAYER_ID, TEAM_ID, PLAY_TYPE, POSS, PTS, FGA, FGM,
@@ -227,6 +236,8 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
         positions:  Basketball-Reference position index by PLAYER_ID.
         cfg:        FILL_POSITION_COEFS, FILL_RATIO_FLOOR, FILL_PADDING_POSS, FILL_HISTORY_SEASONS,
                     FILL_HISTORY_WEIGHTS, FILL_FT_OUTSIDE.
+        seen_filter: applied to the rows listed on an earlier day before they are used (the playoffs
+                    take play-in games out of them as from today's rows).
     Returns one row per player x team x play type (OUT_COLS). SOURCE: listed (NBA.com today),
     kept (an earlier day's row, 1b) or filled (1a).
     """
@@ -269,7 +280,8 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
     # 1b: rows listed on an earlier day and missing today, at their last listed numbers
     seen_path = os.path.join(raw_dir, "nba_playtypes_last_seen.parquet")
     if os.path.exists(seen_path):
-        seen = counts(pd.read_parquet(seen_path))
+        seen = pd.read_parquet(seen_path)
+        seen = counts(seen_filter(seen) if seen_filter is not None else seen)
         have = set(map(tuple, listed[["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]].to_numpy()))
         kept = seen[[tuple(k) not in have for k in seen[["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]].to_numpy()]]
         kept = kept.assign(SOURCE="kept")

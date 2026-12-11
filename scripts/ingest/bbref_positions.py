@@ -63,7 +63,7 @@ USER_AGENT = "Mozilla/5.0 (compatible; personal NBA stats project)"
 ALIASES_PATH = os.path.join(REPO_ROOT, "mappings", "player_aliases.csv")
 OVERRIDES_PATH = os.path.join(REPO_ROOT, "mappings", "bbref_overrides.csv")
 
-MIN_ROWS = 300            # a full regular season has ~550-750 rows
+MIN_ROWS = {"Regular Season": 300, "Playoffs": 150}   # a full regular season has ~550-750 rows, playoffs ~220
 MIN_MATCH_RATE = 0.95     # share of player-season (total) rows that must resolve to a PLAYER_ID
 PCT_SUM_TOL = 0.03        # PG..C shares should sum to ~1.0
 
@@ -282,8 +282,9 @@ def main() -> int:
     match_rate = float(totals["PLAYER_ID"].notna().mean()) if n_players else 0.0
     dup_pid = int(totals["PLAYER_ID"].dropna().duplicated().sum())
 
-    if n_rows < MIN_ROWS:
-        problems.append(f"Only {n_rows} rows (< {MIN_ROWS}).")
+    min_rows = MIN_ROWS[season_type]
+    if n_rows < min_rows:
+        problems.append(f"Only {n_rows} rows (< {min_rows}).")
     if bad_sum > 0.05 * n_rows:
         problems.append(f"{bad_sum} rows have PG..C shares not summing to 1 (> 5% of rows).")
     if match_rate < MIN_MATCH_RATE:

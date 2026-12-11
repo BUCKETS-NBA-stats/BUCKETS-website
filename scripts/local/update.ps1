@@ -1,5 +1,6 @@
 # scripts/local/update.ps1
-# Runs: pull -> ingest -> stage -> validate -> calculate -> master -> test -> commit+push (if changed)
+# Runs: pull -> ingest -> stage -> validate -> calculate (the regular season, then the playoffs while
+# they're on) -> master -> test -> commit+push (if changed)
 # Uses config from: config\buckets.json
 # Writes logs to: logs\update.log
 #
@@ -77,57 +78,86 @@ try {
   git checkout main | Out-Null
   git pull | Out-Null
 
-  # ---- Ingest / Stage / Validate (stop immediately if any fails) ----
-  Write-Log "Running ingest..."
-  & $VenvPython scripts/ingest/run_ingest.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Ingest failed (exit code $LASTEXITCODE)." }
+  # ---- One season type: ingest / stage / validate / calculate (stop immediately if any fails) ----
+  function Invoke-SeasonType($Type) {
+    Write-Log "--- $Season $Type ---"
+    Write-Log "Running ingest..."
+    & $VenvPython scripts/ingest/run_ingest.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running play-type ingest..."
-  & $VenvPython scripts/ingest/nba_playtypes.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Play-type ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running play-type ingest..."
+    & $VenvPython scripts/ingest/nba_playtypes.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Play-type ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running PBPStats ingest..."
-  & $VenvPython scripts/ingest/nba_pbpstats.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "PBPStats ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running PBPStats ingest..."
+    & $VenvPython scripts/ingest/nba_pbpstats.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "PBPStats ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running CTG league averages ingest..."
-  & $VenvPython scripts/ingest/ctg_league_avgs.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "CTG league averages ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running CTG league averages ingest..."
+    & $VenvPython scripts/ingest/ctg_league_avgs.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "CTG league averages ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running tracking shots ingest..."
-  & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running tracking shots ingest..."
+    & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Running Basketball-Reference positions ingest..."
-  & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running Basketball-Reference positions ingest..."
+    & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
 
-  # Play-by-play (new games only): shots with distance and description, technical free throws and each
-  # game's home team, for the play-type fill, shot zones and passers' shares within one dribble.
-  # Not fatal: staging then uses the play-by-play saved on earlier days.
-  Write-Log "Running play-by-play shots ingest..."
-  & $VenvPython scripts/ingest/nba_pbp_shots.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { Write-Log "WARN: play-by-play shots ingest failed (exit code $LASTEXITCODE); using saved play-by-play." }
+    # Play-by-play (new games only): shots with distance and description, technical free throws and each
+    # game's home team, for the play-type fill, shot zones and passers' shares within one dribble.
+    # Not fatal: staging then uses the play-by-play saved on earlier days.
+    Write-Log "Running play-by-play shots ingest..."
+    & $VenvPython scripts/ingest/nba_pbp_shots.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { Write-Log "WARN: play-by-play shots ingest failed (exit code $LASTEXITCODE); using saved play-by-play." }
 
-  Write-Log "Running shot quality (xFG) ingest..."
-  & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }
+    Write-Log "Running shot quality (xFG) ingest..."
+    & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Building staging..."
-  & $VenvPython scripts/stage/build_stage_season.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Stage build failed (exit code $LASTEXITCODE)." }
+    # The playoffs' opponent adjustment and play-in minutes (docs/playoffs_plan.md)
+    if ($Type -eq "Playoffs") {
+      Write-Log "Running playoff opponents ingest..."
+      & $VenvPython scripts/ingest/nba_opponents.py --season $Season --season-type $Type
+      if ($LASTEXITCODE -ne 0) { throw "Playoff opponents ingest failed (exit code $LASTEXITCODE)." }
+    }
 
-  Write-Log "Validating staging..."
-  & $VenvPython scripts/qa/validate_stage_season.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "Stage validation failed (exit code $LASTEXITCODE)." }
+    Write-Log "Building staging..."
+    & $VenvPython scripts/stage/build_stage_season.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Stage build failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Computing PCT_AST_PTS_IN_PA..."
-  & $VenvPython scripts/calculate/compute_pct_ast_pts.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "PCT_AST_PTS_IN_PA computation failed (exit code $LASTEXITCODE)." }
+    Write-Log "Validating staging..."
+    & $VenvPython scripts/qa/validate_stage_season.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Stage validation failed (exit code $LASTEXITCODE)." }
 
-  Write-Log "Building season calculations..."
-  & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $SeasonType
-  if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
+    # The playoffs use the regular season's share of assisted points within one dribble
+    if ($Type -ne "Playoffs") {
+      Write-Log "Computing PCT_AST_PTS_IN_PA..."
+      & $VenvPython scripts/calculate/compute_pct_ast_pts.py --season $Season --season-type $Type
+      if ($LASTEXITCODE -ne 0) { throw "PCT_AST_PTS_IN_PA computation failed (exit code $LASTEXITCODE)." }
+    }
+
+    Write-Log "Building season calculations..."
+    & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
+  }
+
+  Invoke-SeasonType $SeasonType
+
+  # The playoffs, while they're being played (scripts/local/playoffs_active.py). They reuse the regular
+  # season's per-player rates, so they run after it. If NBA.com doesn't answer the check, skip them today.
+  $PlayoffsBuilt = $false
+  if ($SeasonType -ne "Playoffs") {
+    & $VenvPython scripts/local/playoffs_active.py --season $Season
+    $active = $LASTEXITCODE
+    if ($active -eq 0) {
+      Invoke-SeasonType "Playoffs"
+      $PlayoffsBuilt = $true
+    } elseif ($active -eq 2) {
+      Write-Log "WARN: couldn't tell whether the playoffs are on; skipped them today."
+    }
+  }
 
   # Master is built BEFORE the test gate so the suite validates the master that will be committed
   # (otherwise the first run after adding a season fails 6b/6c against yesterday's master).
@@ -149,7 +179,7 @@ try {
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
-  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/site assets/data/all-time-peaks.csv reports
+  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/league-table-site-playoffs.csv assets/data/site assets/data/all-time-peaks.csv reports
 
   $diff = git diff --cached --name-only
   if (-not $diff) {
@@ -160,7 +190,9 @@ try {
   Write-Log "Changes detected:"
   $diff | ForEach-Object { Write-Log "  $_" }
 
-  $commitMsg = "Daily refresh: $Season ($SeasonType) - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') CT"
+  $types = $SeasonType
+  if ($PlayoffsBuilt) { $types = "$SeasonType + Playoffs" }
+  $commitMsg = "Daily refresh: $Season ($types) - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') CT"
   Write-Log "Committing..."
   git commit -m "$commitMsg" | Out-Null
 
