@@ -152,14 +152,14 @@
 						pageLength: 50,
 						lead: [
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
-							{ label: 'Player', data: function (r) { return r.Player; }, width: '200px',
+							{ label: 'Player', data: function (r) { return r.Player; }, width: '14em',
 							  className: 'name-col bold-name',
 							  render: function (d, type, r) { return type === 'display' ? T.playerLink(d, r.Year) : d; } },
-							{ label: 'Season', data: function (r) { return r.Year.trim(); }, width: '70px',
+							{ label: 'Season', data: function (r) { return r.Year.trim(); }, width: '5.5em', className: 'nowrap',
 							  render: function (d, type) {
 								  return type === 'display' ? '<a href="league.html?season=' + encodeURIComponent(d) + '">' + d + '</a>' : d;
 							  } },
-							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '50px',
+							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '3.5em',
 							  render: function (d, type, r) { return type === 'display' ? T.teamLink(d, r.Year.trim()) : d; } },
 							{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 						],

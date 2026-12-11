@@ -48,6 +48,11 @@
 	white-space: nowrap;
 }
 
+/* Seasons: always one line */
+#playerTable .nowrap {
+	white-space: nowrap;
+}
+
 @media (max-width: 767px) {
 	#playerTable {
 		table-layout: auto;
