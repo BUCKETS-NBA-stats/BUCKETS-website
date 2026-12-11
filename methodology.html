@@ -397,7 +397,8 @@ Finally, we value those plays. For each extra play above expectations, we use th
 
 		<!-- Scripts -->
 			<script>
-				// Contents list at the top, built from the h2/h3 headings, and a link back to it next to every heading.
+				// Contents list at the top, built from the h2 headings, and a link back to it next to every heading
+				// (except the subheads under "What these stats are useful for").
 				// Lives outside the BEGIN/END markers so scripts/site/build_methodology.py doesn't overwrite it.
 				(function () {
 					var section = document.querySelector("#main section");
@@ -408,19 +409,18 @@ Finally, we value those plays. For each extra play above expectations, we use th
 					nav.className = "toc";
 					nav.id = "contents";
 					nav.innerHTML = '<p class="lead-in"><b>Contents</b></p>';
-					var top = document.createElement("ul"), sub = null;
+					var top = document.createElement("ul"), part = null;
 					nav.appendChild(top);
 					heads.forEach(function (h) {
-						if (h.tagName !== "H4") {
+						if (h.tagName === "H2") {
+							part = h.id;
 							var li = document.createElement("li"), a = document.createElement("a");
 							a.href = "#" + h.id;
 							a.textContent = h.textContent;
 							li.appendChild(a);
-							if (h.tagName === "H2") { top.appendChild(li); sub = null; }
-							else {
-								if (!sub) { sub = document.createElement("ul"); top.lastElementChild.appendChild(sub); }
-								sub.appendChild(li);
-							}
+							top.appendChild(li);
+						} else if (part === "what-these-stats-are-useful-for") {
+							return;
 						}
 						var back = document.createElement("a");
 						back.href = "#contents";

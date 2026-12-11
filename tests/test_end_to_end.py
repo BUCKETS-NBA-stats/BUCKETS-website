@@ -36,7 +36,7 @@ PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
 N_COLS         = 297
-N_CHART_COLS   = 153
+N_CHART_COLS   = 181
 
 HAS_DATA_COLS = [
     "Has data? All", "Has data? Any category",
@@ -1119,6 +1119,17 @@ for season, yr in SEASONS:
             err = (got - exp).abs()[got.notna()]
             worst = max(worst, float(err.max()) if len(err) else 0.0)
         run_check("8", "8e", f"{season} {ctx} zone FGA = its play types", worst <= 0.05, f"max_err={worst:.3f}")
+
+    # 8e2. Each row's FGA over all zones adds up to its total FGA (Total, contexts and play types), within
+    #      5 shots: NBA.com's box score and its zone data differ by a shot or two for a few players
+    worst = 0.0
+    for name in ["Total", "Off-ball"] + list(CONTEXTS) + PLAYTYPE_GROUPS["Off-ball"] + PLAYTYPE_GROUPS["On-ball"]:
+        got = f(ch, f"{name} FGA")
+        exp = sum(f(ch, f"{name} {z} FGA").fillna(0.0) for z in sz.ZONES)
+        ok = got.notna() & f(ch, f"{name} {sz.ZONES[0]} FGA").notna()
+        err = (got - exp).abs()[ok]
+        worst = max(worst, float(err.max()) if len(err) else 0.0)
+    run_check("8", "8e", f"{season} zone FGA add up to each total FGA", worst <= 5.0, f"max_err={worst:.3f}")
 
     # 8f. eFG% and catch-and-shoot % blank under 5 attempts in the zone, in range otherwise; the season
     #     CSV's context zone eFG% follows the shot chart's attempts

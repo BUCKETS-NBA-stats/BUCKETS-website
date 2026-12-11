@@ -650,6 +650,9 @@ Colour scales: for each column, its 2nd and 98th percentile over player-seasons 
 
 | Column | Source |
 |--------|--------|
+| Total FGA, Total eFG% | His box score: FGA, and (FGM + 0.5 × 3PM) / FGA. eFG% null under 5 attempts |
+| {context} FGA | His attempts over the context's play types (the same totals as {context} eFG% in the season CSV, which holds the contexts' eFG%) |
+| {play type} FGA, {play type} eFG% | His attempts in the play type, and (FGM + 0.5 × 3PM) / FGA there. eFG% null under 5 attempts |
 | Total {zone} FGA | His real attempts in the zone (NBA.com) |
 | {context} {zone} FGA | Estimated attempts: the sum over the context's play types of the estimate above. Contexts: On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition |
 | {context} 16 ft-3PT catch-and-shoot %, {context} 3PT catch-and-shoot % | Estimated catch-and-shoot attempts in the zone / estimated attempts there, Total included (over all play types). Null under 5 attempts |

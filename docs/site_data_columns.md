@@ -32,18 +32,21 @@ means the scoring and the playmaking part of Total, On-ball and Transition. Colu
 | On-ball Share | `On-ball share` | On-ball view; Snapshot |
 | Pts, TOV, Plays (*per unit*) | `{context} Points/g`, `{context} Turnovers/g`, `{context} Plays/g` | On-ball and Transition views; Snapshot |
 | Ast (*per unit*) | `On-ball Assists/g`, `Transition Assists/g` | Same |
-| TS% | `{context} TS%` | Snapshot On-ball, Off-ball and Transition tables |
-| Shot chart eFG% by distance, for each context | `{context} {distance} eFG%` | Snapshot shot chart |
+| TS% | `{context} TS%` | Snapshot On-ball, Off-ball and Transition tables (in the Box score group) |
+| Shot chart eFG%, for each context other than Total: over all shots, and by distance | `{context} eFG%`, `{context} {distance} eFG%` | Snapshot shot chart |
 | G, possessions, team, season | `Games`, `Possessions`, `Tm`, `Year` | Lead columns; Snapshot header |
 
 ## Shot chart file (`shot-chart-combined.csv`)
 
-Used only by the Player Snapshot's shot chart. Values are season totals, and FGA is rounded to
-whole shots on the page. Total is the player's real shots. The other contexts and the play types
-are the pipeline's estimates.
+Used only by the Player Snapshot's shot chart. Values are season totals, and FGA is
+rounded to whole shots on the page. The Total columns (all distances) come from the box score for
+the Total row and from the play-type totals for the rest. By distance, Total is the player's real
+shots; the other contexts and the play types are the pipeline's estimates.
 
 | What the site shows | Column(s) | Rows |
 |---|---|---|
+| Total FGA | `{context} FGA`, `{play type} FGA` | Every row |
+| Total eFG% | `Total eFG%`, `{play type} eFG%` | Overall and play-type rows (the other context rows use the main CSV) |
 | FGA by distance | `{context} {distance} FGA`, `{play type} {distance} FGA` | Every row |
 | eFG% by distance, for each play type | `{play type} {distance} eFG%` | Play-type rows (context rows use the main CSV) |
 | Catch & shoot %: the share of shots from that distance that were catch-and-shoot | `{context} 16 ft-3PT catch-and-shoot %`, `{context} 3PT catch-and-shoot %` | Context rows only; play-type rows leave it blank |

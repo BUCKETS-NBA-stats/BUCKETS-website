@@ -352,14 +352,18 @@
 		return col('pct', 'TS%', 'True shooting %', ctx + ' TS%');
 	}
 
-	// Shot chart: field goal attempts (season total) and eFG% from each distance, then the share of
-	// shots that were catch-and-shoot. The FGA, catch-and-shoot and play-type columns come from the
-	// shot chart file (BucketsTables.loadSeason with shotChart). Contexts and play types other than
-	// Total are estimates. Catch-and-shoot % is by context only, so play-type rows leave it blank.
+	// Shot chart: field goal attempts (season total) and eFG% over all shots, then from each
+	// distance, then the share of shots that were catch-and-shoot. The FGA, catch-and-shoot and
+	// play-type columns, and Total eFG%, come from the shot chart file (BucketsTables.loadSeason with
+	// shotChart); the contexts' eFG% is in the season file. Distances for contexts and play types are
+	// estimates. Catch-and-shoot % is by context only, so play-type rows leave it blank.
 	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
-		var cells = [];
+		var cells = [
+			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA'),
+			col('pct', 'eFG%', 'Effective field goal %', name + ' eFG%')
+		];
 		DISTANCES.forEach(function (d) {
 			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
 				name + ' ' + d[0] + ' FGA'));
@@ -397,7 +401,7 @@
 		},
 		onball: {
 			noGroupRow: true,
-			groups: [{ size: 2 }, { size: 4 }, { size: 1 }],
+			groups: [{ size: 2 }, { size: 5 }],
 			rows: [
 				{ label: 'On-ball', title: TIP.onball, cells: [
 					ONBALL_SHARE,
@@ -406,7 +410,7 @@
 			]
 		},
 		offball: {
-			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 3 }, { label: 'Shooting', size: 1 }],
+			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 4 }],
 			rows: [
 				['Off-ball overall', 'Off-ball', TIP.offball],
 				['Space', 'Off-ball: Space', TIP.space],
@@ -419,7 +423,7 @@
 		},
 		transition: {
 			noGroupRow: true,
-			groups: [{ size: 1 }, { size: 4 }, { size: 1 }],
+			groups: [{ size: 1 }, { size: 5 }],
 			rows: [
 				{ label: 'Transition', title: TIP.transition, cells: [
 					playmakingRatio('Transition', '% of transition plays used for playmaking (vs. scoring)')
@@ -427,7 +431,7 @@
 			]
 		},
 		shots: {
-			groups: DISTANCES.map(function (d) { return { label: d[1], size: 2 }; })
+			groups: [{ label: 'Total', size: 2 }].concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
 				.concat({ label: 'Catch & shoot %', size: 2 }),
 			rows: [
 				{ label: 'Overall', cells: shotCells('Total', true) },

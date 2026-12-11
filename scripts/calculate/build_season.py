@@ -1016,6 +1016,18 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
                 chart[f"{ctx} {z} FGA"] = ztab[f"{ctx} {z} FGA"].where(ok)
             for z in _CS_ZONES:
                 chart[f"{ctx} {z} catch-and-shoot %"] = ztab[f"{ctx} {z} catch-and-shoot share"].where(ok)
+        # Season FGA over all zones: real (box score for Total, play-type totals for the rest). eFG% for
+        # contexts is in the season CSV ({context} eFG%); Total and play types get theirs here.
+        fga_box = box("nba_trad__FGA")
+        chart["Total FGA"] = fga_box
+        chart["Total eFG%"] = ((box("nba_trad__FGM") + 0.5 * box("nba_trad__FG3M")) / fga_box
+                               ).where(fga_box >= MIN_SHOTS)
+        for ctx, slugs in _CONTEXTS.items():
+            chart[f"{ctx} FGA"] = sum(shots[s][0] for s in slugs).where(has[ctx])
+        for slug, lab in _PLAYTYPE_LABELS.items():
+            a, m, m3 = shots[slug]
+            chart[f"{lab} FGA"] = a
+            chart[f"{lab} eFG%"] = ((m + 0.5 * m3) / a).where(a >= MIN_SHOTS)
         ptab = sz.context_table(est, {lab: [s] for s, lab in _PLAYTYPE_LABELS.items()},
                                 min_zone_att=MIN_SHOTS).reindex(base.index)
         for lab in _PLAYTYPE_LABELS.values():
