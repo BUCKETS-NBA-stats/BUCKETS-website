@@ -1366,22 +1366,25 @@ if ok:
 # Each report reruns its season in memory and works out every figure the way its text explains it
 # (net points, baselines, volume). For every player-season, those figures must reach the season CSV's
 # Total, On-ball, Off-ball, Transition, Scoring and Playmaking rPC/g, plays, creation usage and rORTG,
-# and the report must render. Needs the raw files (not in git), so it runs where the pipeline runs.
+# and the report must render. Each regular season and each playoffs. Needs the raw files (not in git),
+# so it runs where the pipeline runs.
 print("\n[Section 9] Player explainer reports...", flush=True)
 sys.path.insert(0, REPO_ROOT)
 import scripts.tools.player_explainer as _pe
-for _season, _yr in SEASONS_RS:
-    _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _season, "regular")
+for _key, _yr in SEASONS:
+    _season = season_of(_key)
+    _stype = "Playoffs" if type_of(_key) == "Playoffs" else "Regular Season"
+    _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _season, slug_of(_key))
     if not os.path.isdir(_raw):
-        run_check("9", "9a", f"{_season}: raw files present for the explainer", False, _raw)
+        run_check("9", "9a", f"{_key}: raw files present for the explainer", False, _raw)
         continue
     try:
-        _S = _pe.compute_season(REPO_ROOT, _season)
+        _S = _pe.compute_season(REPO_ROOT, _season, _stype)
     except Exception as _e:
-        run_check("9", "9a", f"{_season}: explainer reruns the season", False, f"{type(_e).__name__}: {_e}")
+        run_check("9", "9a", f"{_key}: explainer reruns the season", False, f"{type(_e).__name__}: {_e}")
         continue
     _bad, _err = [], []
-    for _p in _pe.list_players(REPO_ROOT, _season):
+    for _p in _pe.list_players(REPO_ROOT, _season, _stype):
         try:
             _F = _pe.player_figures(_S, _p)
             _pr = _pe.check_figures(_F)
@@ -1390,8 +1393,8 @@ for _season, _yr in SEASONS_RS:
                 _bad.append(f"{_p}: {_pr[0]}")
         except Exception as _e:
             _err.append(f"{_p}: {type(_e).__name__}: {_e}")
-    run_check("9", "9a", f"{_season}: every report renders", not _err, "; ".join(_err[:3]))
-    run_check("9", "9b", f"{_season}: every report's figures match the season CSV", not _bad,
+    run_check("9", "9a", f"{_key}: every report renders", not _err, "; ".join(_err[:3]))
+    run_check("9", "9b", f"{_key}: every report's figures match the season CSV", not _bad,
               f"{len(_bad)} players, e.g. " + "; ".join(_bad[:3]))
 
 
