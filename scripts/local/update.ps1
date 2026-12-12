@@ -17,6 +17,18 @@ $LockFile = Join-Path $LockDir "update.lock"
 $LogDir  = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "update.log"
 
+# Every file the run writes and commits. A failed run discards its changes to these, so the next run
+# starts from a clean tree.
+$OutputPaths = @(
+  "assets/data/staging", "assets/data/season", "assets/data/league-table-combined.csv",
+  "assets/data/shot-chart", "assets/data/shot-chart-combined.csv", "assets/data/league-table-site.csv",
+  "assets/data/league-table-site-playoffs.csv", "assets/data/site", "assets/data/all-time-peaks.csv",
+  "reports"
+)
+# Set once the tree is known to be clean at the start, so a failure never discards changes the run
+# didn't make
+$RunStarted = $false
+
 function Write-Log($msg) {
   $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
   "$ts  $msg" | Tee-Object -FilePath $LogFile -Append
@@ -73,6 +85,7 @@ try {
   if ($status) {
     throw "Working tree not clean. Please commit/stash changes before scheduled runs."
   }
+  $RunStarted = $true
 
   Write-Log "Pulling latest main..."
   git checkout main | Out-Null
@@ -179,7 +192,7 @@ try {
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
-  git add assets/data/staging assets/data/season assets/data/league-table-combined.csv assets/data/shot-chart assets/data/shot-chart-combined.csv assets/data/league-table-site.csv assets/data/league-table-site-playoffs.csv assets/data/site assets/data/all-time-peaks.csv reports
+  git add -- $OutputPaths
 
   $diff = git diff --cached --name-only
   if (-not $diff) {
@@ -208,6 +221,19 @@ try {
 }
 catch {
   Write-Log "ERROR: $($_.Exception.Message)"
+  if ($RunStarted) {
+    # Discard this run's uncommitted outputs (staged or not, new files too) so the next run can start
+    Write-Log "Discarding this run's uncommitted outputs..."
+    try {
+      git reset -q -- $OutputPaths
+      git checkout -q -- $OutputPaths
+      git clean -fdq -- $OutputPaths
+      $left = git status --porcelain
+      if ($left) { Write-Log "WARN: working tree still not clean after discarding outputs:"; $left | ForEach-Object { Write-Log "  $_" } }
+    } catch {
+      Write-Log "WARN: could not discard outputs: $($_.Exception.Message)"
+    }
+  }
   Send-Ntfy "BUCKETS Pipeline FAILED: $($_.Exception.Message)"
   exit 1
 }
