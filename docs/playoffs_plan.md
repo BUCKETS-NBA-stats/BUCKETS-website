@@ -58,11 +58,33 @@ No table, regression or curve is fitted on playoff data.
 - The on-ball average, over ISO, PnR ball handler, Post-Up, Misc and half-court passing.
 - The transition average.
 
-Opponent adjustment: each team's regular-season defence is its points allowed per 100
-possessions over the league's average. A player's opponent factor is the average of his
-opponents' numbers, weighted by his minutes against each (NBA.com player game logs). We multiply
-the playoff averages' points per play by his factor, then re-centre so each category still nets
-to zero across playoff players.
+Opponent adjustment: in each of these categories, a player's baseline points per play are the
+regular-season average, adjusted in two steps.
+
+- **For his opponents.** Each team's regular-season defence is its points allowed per 100
+  possessions over the league's average. His opponent factor is the average of his opponents'
+  numbers, weighted by his minutes against each (NBA.com player game logs). Below 1 means
+  tougher defences than the league's.
+- **For the playoffs in general.** This is the part of the drop from the regular-season average
+  to the playoff average that better defences don't explain: the playoff average ÷ (the
+  regular-season average × the typical playoff player's opponent factor, weighted by plays in
+  that category). With it, each category nets to zero across playoff players.
+
+Example: Jalen Brunson's Spot-Up baseline in 2024-25.
+
+- The regular-season average was 1.053 points per play.
+- His opponents (Detroit, Boston and Indiana) defended 1.5% better than the league: factor 0.985.
+- The typical playoff player's opponents defended 2.0% better (0.979). That alone would give
+  1.053 × 0.979 = 1.031, against an actual playoff average of 1.025, so the playoffs in general
+  take off another 0.6% (0.994).
+- His baseline is 1.053 × 0.994 × 0.985 = 1.030.
+
+A typical playoff player's baseline is the playoff average, 1.025. Brunson's defences were
+tougher than the league's, so his baseline is lower than the regular season's, but less so than
+a typical playoff player's, whose defences were tougher still.
+
+The code multiplies the playoff average by his factor ÷ the typical playoff player's factor. That
+gives the same numbers, since the regular-season average cancels out.
 
 The turnover penalty is the playoffs' league-wide value (Cleaning the Glass playoff offensive
 rebound rate × putback points per play), with no opponent adjustment.
@@ -70,8 +92,9 @@ rebound rate × putback points per play), with no opponent adjustment.
 **His true underlying rate (passing quality)**
 
 - Points per potential assist, padded. Before 2025-26: 400 potential assists at his
-  regular-season padded PPPA (the league's where he has none), times his opponent factor, scaled
-  so its average over playoff passers equals the playoffs' league PPPA. Playoff passers are better
+  regular-season padded PPPA (the league's where he has none), times his opponent factor, then
+  scaled by one number for the playoffs in general, so its average over playoff passers equals
+  the playoffs' league PPPA. Playoff passers are better
   than the regular season's average passer, so without that scaling padding would lift them all.
   From 2025-26 on: 600 at his playoff shot-quality estimate, scaled as in the regular season. That
   estimate comes from the shots his passes set up against the defences he faced, so it takes no

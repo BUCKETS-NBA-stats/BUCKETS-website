@@ -115,8 +115,14 @@ def opponent_factor(raw_dir: str) -> pd.Series:
 def opp_scale(ids: pd.Series, plays: pd.Series, cfg: dict) -> np.ndarray:
     """
     Opponent adjustment for one category's baseline (playoffs only; 1 otherwise): each player's opponent
-    factor, scaled so its play-weighted average over the category is 1. The adjustment moves players
+    factor ÷ the typical playoff player's (play-weighted over the category). The adjustment moves players
     against each other and leaves the category's league total, which nets to zero, unchanged.
+
+    docs/playoffs_plan.md describes the same baseline in two steps from the regular-season average:
+        RS avg × (playoff avg ÷ (RS avg × typical factor)) × his factor
+            = playoff avg × his factor ÷ typical factor
+    The first step is the playoffs in general, the second his opponents against the league's. The
+    regular-season average cancels, so the code starts from the playoff average and never needs it.
     """
     f_all = cfg.get("OPP_FACTOR")
     if f_all is None:
