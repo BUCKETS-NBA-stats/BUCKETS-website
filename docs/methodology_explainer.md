@@ -134,7 +134,7 @@ We don't pad scoring: a scorer's makes and misses are his own.
 
 ### Measure every advantage against what would have happened otherwise
 
-For each player, we start the baseline at what a random player scores on this kind of play. Then we ask which other possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:
+For each player, we start the baseline at what a random player scores on this kind of play (in the playoffs, this needs to account for the opposing defense and the playoff offensive environment). Then we ask which other possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:
 
 - **Off-ball and transition:** a player who creates more of these displaces half-court on-ball attempts. A player who creates fewer forces his team to fill the gap with more half-court on-ball attempts instead.
 - **On-ball:** the total is fixed. A player who takes more displaces his teammates' weakest on-ball plays. A player who takes fewer leaves plays for his teammates to absorb.
@@ -255,6 +255,14 @@ A random player commits turnovers too, so every baseline includes the turnover c
 - **On-ball plays:** the league average for all on-ball plays (12.1%).
 - **Extra off-ball and transition plays due to the player:** the on-ball rate, since we compare those with on-ball plays.
 
+#### Playoffs
+
+In the playoffs, we make a couple of adjustments to the approach, to account for the smaller sample size and different environment.
+
+- **What a random player would score.** We start from the regular-season average for each kind of play and adjust it in two steps. The first is for how much harder it is to score in the playoffs in general. The second is for how good the defenses he faced were, judged by their regular-season points allowed per 100 possessions and weighted by his minutes against each.
+- **Expected volume.** A few playoff games are too few to show how many cuts, spot-ups or putbacks we should expect based on position. So we use the regular-season pattern, scaled to how often each kind of play happens in the playoffs.
+- **Passing.** Before 2025-26, we pad the player's points per potential assist toward his regular-season level, adjusted for his opponents and for the playoffs as a whole (rather than toward the league average). From 2025-26, we pad toward his playoff shot-quality estimate, which already reflects the defenses he faced.
+
 ---
 
 ## Limitations
@@ -263,7 +271,7 @@ We believe that the stats introduced here are the best numbers to look at first 
 
 To belabor the obvious, these are offense-only stats. They don't account at all for rebounding or defense, and rPC is not intended as an "all in one" like RAPM or its many relatives.
 
-We don't adjust for the quality of the opposing defense a player faces. Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.
+In the regular season, we don't adjust for the quality of the opposing defense a player faces (in the playoffs we do). Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.
 
 We only see possessions that end with a scoring attempt, a playmaking attempt, or a turnover. For example, we don't measure the ways that players indirectly warp the defense through gravity and hockey assists. That said, we believe that these indirect impacts are correlated with the direct impact that we do measure. The players who have the highest off-ball rPC will have the most gravity, and the best on-ball creators will also generate the most hockey assists.
 

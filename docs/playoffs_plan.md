@@ -70,16 +70,18 @@ regular-season average, adjusted in two steps.
   regular-season average × the typical playoff player's opponent factor, weighted by plays in
   that category). With it, each category nets to zero across playoff players.
 
-Example: Jalen Brunson's Spot-Up baseline in 2024-25.
+Example: Jalen Brunson's Spot-Up baseline points per scoring play in 2024-25.
 
-- The regular-season average was 1.053 points per play.
+- The regular-season average was 1.072 points per scoring play (bad-pass turnovers count as
+  passing plays).
 - His opponents (Detroit, Boston and Indiana) defended 1.5% better than the league: factor 0.985.
-- The typical playoff player's opponents defended 2.0% better (0.979). That alone would give
-  1.053 × 0.979 = 1.031, against an actual playoff average of 1.025, so the playoffs in general
-  take off another 0.6% (0.994).
-- His baseline is 1.053 × 0.994 × 0.985 = 1.030.
+- The typical playoff player's opponents defended 2.1% better (0.979). That alone would give
+  1.072 × 0.979 = 1.049, against an actual playoff average of 1.040, so the playoffs in general
+  take off another 1.0% (0.990).
+- His baseline points per scoring play are 1.072 × 0.990 × 0.985 = 1.046. The turnover charge is
+  added afterwards, at the playoffs' Spot-Up turnover rate, with no opponent adjustment.
 
-A typical playoff player's baseline is the playoff average, 1.025. Brunson's defences were
+A typical playoff player's baseline is the playoff average, 1.040. Brunson's defences were
 tougher than the league's, so his baseline is lower than the regular season's, but less so than
 a typical playoff player's, whose defences were tougher still.
 

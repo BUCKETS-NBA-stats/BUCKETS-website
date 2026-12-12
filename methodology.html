@@ -204,7 +204,7 @@ This level of padding is reasonably predictive, but imperfect. If we had access 
 <b>Teammates' shooting luck.</b> He had 1,067 potential assists (including free-throw assists without a shot), resulting in his teammates scoring 1,480 points, or 1.388 per play. We add in 600 potential assists at his own shot-quality estimate (1.267). That gives an estimate of Cunningham's true points per potential assist of 1.345.
 </li></ul>
 <h3 id="measure-every-advantage-against-what-would-have-happened-otherwise">Measure every advantage against what would have happened otherwise</h3>
-<p>For each player, we start the baseline at what a random player scores on this kind of play. Then we ask which other possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:</p>
+<p>For each player, we start the baseline at what a random player scores on this kind of play (in the playoffs, this needs to account for the opposing defense and the playoff offensive environment). Then we ask which other possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:</p>
 <ul><li>
 <b>Off-ball and transition:</b> a player who creates more of these displaces half-court on-ball attempts. A player who creates fewer forces his team to fill the gap with more half-court on-ball attempts instead.
 </li><li>
@@ -292,11 +292,20 @@ Finally, we value those plays. For each extra play above expectations, we use th
 </li><li>
 <b>Extra off-ball and transition plays due to the player:</b> the on-ball rate, since we compare those with on-ball plays.
 </li></ul>
+<h4 id="playoffs">Playoffs</h4>
+<p>In the playoffs, we make a couple of adjustments to the approach, to account for the smaller sample size and different environment.</p>
+<ul><li>
+<b>What a random player would score.</b> We start from the regular-season average for each kind of play and adjust it in two steps. The first is for how much harder it is to score in the playoffs in general. The second is for how good the defenses he faced were, judged by their regular-season points allowed per 100 possessions and weighted by his minutes against each.
+</li><li>
+<b>Expected volume.</b> A few playoff games are too few to show how many cuts, spot-ups or putbacks we should expect based on position. So we use the regular-season pattern, scaled to how often each kind of play happens in the playoffs.
+</li><li>
+<b>Passing.</b> Before 2025-26, we pad the player's points per potential assist toward his regular-season level, adjusted for his opponents and for the playoffs as a whole (rather than toward the league average). From 2025-26, we pad toward his playoff shot-quality estimate, which already reflects the defenses he faced.
+</li></ul>
 <hr class="major" />
 <h2 id="limitations">Limitations</h2>
 <p>We believe that the stats introduced here are the best numbers to look at first to understand how a player performs on offense. However, they are not perfect.</p>
 <p>To belabor the obvious, these are offense-only stats. They don't account at all for rebounding or defense, and rPC is not intended as an "all in one" like RAPM or its many relatives.</p>
-<p>We don't adjust for the quality of the opposing defense a player faces. Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.</p>
+<p>In the regular season, we don't adjust for the quality of the opposing defense a player faces (in the playoffs we do). Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.</p>
 <p>We only see possessions that end with a scoring attempt, a playmaking attempt, or a turnover. For example, we don't measure the ways that players indirectly warp the defense through gravity and hockey assists. That said, we believe that these indirect impacts are correlated with the direct impact that we do measure. The players who have the highest off-ball rPC will have the most gravity, and the best on-ball creators will also generate the most hockey assists.</p>
 <p>However, there are other elements of offense that we don't measure, even indirectly. For example, we can't see "record scratches" that fizzle out an action and allow the defense to reset. We also don't measure how players impact offense beyond scoring and playmaking, through things like setting screens, boxing out, or calling out plays.</p>
 <p>There are also some boring but important data limitations. Our data sources have gaps and don't directly tie together, so we fill in and connect them with estimates (see the <a href="#appendix-how-we-handle-gaps-in-data-sources">appendix</a>). Shot-quality data (xFG) only starts in 2025-26, and we don't have data to separate on-ball and off-ball passing in the half court. All of these make the stats here imperfect measures of what they are trying to measure.</p>
