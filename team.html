@@ -38,7 +38,8 @@
 						</ul>
 					</header>
 
-					<h2>Team Summary</h2>
+					<h2 class="snapshot-heading">Team Summary</h2>
+					<p class="snapshot-subhead" id="seasonLine"></p>
 					<h5 class="data-through" style="display:none"></h5>
 
 					<div class="table-container" style="overflow-x: auto;">
@@ -175,6 +176,11 @@
 				});
 
 				function redraw() {
+					$('#seasonLine').html([
+						'<a href="league.html?' + $.param(T.withType({ season: season }, type)) + '">' +
+							season + (type === 'playoffs' ? ' Playoffs' : '') + '</a>',
+						team
+					].join(' &middot; '));
 					table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
 				}
 
