@@ -7,24 +7,30 @@ BUCKETS is a custom NBA stats website hosted on GitHub Pages. The goal is to ful
 - **Website**: Static HTML (HTML5 UP Editorial theme), DataTables, jQuery, Papa Parse, Select2, Highcharts
 - **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub where Actions rebuild the combined CSV and deploy via GitHub Pages
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
-- **Daily automation**: Windows Task Scheduler runs at 4 AM Central from `prod`, executing `scripts/local/update.ps1`
+- **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` early each morning (registered by `scripts/local/create_scheduled_task.ps1`)
+- **Season types**: each season has a regular season and, from 2013-14, a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
-NBA.com API (traditional + passing + 11 play types)
+NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play shots, shot chart before 2019-20,
+  shot quality (xFG) from 2025-26, playoff opponents)
 PBPStats API (scoring + turnovers totals)
-Cleaning the Glass (4 league averages, scraped)
+Cleaning the Glass (league averages, scraped)
+Basketball-Reference (positions)
 ↓
-scripts/ingest/.py → assets/data/raw/{season}/{type}/.parquet
+scripts/ingest/*.py → assets/data/raw/{season}/{type}/ (not committed)
 ↓
-scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (441 cols)
+scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (591 cols)
 ↓
 scripts/qa/validate_stage_season.py (QA gate)
 ↓
-scripts/calculate/build_season.py → assets/data/season/league-table-{year}.csv (140 cols)
+scripts/calculate/build_season.py → assets/data/season/league-table-{year}[-playoffs].csv (297 cols)
+                                  + assets/data/shot-chart/shot-chart-{year}[-playoffs].csv (181 cols)
 ↓
-scripts/build_master.py → assets/data/league-table-combined.csv
+scripts/build_master.py → assets/data/league-table-combined.csv, shot-chart-combined.csv
 ↓
-GitHub Pages serves the website
+scripts/site/build_site_data.py, build_peaks.py → assets/data/site/, league-table-site*.csv, all-time-peaks.csv
+↓
+tests/test_end_to_end.py (gate) → commit + push → GitHub Pages serves the website
 
 ## Key Metrics / Columns
 - PC = Points created: points the player scored or set up, including free throws
@@ -32,7 +38,7 @@ GitHub Pages serves the website
 - In code, `prf` names hold PC and `pc` names hold rPC
 - rORTG = points per 100 plays above baseline
 - cUSG% = total creation usage
-- On-ball / Off-ball / Transition splits
+- On-ball / Off-ball (Partner, Space, Crash) / Transition splits
 - Components of Total rPC: Score / Pass
 
 ## Multi-Phase Plan
@@ -54,20 +60,23 @@ All data sources automated:
 - **Cleaning the Glass** (4 league averages, HTML scrape with session auth): `scripts/ingest/ctg_league_avgs.py`
 - **bball-index**: SKIPPED — planned changes will eliminate this dependency
 
-Staging parquet: 441 columns covering all raw source data.
-Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM Central.
+Later additions: tracking shots, play-by-play shots, shot chart, shot quality (xFG), Basketball-Reference positions and playoff opponents.
+Staging parquet: 591 columns covering all raw source data.
 
 ### Phase 3 — Port calculations from Sheets to code ✅ COMPLETE
-- All calculated columns ported: PC, rPC, rORTG, cUSG%, on-ball/off-ball/transition splits, floor raising, scoring/playmaking decomposition
+- All calculated columns ported: PC, rPC, rORTG, cUSG%, on-ball/off-ball/transition splits, scoring/playmaking decomposition
 - scripts/calculate/build_season.py replaces the Google Sheets step entirely
 - All 13 seasons (2013-14 through 2025-26) rebuilt and validated
 - Daily pipeline now runs fully end-to-end: ingest → stage → calculate → master → deploy
-- Test suite: tests/test_end_to_end.py — 1368 checks across structural, identity, rate consistency, data gating, range sanity, and master CSV (all pass)
+- Test suite: tests/test_end_to_end.py, about 4,900 checks in 10 sections: pipeline scripts, structural, identities, rate consistency, data gating, range sanity, master CSV, box-score stats and shot zones, parts and shot chart, player explainer reports. The daily job commits only if every check passes
 
-### Phase 4 — Website improvements ⏳ NEXT
-- Sortable/filterable stats tables
-- Player pages, team pages
-- Conditional formatting / gradients
+### Phase 4 — Website improvements ✅ COMPLETE
+- Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All-time leaders, All-time peaks
+- Methodology page (methodology.html, built from docs/methodology_explainer.md by scripts/site/build_methodology.py)
+
+### Phase 5 — Playoffs ✅ COMPLETE
+- Full method for every playoffs from 2013-14, with a Season type menu on each stats page
+- The daily job builds the playoffs while they're on (scripts/local/playoffs_active.py)
 
 ## Important Scripts
 | Script | Purpose |
@@ -77,18 +86,27 @@ Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM C
 | scripts/ingest/nba_pbpstats.py | PBPStats scoring + turnovers |
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
+| scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister |
+| scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
+| scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
+| scripts/ingest/bbref_positions.py | Basketball-Reference positions |
 | scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/calculate/build_season.py | Calculates all metrics → season CSV |
 | scripts/calculate/config.py | Loads per-season config (CTG averages, constants) |
 | scripts/calculate/compute_pct_ast_pts.py | Computes pct_ast_pts_in_pa constant |
+| scripts/calculate/shot_zones.py | Estimates each player's shots by zone in each play type |
 | scripts/build_master.py | Combines all season CSVs into master |
 | scripts/build_player_aliases.py | Builds canonical name mappings |
+| scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type) |
+| scripts/site/build_peaks.py | All-time peaks file |
+| scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
+| scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
 | scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
-| tests/test_end_to_end.py | End-to-end validation suite (1368 checks) |
+| tests/test_end_to_end.py | End-to-end validation suite (about 4,900 checks) |
 
 ## Name Resolution
 - NBA.com data joins on PLAYER_ID (numeric)
@@ -104,6 +122,9 @@ Daily Task Scheduler job runs the full pipeline from `C:\BUCKETS\prod` at 4 AM C
 
 ## Common Issues
 - Git push/pull confusion: prod auto-commits daily; always pull before working in dev
+- update.ps1 must stay pure ASCII (Windows PowerShell 5.1); after changing it, pull prod right away
+- A failed daily run discards its uncommitted outputs; the run log (logs/update.log) has the error, and rerunning tests/test_end_to_end.py shows which checks failed
+- Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the player explainer checks need every season's raw files)
 - GitHub Actions "canceled" runs: normal when multiple commits push quickly
 - Player name diacritics: handled by ASCII canonicalization in alias pipeline
 - Multi-team players: aggregated by PLAYER_ID during staging

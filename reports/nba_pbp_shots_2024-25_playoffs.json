@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-11T05:29:55.331136+00:00",
+  "season": "2024-25",
+  "season_type": "Playoffs",
+  "source": "live",
+  "ok": true,
+  "games": 84,
+  "games_fetched": 84,
+  "fetched_this_run": 84,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 14377,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "assisted_share_of_makes": 0.5811,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 8763,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2024-25/playoffs/nba_pbp_shots.parquet"
+}

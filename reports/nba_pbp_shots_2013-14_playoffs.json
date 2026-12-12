@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-11T04:55:37.078687+00:00",
+  "season": "2013-14",
+  "season_type": "Playoffs",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 89,
+  "games_fetched": 89,
+  "fetched_this_run": 89,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 14239,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "assisted_share_of_makes": 0.5448,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2013-14/playoffs/nba_pbp_shots.parquet"
+}

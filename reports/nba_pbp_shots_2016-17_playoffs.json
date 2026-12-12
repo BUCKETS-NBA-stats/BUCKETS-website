@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-11T05:07:18.785224+00:00",
+  "season": "2016-17",
+  "season_type": "Playoffs",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 79,
+  "games_fetched": 79,
+  "fetched_this_run": 79,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 13219,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "assisted_share_of_makes": 0.5649,
+  "assister_match_rate": 0.9817,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2016-17/playoffs/nba_pbp_shots.parquet"
+}
