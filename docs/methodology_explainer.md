@@ -20,7 +20,7 @@ We built it based on two key principles that we didn't see reflected in any othe
 - **rPC (relative points created): value added.** His points created minus the baseline, accounting for turnovers and teammate shooting luck.
 - **rORTG (relative offensive rating): efficiency.** rPC per 100 plays. You can think of it like a relative true shooting that accounts for playmaking, turnovers, and situation. We leave it blank when a player has fewer than 5 plays in a context.
 
-Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team.
+Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team. The one we look at most is rPC. In a typical season, the best two or three players will be above +5 rPC per game, about 10 will be above +3, and about 25 will be above +2.
 
 We can break these stats down in different ways:
 
