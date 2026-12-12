@@ -315,7 +315,11 @@ def player_grid(pt_fga, pt_fgm, pt_fg3m, zone_share, zone_fg, trk, lg, mins=None
         e = three_estimates(pt_fga, pt_fg2m, mk[:, THREE_CELLS], p3, v)
         var_a = e["luck_a"] + (e["lev_a"] * TAU_3PCT) ** 2
         var_b = e["luck_b"] + (e["lev_b"] * TAU_2PCT) ** 2
-        a3 = (e["a"] / var_a + e["b"] / var_b) / (1 / var_a + 1 / var_b)
+        # A player who made every three he took (3P% of 1 on each kind) has no luck in estimate a, so
+        # var_a is 0 and the blend is a alone (its limit); the division would give NaN there
+        with np.errstate(divide="ignore", invalid="ignore"):
+            a3 = (e["a"] / var_a + e["b"] / var_b) / (1 / var_a + 1 / var_b)
+        a3 = np.where(var_a > 0, a3, e["a"])
         # cuts and putbacks: threes from his makes only (their twos say nothing about threes)
         a3 = np.where(rim_only, e["a"], a3)
         # threes can't be fewer than his 3PM, or leave fewer twos than his 2PM; in total they match
