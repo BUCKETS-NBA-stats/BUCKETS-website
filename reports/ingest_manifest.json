@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-12T20:10:31.189776+00:00",
+  "generated_at_utc": "2026-12-13T09:00:07.802596+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "assets/data/raw/2026-27/regular",
@@ -7,7 +7,7 @@
     {
       "id": "nba_traditional_totals",
       "path": "assets/data/raw/2026-27/regular/nba_traditional_totals.parquet",
-      "rows": 492,
+      "rows": 493,
       "cols": 69,
       "ok": true,
       "error": null
