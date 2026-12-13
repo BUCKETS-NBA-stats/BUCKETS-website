@@ -40,7 +40,7 @@ TRANSITION_SLUG = "transition"
 # rORTG is left blank when a player has fewer plays than this in a context. His rPC there still counts
 # plays he ran below expected, so with a sliver of plays (a filled play type can leave 1e-90) rPC per 100
 # plays runs to absurd values, and with 1-4 plays it swings by hundreds.
-MIN_PLAYS_RORTG = 5.0
+MIN_PLAYS_RORTG = 10.0
 
 # eFG% and catch-and-shoot share in a zone, and TS%, are left blank when a player has fewer shots than this
 # (attempts in the zone, estimated or real; FGA + 0.44 x FTA for TS%): with 1-4 shots they swing from 0 to 150.

@@ -128,6 +128,15 @@ FILL_HISTORY_WEIGHTS = (1.0, 0.7, 0.5)   # most recent season first
 # Free throws in no play type: they come off a player's box score before the fill, and count in his
 # On-ball points but not in points created (docs/filling_every_cell_plan.md, 1d).
 FILL_FT_OUTSIDE = ["technical"]
+# Seasons whose play-type rows NBA.com leaves out come from the old Synergy downloads
+# (scripts/ingest/synergy_archive.py) instead of the estimate (docs/filling_every_cell_plan.md, 1g).
+#   "full":    the archive has the whole season; every row NBA.com doesn't list takes Synergy's numbers.
+#   "to_date": the archive stops part-way (2023-24: games through March 20, 2024). Synergy's counts are
+#              each row's minimum, and the estimate adds only the rest of the season.
+FILL_SYNERGY = {
+    **{f"{y}-{str(y + 1)[2:]}": "full" for y in range(2013, 2023)},
+    "2023-24": "to_date",
+}
 
 
 def has_dribble_move(text: pd.Series) -> pd.Series:
@@ -145,6 +154,7 @@ def fill_config() -> dict:
         "FILL_HISTORY_SEASONS": FILL_HISTORY_SEASONS,
         "FILL_HISTORY_WEIGHTS": FILL_HISTORY_WEIGHTS,
         "FILL_FT_OUTSIDE":     FILL_FT_OUTSIDE,
+        "FILL_SYNERGY":        FILL_SYNERGY,
     }
 
 # Share of each half-court play type's NBA.com turnovers that are not bad passes. NBA.com files a play by

@@ -24,6 +24,16 @@ Steps, per season:
       remainder is spread over all his play types in proportion.
   1d  Free throws of the kinds in config FILL_FT_OUTSIDE (technicals) aren't in any play type:
       they come off each player's box-score points and free throws first.
+  1g  Seasons in config FILL_SYNERGY use the old Synergy downloads (synergy_playtypes.parquet, from
+      scripts/ingest/synergy_archive.py) for the rows NBA.com doesn't list:
+        "full"     (2013-14 to 2022-23): every such row takes Synergy's numbers (SOURCE "synergy"); a
+                   row neither one lists had no plays (SOURCE "none"). Where both list a row, NBA.com's
+                   is kept unless it covers fewer games than he played (box score) and Synergy's covers more. Nothing is left to estimate
+                   except each player's small remainder, spread as below.
+        "to_date"  (2023-24, games through March 20, 2024): Synergy's counts are each row's minimum
+                   (FLOOR_POSS), and its expected plays are Synergy's count plus his expected plays
+                   after the cutoff (his rate x his possessions in the games the archive doesn't cover).
+                   The grid then works as in 1a, never going below the minimums.
 
 Each player's expected plays use only this season and earlier ones: previous seasons' filled
 tables ({season}__{type}__playtypes.parquet in staging), so seasons are built in order. A playoff
@@ -47,7 +57,8 @@ CAP = 10.0                                  # NBA.com lists every player with 10
 CUT_GROUP = ["Cut", "OffScreen", "PRRollman"]
 TAGS_FROM = "2015-16"                       # running and cutting descriptions from this season on
 OUT_COLS = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE", *STATS, "GP", "OFF_POSS", "EXPECTED", "SOURCE",
-            "ABOVE_CAP"]
+            "ABOVE_CAP", "FLOOR_POSS"]
+FLOORS = [f"FLOOR_{s}" for s in STATS]
 
 
 # ── Inputs ───────────────────────────────────────────────────────────────────
@@ -69,6 +80,23 @@ def counts(df: pd.DataFrame) -> pd.DataFrame:
     for c in STATS:
         out[c] = out[c].astype(float).fillna(0.0)
     return out
+
+
+def synergy_rows(raw_dir: str) -> pd.DataFrame:
+    """Synergy's rows for the 11 play types (PLAYER_ID, TEAM_ID, PLAY_TYPE, STATS, GP), from
+    synergy_playtypes.parquet. Raises if the file is missing: a season in FILL_SYNERGY can't be built
+    without it (run scripts/ingest/synergy_archive.py)."""
+    path = os.path.join(raw_dir, "synergy_playtypes.parquet")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"{path}: this season's play-type fill uses the Synergy archive; run "
+                                f"scripts/ingest/synergy_archive.py --zip <archive>")
+    s = pd.read_parquet(path)
+    s = s[s["PLAY_TYPE"].isin(PLAY_TYPES) & s["PLAYER_ID"].notna()].copy()
+    s["PLAYER_ID"] = s["PLAYER_ID"].astype("int64")
+    s["TEAM_ID"] = s["TEAM_ID"].astype("int64")
+    for c in STATS + ["GP"]:
+        s[c] = s[c].astype(float).fillna(0.0)
+    return s[["PLAYER_ID", "TEAM_ID", "PLAY_TYPE", *STATS, "GP"]]
 
 
 def special_ft(path: str, kinds: list[str]) -> pd.DataFrame:
@@ -182,6 +210,7 @@ def fill_team(cells: pd.DataFrame, row_t: pd.DataFrame, col_t: pd.DataFrame) -> 
     free = grid("free", False).astype(bool)
     E = grid("EXPECTED")
     min_fga = grid("MIN_FGA")
+    fl = {s: grid(f"FLOOR_{s}") for s in STATS}     # Synergy's counts to its cutoff (1g); zeros otherwise
     colv = lambda s: col_t[s].reindex(PLAY_TYPES).fillna(0.0).to_numpy(float)
     rowv = lambda s: row_t[s].reindex(players).fillna(0.0).to_numpy(float)
 
@@ -189,7 +218,7 @@ def fill_team(cells: pd.DataFrame, row_t: pd.DataFrame, col_t: pd.DataFrame) -> 
     fga_pp = np.where(colv("POSS") > 0, colv("FGA") / np.where(colv("POSS") > 0, colv("POSS"), 1.0), 0.9)
     fga_pp = np.clip(fga_pp, 0.3, 1.5)
     min_fga = np.minimum(min_fga, np.clip(rowv("FGA"), 0, None)[:, None])   # never above his attempts
-    lo_plays = np.where(free, min_fga / fga_pp[None, :], 0.0)
+    lo_plays = np.where(free, np.maximum(min_fga / fga_pp[None, :], fl["POSS"]), 0.0)
     plays, above = fill_plays(E, free, rowv("POSS"), colv("POSS"), lo_plays)
 
     out = {"POSS": plays}
@@ -202,15 +231,15 @@ def fill_team(cells: pd.DataFrame, row_t: pd.DataFrame, col_t: pd.DataFrame) -> 
     # A play ends in at most one shot and at most 3 points (and-ones aside); what the caps can't place
     # is spread later with the player's remainder
     out["FGA"] = rake(plays * per_play("FGA"), np.clip(rowv("FGA"), 0, None), np.clip(colv("FGA"), 0, None),
-                      np.minimum(np.where(free, min_fga, 0.0), plays), np.where(free, plays, 0.0))
+                      np.minimum(np.where(free, np.maximum(min_fga, fl["FGA"]), 0.0), plays), np.where(free, plays, 0.0))
     out["FGM"] = rake(plays * per_play("FGM"), np.clip(rowv("FGM"), 0, None), np.clip(colv("FGM"), 0, None),
-                      zero, out["FGA"])
+                      np.minimum(fl["FGM"], out["FGA"]), out["FGA"])
     out["FG3M"] = rake(plays * per_play("FG3M"), np.clip(rowv("FG3M"), 0, None), np.clip(colv("FG3M"), 0, None),
-                       zero, out["FGM"])
+                       np.minimum(fl["FG3M"], out["FGM"]), out["FGM"])
     out["PTS"] = rake(plays * per_play("PTS"), np.clip(rowv("PTS"), 0, None), np.clip(colv("PTS"), 0, None),
-                      zero, np.where(free, 3 * plays, 0.0))
+                      np.minimum(fl["PTS"], 3 * plays), np.where(free, 3 * plays, 0.0))
     out["TOV"] = rake(plays * per_play("TOV"), np.clip(rowv("TOV"), 0, None), np.clip(colv("TOV"), 0, None),
-                      zero, np.where(free, plays, 0.0))
+                      np.minimum(fl["TOV"], plays), np.where(free, plays, 0.0))
 
     res = c.copy()
     idx = pd.MultiIndex.from_product([players, PLAY_TYPES], names=["PLAYER_ID", "PLAY_TYPE"])
@@ -293,6 +322,42 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
     known = known.groupby(["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"], as_index=False).agg(
         {**{s: "sum" for s in STATS}, "GP": "max", "SOURCE": "first"})
 
+    # 1g: rows NBA.com doesn't list, from the Synergy archive
+    K3 = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]
+    mode = cfg.get("FILL_SYNERGY", {}).get(season) if slug == "regular" else None
+    floors = pd.DataFrame(columns=K3 + FLOORS)
+    if mode:
+        syn = synergy_rows(raw_dir)
+        have = set(map(tuple, known[K3].to_numpy()))
+        unl = syn[[tuple(k) not in have for k in syn[K3].to_numpy()]]
+        if mode == "full":
+            # Where both list a row, the better source is the one that saw more of his games: NBA.com's
+            # row unless it covers fewer games than he played (box score) and Synergy's covers more
+            # (2014-15, 2015-16 and 2019-20 to 2022-23 have NBA.com rows missing half his games or more).
+            # Synergy's own games count can run high (Westbrook 2013-14: 52 against 46 played), so it
+            # counts only up to his box-score games.
+            both = (known.merge(syn, on=K3, suffixes=("", "_syn"))
+                         .merge(tg[key + ["GP"]].rename(columns={"GP": "GP_box"}), on=key))
+            swap = both[(both["GP"] < both["GP_box"])
+                        & (np.minimum(both["GP_syn"], both["GP_box"]) > both["GP"])]
+            if len(swap):
+                idx = pd.MultiIndex.from_frame(swap[K3])
+                drop = pd.MultiIndex.from_frame(known[K3]).isin(idx)
+                rep = syn.set_index(K3).loc[idx].reset_index()
+                gain = rep["POSS"].sum() - swap["POSS"].sum()
+                known = pd.concat([known[~drop], rep.assign(SOURCE="synergy")], ignore_index=True)
+                print(f"[INFO] Play-type fill: {len(swap)} NBA.com rows miss games Synergy's rows cover; took "
+                      f"Synergy's ({gain:+.0f} plays)")
+            known = pd.concat([known, unl.assign(SOURCE="synergy")], ignore_index=True)
+            print(f"[INFO] Play-type fill: {len(unl)} rows NBA.com doesn't list taken from the Synergy archive "
+                  f"({unl['POSS'].sum():.0f} plays)")
+        elif mode == "to_date":
+            floors = unl[K3 + STATS].rename(columns={s: f"FLOOR_{s}" for s in STATS})
+            print(f"[INFO] Play-type fill: {len(unl)} rows NBA.com doesn't list have Synergy's counts to its "
+                  f"cutoff as minimums ({unl['POSS'].sum():.0f} plays)")
+        else:
+            raise ValueError(f"FILL_SYNERGY[{season}] = {mode!r}: expected 'full' or 'to_date'")
+
     # Every player x team x play type
     grid = tg[key + ["OFF_POSS", "GP"]].rename(columns={"GP": "STINT_GP"}).merge(
         pd.DataFrame({"PLAY_TYPE": PLAY_TYPES}), how="cross")
@@ -302,7 +367,13 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
         print(f"[WARN] Play-type fill: {extra[key].drop_duplicates().shape[0]} listed player-teams not in the "
               f"game log; kept as listed")
     cells = grid.merge(known, on=key + ["PLAY_TYPE"], how="left")
+    if mode == "full":   # Synergy lists every row with a play, so a row neither one lists had none
+        none = cells["SOURCE"].isna()
+        cells.loc[none, STATS + ["GP"]] = 0.0
+        cells.loc[none, "SOURCE"] = "none"
     cells["free"] = cells["SOURCE"].isna()
+    cells = cells.merge(floors, on=K3, how="left")
+    cells[FLOORS] = cells[FLOORS].astype(float).fillna(0.0)
 
     # Expected plays: his rate per possession (previous seasons + this season's other teams),
     # padded toward the rate for his position
@@ -329,6 +400,13 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
     K = cells["PLAY_TYPE"].map(API_TO_SLUG).map(cfg["FILL_PADDING_POSS"]).to_numpy(float)
     rate = (h_pl + o_pl + K * pos_rate) / (h_po + o_po + K)
     cells["EXPECTED"] = rate * cells["OFF_POSS"]
+    if mode == "to_date":
+        # What Synergy saw to its cutoff, plus his expected plays in the games after it
+        cov = pd.read_parquet(os.path.join(raw_dir, "synergy_coverage.parquet")).set_index(key)
+        after = (1 - cov["MIN_COVERED"] / cov["MIN"].where(cov["MIN"] > 0)).clip(0, 1)
+        after = after.reindex(pd.MultiIndex.from_frame(cells[key])).fillna(1.0).to_numpy()
+        cells["EXPECTED"] = np.where(cells["free"], cells["FLOOR_POSS"] + cells["EXPECTED"] * after,
+                                     cells["EXPECTED"])
 
     # Minimum attempts from tagged shots
     tags = shot_tags(os.path.join(raw_dir, "nba_pbp_shots.parquet"), season)
@@ -376,11 +454,12 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
     by = [cells["PLAYER_ID"], cells["TEAM_ID"]]
     for s in STATS:
         left = (box[s].to_numpy() - tot[s].to_numpy())
+        above_floor = (cells[s] - cells[f"FLOOR_{s}"]).clip(lower=0.0)   # a cut never goes below 1g's minimum
         if s in ("FGM", "FG3M"):
             room = (cells["FGA"] - cells["FGM"]) if s == "FGM" else (cells["FGM"] - cells["FG3M"])
-            basis = np.where(left > 0, room.clip(lower=0.0), cells[s].clip(lower=0.0))
+            basis = np.where(left > 0, room.clip(lower=0.0), above_floor)
         else:
-            basis = cells[s].clip(lower=0.0).to_numpy()
+            basis = np.where(left > 0, cells[s].clip(lower=0.0), above_floor)
         basis = pd.Series(basis, index=cells.index)
         bsum = basis.groupby(by).transform("sum")
         alt = cells["POSS"].clip(lower=0.0) + 1e-9
@@ -410,7 +489,7 @@ def to_wide(cells: pd.DataFrame, df_pt: pd.DataFrame) -> pd.DataFrame:
     SCORE_POSS_PCT and PERCENTILE are NBA.com's, from his biggest listed row (blank if none)."""
     g = cells.groupby(["PLAYER_ID", "PLAY_TYPE"])
     agg = g[STATS + ["GP"]].sum()
-    agg["LISTED"] = g["SOURCE"].agg(lambda s: bool((s != "filled").any()))
+    agg["LISTED"] = g["SOURCE"].agg(lambda s: bool((~s.isin(["filled", "none"])).any()))
     nba = (df_pt.sort_values("POSS", ascending=False).drop_duplicates(["PLAYER_ID", "PLAY_TYPE"])
            .set_index(["PLAYER_ID", "PLAY_TYPE"]))
     for c in ("SCORE_POSS_PCT", "PERCENTILE"):

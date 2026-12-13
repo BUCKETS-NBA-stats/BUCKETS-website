@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T09:01:17.454572+00:00",
+  "generated_at_utc": "2026-12-13T16:49:10.107421+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
@@ -18,5 +18,5 @@
   "league_xfg": 0.4833,
   "league_fg_pct": 0.4738,
   "problems": [],
-  "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_shot_quality.parquet"
+  "output": "C:/BUCKETS/dev/assets/data/raw/2026-27/regular/nba_shot_quality.parquet"
 }

@@ -116,6 +116,13 @@ We round only when recovering a real whole count from NBA.com's rounded rates: t
 
 Every player now has some estimated plays, so the dagger is kept for players where it really matters. Each player-season gets the share of his play-type plays given above the 10-play line in 1a: a traded player's missing stint, or a row NBA.com dropped. Under-10 fills don't count, since every player has them and they're small by construction. The dagger shows when that share is above 10%.
 
+### 1g. Seasons in the old Synergy downloads (Decided, built)
+
+Synergy recorded the rows NBA.com leaves out, and real data beats an estimate. Our archive of Synergy's files (`scripts/ingest/synergy_archive.py`) covers the regular seasons 2005-06 to 2022-23 in full and 2023-24 to March 20, 2024. Where both have a row, the source that saw all his games wins: NBA.com's row unless it covers fewer games than he played (box score) and Synergy's covers more (Synergy's own games count can run high, so it counts only up to his box-score games). They agree within 2 plays on 98.6-100% of rows. Every row where they differ by more than 5 plays and 10% (76 rows, all in 2014-15, 2015-16 and 2019-20 to 2022-23) is an NBA.com row missing games: NBA.com's games for the row are below his box-score games (Boban Marjanovic 2019-20: 23 of 44; JaVale McGee 2022-23: 12 of 42), while Synergy's match them and its rows add up to his box-score shots.
+
+- **2013-14 to 2022-23:** every row NBA.com doesn't list takes Synergy's numbers. NBA.com's rows plus Synergy's add up to each team's play-type totals, so nothing is left to estimate except each player's small remainder (as in 1a, step 5). Against Synergy, the 1a estimate was off by about 1 play in a typical row and 4-6.5 plays in the worst 10%, and put 800-1,200 plays a season in rows that had none.
+- **2023-24:** what Synergy saw to March 20 is each row's minimum, and the estimate adds only the rest of the season: each row starts at Synergy's count plus his expected plays in his games after March 20, and the grid runs as in 1a. Example: Jalen Brunson's Misc row (not listed by NBA.com) had 70 plays by March 20; the 1a estimate gave him 23 for the season, the new fill 78.
+
 ## Part 2: Assists and passing plays
 
 ### 2a. Assists (Decided)

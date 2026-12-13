@@ -403,7 +403,7 @@ def player_figures(S: dict, player: str) -> dict:
                   "rortg": 100 * tot_rpc / tot_plays if tot_plays >= bs.MIN_PLAYS_RORTG - 1e-6 else np.nan,
                   "sc_rpc": o["sc_rpc"] + F["off"]["rpc"] + tr["sc_rpc"],
                   "pm_rpc": o["pm_rpc"] + tr["pm_rpc"]}
-    # Exactly 5 plays: whether the pipeline's sum lands just under or over 5 is down to rounding; follow the CSV
+    # Exactly MIN_PLAYS_RORTG plays: whether the pipeline's sum lands just under or over 5 is down to rounding; follow the CSV
     if abs(tot_plays - bs.MIN_PLAYS_RORTG) < 1e-6 and pd.isna(row.get("Total rORTG")):
         F["total"]["rortg"] = np.nan
     return F
@@ -662,7 +662,7 @@ def paragraphs(F: dict) -> list[tuple[str, str]]:
          f"<b>{sgn(T_['rpc'])} relative points created, or {per_g(T_['rpc'])}.</b> That came on {n0(T_['plays'])} plays "
          f"({pct(T_['usage'])} creation usage), ")
     t += (f"for an rORTG of {sgn(T_['rortg'])}. " if pd.notna(T_["rortg"])
-          else "too few for an rORTG (we leave it blank under 5 plays). ")
+          else f"too few for an rORTG (we leave it blank under {bs.MIN_PLAYS_RORTG:.0f} plays). ")
     t += (f"Scoring accounts for {sgn(T_['sc_rpc'])} ({per_g(T_['sc_rpc'])}) and playmaking for {sgn(T_['pm_rpc'])} "
           f"({per_g(T_['pm_rpc'])}).")
     out.append(("Overall", t))

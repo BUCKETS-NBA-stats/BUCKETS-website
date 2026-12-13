@@ -16,6 +16,8 @@ Writes to assets/data/raw/{season}/regular/:
                                   used to match Synergy's names to NBA.com player IDs; fetched once
   nba_preseason_player_team.parquet  NBA.com's preseason shots and assists by player and team, for the
                                   preseason check; fetched once
+  synergy_coverage.parquet        partial seasons only (2023-24, to March 20, 2024): each player's
+                                  minutes with each team in the games the archive covers
 
 Each Synergy row gets the NBA.com PLAYER_ID of the same player on the same team that season. Rows for
 a player NBA.com doesn't list on that team in the regular season are dropped: a few plays a season,
@@ -194,6 +196,42 @@ def nba_preseason(season: str, sleep: float) -> pd.DataFrame:
         GP=("GAME_ID", "nunique"), FGA=("FGA", "sum"), AST=("AST", "sum"))
     out.to_parquet(path + ".tmp", index=False)
     os.replace(path + ".tmp", path)
+    return out
+
+
+# Seasons the archive holds only part of, and the last game date it covers. 2023-24 was downloaded
+# around March 21, 2024: every team's first 67 to 70 games, through March 20 less four games played
+# late that night.
+PARTIAL_SEASONS = {"2023-24": "2024-03-20"}
+
+
+def coverage(season: str, team: pd.DataFrame, sleep: float) -> pd.DataFrame:
+    """For a partial season: each player's minutes with each team in the games Synergy covers
+    (PLAYER_ID, TEAM_ID, MIN, MIN_COVERED, GP, GP_COVERED). Synergy's team files give each team's
+    games covered (N); they're the team's first N games by date. Staging uses MIN_COVERED / MIN to
+    estimate his possessions after the cutoff (scripts/stage/fill_playtypes.py)."""
+    from nba_api.stats.endpoints import leaguegamelog
+    from scripts.ingest.nba_playtypes import with_retries
+
+    def _call() -> pd.DataFrame:
+        return leaguegamelog.LeagueGameLog(
+            season=season, season_type_all_star="Regular Season", player_or_team_abbreviation="P",
+        ).get_data_frames()[0]
+
+    log = with_retries(_call, f"NBA player game log {season}", attempts=5)
+    time.sleep(sleep)
+    games = (log.drop_duplicates(["TEAM_ID", "GAME_ID"]).sort_values(["GAME_DATE", "GAME_ID"])
+                .assign(n=lambda d: d.groupby("TEAM_ID").cumcount() + 1)[["TEAM_ID", "GAME_ID", "n"]])
+    covered_n = team[team["PLAY_TYPE"] == "Overall"].set_index("TEAM_ID")["GP"]
+    log = log.merge(games, on=["TEAM_ID", "GAME_ID"])
+    log["covered"] = log["n"] <= log["TEAM_ID"].map(covered_n)
+    out = (log.assign(MIN_C=log["MIN"].where(log["covered"], 0.0), GP_C=log["covered"].astype(int))
+              .groupby(["PLAYER_ID", "TEAM_ID"], as_index=False)
+              .agg(MIN=("MIN", "sum"), MIN_COVERED=("MIN_C", "sum"), GP=("GAME_ID", "nunique"),
+                   GP_COVERED=("GP_C", "sum")))
+    last = log.loc[log["covered"], "GAME_DATE"].max()
+    if str(last)[:10] != PARTIAL_SEASONS[season]:
+        raise ValueError(f"{season}: Synergy's games run to {last}, expected {PARTIAL_SEASONS[season]}")
     return out
 
 
@@ -420,6 +458,11 @@ def main() -> int:
         for df, name in [(plays, "synergy_playtypes.parquet"), (assists, "synergy_assists.parquet"),
                          (team, "synergy_playtypes_team.parquet")]:
             write(df, season, name)
+        if season in PARTIAL_SEASONS:
+            cov = coverage(season, team, args.sleep)
+            write(cov, season, "synergy_coverage.parquet")
+            print(f"[OK] {season}: Synergy covers {cov.MIN_COVERED.sum() / cov.MIN.sum():.1%} of minutes "
+                  f"(games through {PARTIAL_SEASONS[season]})")
         report[season] = {
             "dropped_rows": int(len(drop_list)), "dropped_plays": int(drop_list.PLAYS.sum()),
             "dropped": drop_list.to_dict("records"),

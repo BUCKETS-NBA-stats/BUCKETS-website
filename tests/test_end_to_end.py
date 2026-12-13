@@ -241,6 +241,50 @@ for season, yr in SEASONS:
         run_check("1", "1g", f"{season} '{col}' valid values", ok,
                   f"unexpected values: {bad_vals.tolist()[:5]}" if not ok else "")
 
+# 1h. Play-type rows from the Synergy archive (docs/filling_every_cell_plan.md, 1g; config FILL_SYNERGY).
+#     "full" seasons: nothing estimated, and (where the raw archive table is here) every row NBA.com
+#     doesn't list equals Synergy's. "to_date" seasons: no estimated row ends below Synergy's count.
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+from scripts.calculate.config import FILL_SYNERGY  # noqa: E402
+
+_K3 = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]
+for _s, _mode in FILL_SYNERGY.items():
+    _pt_path = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{_s}__regular__playtypes.parquet")
+    if not os.path.exists(_pt_path):
+        run_check("1", "1h", f"{_s} play-type table exists", False, _pt_path)
+        continue
+    _pt = pd.read_parquet(_pt_path)
+    if _mode == "full":
+        _n_est = int((_pt["SOURCE"] == "filled").sum())
+        run_check("1", "1h", f"{_s} no estimated play-type rows (Synergy archive season)", _n_est == 0,
+                  f"{_n_est} rows estimated" if _n_est else "")
+        _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _s, "regular", "synergy_playtypes.parquet")
+        if os.path.exists(_raw):
+            _syn = pd.read_parquet(_raw)
+            _syn = _syn[_syn["PLAYER_ID"].notna()].astype({"PLAYER_ID": "int64"}).set_index(_K3)["POSS"]
+            _from = _pt[_pt["SOURCE"] == "synergy"].set_index(_K3)["POSS"]
+            # Before the remainder spread the rows equal Synergy's exactly. The spread moves them by his
+            # last 1-2 box-score shots, in proportion (so 3 plays or 2% of the row), plus whatever his NBA.com rows fall short of Synergy's for the
+            # same play types (an NBA.com row is kept unless it misses games Synergy's covers).
+            _lst = _pt[_pt["SOURCE"].isin(["listed", "kept"])].set_index(_K3)["POSS"]
+            _short = ((_syn.reindex(_lst.index).astype(float) - _lst).clip(lower=0)
+                      .groupby(level=[0, 1]).sum())
+            _base = _syn.reindex(_from.index).astype(float)
+            _allow = (np.maximum(3, 0.02 * _base.to_numpy())
+                      + _short.reindex(_from.index.droplevel(2)).fillna(0.0).to_numpy())
+            _err = (_from - _base).abs()
+            _bad = int((_err.to_numpy() > _allow).sum())
+            run_check("1", "1h", f"{_s} rows from Synergy within 3 plays or 2% of the archive (plus his "
+                      f"NBA.com rows' shortfall)", _bad == 0,
+                      f"{_bad} rows off by more than allowed; max {_err.max():.1f}" if _bad else "")
+    else:
+        _f = _pt[_pt["SOURCE"] == "filled"]
+        _short = (_f["FLOOR_POSS"] - _f["POSS"]).clip(lower=0)
+        run_check("1", "1h", f"{_s} estimated rows at or above Synergy's count to its cutoff",
+                  float(_short.sum()) < 20 and float(_short.max()) < 1,
+                  f"{int((_short > 0.01).sum())} rows short by {_short.sum():.1f} plays in all, max {_short.max():.2f}")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SECTION 2 — ACCOUNTING IDENTITIES
@@ -816,7 +860,7 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
                   len(bad) == 0,
                   f"{len(bad)} values > 60 (max={v.abs().max():.2f})" if len(bad) else "")
 
-# 5i. rORTG is blank with fewer than 5 plays in its category (MIN_PLAYS_RORTG), and never beyond 300 when shown.
+# 5i. rORTG is blank with fewer than 10 plays in its category (MIN_PLAYS_RORTG), and never beyond 300 when shown.
 # With almost no plays, rPC per 100 plays (rPC counts plays below expected) used to run to 1e93.
 for season, yr in SEASONS:
     _df = season_dfs[season]
@@ -828,12 +872,12 @@ for season, yr in SEASONS:
             continue
         r = f(_df, col)
         plays = f(_df, plays_col) * _gp
-        _n_low += int((r.notna() & (plays < 4.99)).sum())
+        _n_low += int((r.notna() & (plays < bs.MIN_PLAYS_RORTG - 0.01)).sum())
         _n_big += int((r.abs() > 300).sum())
         _worst = max(_worst, float(r.abs().max()) if r.notna().any() else 0.0)
-    run_check("5", "5i", f"{season} rORTG blank under 5 plays and within +/-300",
+    run_check("5", "5i", f"{season} rORTG blank under {bs.MIN_PLAYS_RORTG:.0f} plays and within +/-300",
               _n_low == 0 and _n_big == 0,
-              f"{_n_low} shown under 5 plays, {_n_big} beyond 300 (max |rORTG|={_worst:.1f})"
+              f"{_n_low} shown under {bs.MIN_PLAYS_RORTG:.0f} plays, {_n_big} beyond 300 (max |rORTG|={_worst:.1f})"
               if (_n_low or _n_big) else "")
 
 # 5i. No Plays/g values exceeding 50
@@ -1102,15 +1146,15 @@ for season, yr in SEASONS:
         max_e, n_fail, _ = identity_check(df, lhs, rhs, fillna_zero=True)
         run_check("8", "8a", f"{season} {lhs} = {' + '.join(rhs)}", n_fail == 0, f"max_err={max_e:.4f}")
 
-    # 8b. rORTG of each part = 100 x rPC / plays, blank under 5 plays
+    # 8b. rORTG of each part = 100 x rPC / plays, blank under MIN_PLAYS_RORTG plays
     for parts in PART_LABELS.values():
         for p in parts:
             plays = f(df, f"{p} creation usage") / 100 * poss
             expect = 100 * f(df, f"{p} rPC/g") * gp / plays
             got = f(df, f"{p} rORTG")
             shown = got.notna()
-            n_fail = int(((got - expect).abs()[shown] > 0.01).sum()) + int((shown & (plays < 4.99)).sum())
-            run_check("8", "8b", f"{season} {p} rORTG = 100 x rPC / plays, blank under 5 plays", n_fail == 0,
+            n_fail = int(((got - expect).abs()[shown] > 0.01).sum()) + int((shown & (plays < bs.MIN_PLAYS_RORTG - 0.01)).sum())
+            run_check("8", "8b", f"{season} {p} rORTG = 100 x rPC / plays, blank under {bs.MIN_PLAYS_RORTG:.0f} plays", n_fail == 0,
                       f"n_fail={n_fail}")
 
     # 8c. TS% in [0, 150], blank where the context has no data

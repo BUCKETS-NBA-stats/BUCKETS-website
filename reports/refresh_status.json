@@ -1,17 +1,17 @@
 {
-  "last_refresh_utc": "2026-12-13T09:01:23.511431+00:00",
-  "season": "2026-27",
-  "season_type": "Regular Season",
-  "staging_path": "assets/data/staging/2026-27__regular.parquet",
-  "rows": 493,
-  "cols": 590,
+  "last_refresh_utc": "2026-12-13T18:54:07.080267+00:00",
+  "season": "2025-26",
+  "season_type": "Playoffs",
+  "staging_path": "assets/data/staging/2025-26__playoffs.parquet",
+  "rows": 230,
+  "cols": 588,
   "ok": true,
   "carry_forward": {
-    "nba_pass__missing": 1,
+    "nba_pass__missing": 0,
     "nba_pass__carried_forward": 0,
     "nba_pt__missing": 0,
     "nba_pt__carried_forward": 0,
-    "pbp__missing": 1,
+    "pbp__missing": 0,
     "pbp__carried_forward": 0
   }
 }
