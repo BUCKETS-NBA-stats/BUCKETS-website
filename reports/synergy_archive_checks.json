@@ -1,0 +1,1582 @@
+{
+ "2005-06": {
+  "matching": {
+   "rows": 507,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 45046,
+   "box_total": 50711,
+   "total_ratio": 0.8883,
+   "matched_rows_ratio": 0.8883,
+   "players_50plus": 255,
+   "ratio_p10_median_p90": [
+    0.807,
+    0.869,
+    0.932
+   ],
+   "exact_pct": 1.2,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 99.8,
+   "transition_share_pct": 17.4
+  },
+  "box_score": {
+   "fga_ratio": 0.9423,
+   "pts_ratio": 0.9405,
+   "rows_fga_exact_pct": 6.1,
+   "rows_syn_fga_over_box_by_5plus": 1,
+   "syn_fga_with_no_box_row": 1,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9434,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0253,
+   "note": "partial season: compared with the full season, so not a test of preseason"
+  },
+  "games": {
+   "rows": 507,
+   "exact_pct": 27.4,
+   "syn_over_nba_total": 1.1033,
+   "rows_more_than_nba": 341
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 512,
+   "missing_rows": 5,
+   "missing_minutes": 36,
+   "missing_minutes_pct": 0.006,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Andre Barrett",
+     "TEAM_ABBREVIATION": "PHX",
+     "GP": 2,
+     "MIN": 21
+    },
+    {
+     "PLAYER_NAME": "Randy Holcomb",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 4,
+     "MIN": 10
+    },
+    {
+     "PLAYER_NAME": "Bryon Russell",
+     "TEAM_ABBREVIATION": "DEN",
+     "GP": 1,
+     "MIN": 3
+    },
+    {
+     "PLAYER_NAME": "Alex Scales",
+     "TEAM_ABBREVIATION": "SAS",
+     "GP": 1,
+     "MIN": 1
+    },
+    {
+     "PLAYER_NAME": "Josh Davis",
+     "TEAM_ABBREVIATION": "HOU",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2006-07": {
+  "matching": {
+   "rows": 485,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 47777,
+   "box_total": 52365,
+   "total_ratio": 0.9124,
+   "matched_rows_ratio": 0.9124,
+   "players_50plus": 275,
+   "ratio_p10_median_p90": [
+    0.858,
+    0.907,
+    0.952
+   ],
+   "exact_pct": 0.7,
+   "hc_plus_tr_over_all": 0.9998,
+   "hc_plus_tr_equal_pct": 98.7,
+   "transition_share_pct": 16.8
+  },
+  "box_score": {
+   "fga_ratio": 0.9318,
+   "pts_ratio": 0.9271,
+   "rows_fga_exact_pct": 6.2,
+   "rows_syn_fga_over_box_by_5plus": 2,
+   "syn_fga_with_no_box_row": 1,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9329,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0,
+   "note": "partial season: compared with the full season, so not a test of preseason"
+  },
+  "games": {
+   "rows": 485,
+   "exact_pct": 44.3,
+   "syn_over_nba_total": 1.0186,
+   "rows_more_than_nba": 204
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 487,
+   "missing_rows": 2,
+   "missing_minutes": 3,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Lou Amundson",
+     "TEAM_ABBREVIATION": "UTA",
+     "GP": 1,
+     "MIN": 2
+    },
+    {
+     "PLAYER_NAME": "Jeremy Richardson",
+     "TEAM_ABBREVIATION": "POR",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2007-08": {
+  "matching": {
+   "rows": 526,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 47236,
+   "box_total": 53506,
+   "total_ratio": 0.8828,
+   "matched_rows_ratio": 0.8828,
+   "players_50plus": 272,
+   "ratio_p10_median_p90": [
+    0.827,
+    0.885,
+    0.937
+   ],
+   "exact_pct": 0.0,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 99.6,
+   "transition_share_pct": 17.0
+  },
+  "box_score": {
+   "fga_ratio": 0.9487,
+   "pts_ratio": 0.9456,
+   "rows_fga_exact_pct": 7.4,
+   "rows_syn_fga_over_box_by_5plus": 2,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9497,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0,
+   "note": "partial season: compared with the full season, so not a test of preseason"
+  },
+  "games": {
+   "rows": 526,
+   "exact_pct": 46.2,
+   "syn_over_nba_total": 1.0115,
+   "rows_more_than_nba": 175
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 526,
+   "missing_rows": 1,
+   "missing_minutes": 2,
+   "missing_minutes_pct": 0.0,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Marcus Williams",
+     "TEAM_ABBREVIATION": "SAS",
+     "GP": 1,
+     "MIN": 2
+    }
+   ]
+  }
+ },
+ "2008-09": {
+  "matching": {
+   "rows": 513,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 49586,
+   "box_total": 51605,
+   "total_ratio": 0.9609,
+   "matched_rows_ratio": 0.9609,
+   "players_50plus": 256,
+   "ratio_p10_median_p90": [
+    0.91,
+    0.968,
+    1.036
+   ],
+   "exact_pct": 5.9,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.6,
+   "transition_share_pct": 16.3
+  },
+  "box_score": {
+   "fga_ratio": 0.9864,
+   "pts_ratio": 0.9744,
+   "rows_fga_exact_pct": 11.9,
+   "rows_syn_fga_over_box_by_5plus": 25,
+   "syn_fga_with_no_box_row": 1,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9855,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0056
+  },
+  "games": {
+   "rows": 513,
+   "exact_pct": 51.7,
+   "syn_over_nba_total": 1.0157,
+   "rows_more_than_nba": 188
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 515,
+   "missing_rows": 2,
+   "missing_minutes": 16,
+   "missing_minutes_pct": 0.003,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Linton Johnson",
+     "TEAM_ABBREVIATION": "CHA",
+     "GP": 2,
+     "MIN": 13
+    },
+    {
+     "PLAYER_NAME": "Adonal Foyle",
+     "TEAM_ABBREVIATION": "MEM",
+     "GP": 1,
+     "MIN": 3
+    }
+   ]
+  }
+ },
+ "2009-10": {
+  "matching": {
+   "rows": 510,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 50519,
+   "box_total": 52258,
+   "total_ratio": 0.9667,
+   "matched_rows_ratio": 0.9667,
+   "players_50plus": 257,
+   "ratio_p10_median_p90": [
+    0.946,
+    0.972,
+    0.989
+   ],
+   "exact_pct": 5.1,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.4,
+   "transition_share_pct": 17.8
+  },
+  "box_score": {
+   "fga_ratio": 0.9931,
+   "pts_ratio": 0.9844,
+   "rows_fga_exact_pct": 21.8,
+   "rows_syn_fga_over_box_by_5plus": 5,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9932,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0068
+  },
+  "games": {
+   "rows": 510,
+   "exact_pct": 59.6,
+   "syn_over_nba_total": 1.0143,
+   "rows_more_than_nba": 162
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 511,
+   "missing_rows": 1,
+   "missing_minutes": 7,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Dwayne Jones",
+     "TEAM_ABBREVIATION": "PHX",
+     "GP": 2,
+     "MIN": 7
+    }
+   ]
+  }
+ },
+ "2010-11": {
+  "matching": {
+   "rows": 540,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 52284,
+   "box_total": 52887,
+   "total_ratio": 0.9886,
+   "matched_rows_ratio": 0.9886,
+   "players_50plus": 267,
+   "ratio_p10_median_p90": [
+    0.976,
+    0.991,
+    1.0
+   ],
+   "exact_pct": 27.7,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 100.0,
+   "transition_share_pct": 17.4
+  },
+  "box_score": {
+   "fga_ratio": 0.9948,
+   "pts_ratio": 0.9858,
+   "rows_fga_exact_pct": 23.7,
+   "rows_syn_fga_over_box_by_5plus": 9,
+   "syn_fga_with_no_box_row": 1,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9946,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0062
+  },
+  "games": {
+   "rows": 540,
+   "exact_pct": 65.6,
+   "syn_over_nba_total": 1.0099,
+   "rows_more_than_nba": 153
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 542,
+   "missing_rows": 2,
+   "missing_minutes": 4,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Hassan Whiteside",
+     "TEAM_ABBREVIATION": "SAC",
+     "GP": 1,
+     "MIN": 2
+    },
+    {
+     "PLAYER_NAME": "Gani Lawal",
+     "TEAM_ABBREVIATION": "PHX",
+     "GP": 1,
+     "MIN": 2
+    }
+   ]
+  }
+ },
+ "2011-12": {
+  "matching": {
+   "rows": 515,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 41179,
+   "box_total": 41533,
+   "total_ratio": 0.9915,
+   "matched_rows_ratio": 0.9915,
+   "players_50plus": 234,
+   "ratio_p10_median_p90": [
+    0.979,
+    0.996,
+    1.0
+   ],
+   "exact_pct": 44.9,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.2,
+   "transition_share_pct": 18.8
+  },
+  "box_score": {
+   "fga_ratio": 0.9951,
+   "pts_ratio": 0.9886,
+   "rows_fga_exact_pct": 28.2,
+   "rows_syn_fga_over_box_by_5plus": 1,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9953,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0211
+  },
+  "games": {
+   "rows": 515,
+   "exact_pct": 77.3,
+   "syn_over_nba_total": 1.01,
+   "rows_more_than_nba": 112
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 515,
+   "missing_rows": 0,
+   "missing_minutes": 0,
+   "missing_minutes_pct": 0.0,
+   "missing_biggest": []
+  }
+ },
+ "2012-13": {
+  "matching": {
+   "rows": 521,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "assists": {
+   "syn_total": 54118,
+   "box_total": 54415,
+   "total_ratio": 0.9945,
+   "matched_rows_ratio": 0.9946,
+   "players_50plus": 276,
+   "ratio_p10_median_p90": [
+    0.983,
+    0.998,
+    1.0
+   ],
+   "exact_pct": 45.3,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.4,
+   "transition_share_pct": 18.5
+  },
+  "box_score": {
+   "fga_ratio": 0.9955,
+   "pts_ratio": 0.9907,
+   "rows_fga_exact_pct": 30.4,
+   "rows_syn_fga_over_box_by_5plus": 2,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9956,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0016
+  },
+  "games": {
+   "rows": 521,
+   "exact_pct": 78.5,
+   "syn_over_nba_total": 1.0111,
+   "rows_more_than_nba": 109
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 522,
+   "missing_rows": 1,
+   "missing_minutes": 5,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Jeremy Tyler",
+     "TEAM_ABBREVIATION": "ATL",
+     "GP": 1,
+     "MIN": 5
+    }
+   ]
+  }
+ },
+ "2013-14": {
+  "matching": {
+   "rows": 545,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3124,
+   "syn_rows": 4946,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 1822,
+   "syn_only_plays": 10540,
+   "syn_only_rows_10plus": 193,
+   "plays_ratio_syn_to_nba": 1.0005,
+   "points_ratio": 1.0014,
+   "fga_ratio": 1.0,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 96.1,
+   "rows_within_2_plays_pct": 99.9,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.0,
+    "Handoff": 1.0,
+    "Isolation": 1.0,
+    "Misc": 1.006,
+    "OffRebound": 1.0,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.0,
+    "PRRollman": 1.0,
+    "Postup": 1.0,
+    "Spotup": 1.0,
+    "Transition": 1.0
+   }
+  },
+  "assists": {
+   "syn_total": 53886,
+   "box_total": 54131,
+   "total_ratio": 0.9955,
+   "matched_rows_ratio": 0.9955,
+   "players_50plus": 281,
+   "ratio_p10_median_p90": [
+    0.985,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 52.0,
+   "hc_plus_tr_over_all": 0.9998,
+   "hc_plus_tr_equal_pct": 99.0,
+   "transition_share_pct": 19.0
+  },
+  "box_score": {
+   "fga_ratio": 0.9982,
+   "pts_ratio": 0.9925,
+   "rows_fga_exact_pct": 38.6,
+   "rows_syn_fga_over_box_by_5plus": 5,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9982,
+   "preseason_weight": 0.0002,
+   "preseason_weight_p95": 0.0078
+  },
+  "games": {
+   "rows": 545,
+   "exact_pct": 84.8,
+   "syn_over_nba_total": 1.0093,
+   "rows_more_than_nba": 78
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 548,
+   "missing_rows": 3,
+   "missing_minutes": 5,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Ronnie Brewer",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 1,
+     "MIN": 2
+    },
+    {
+     "PLAYER_NAME": "Jarvis Varnado",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 1,
+     "MIN": 2
+    },
+    {
+     "PLAYER_NAME": "Lou Amundson",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2014-15": {
+  "matching": {
+   "rows": 574,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3402,
+   "syn_rows": 5346,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 1944,
+   "syn_only_plays": 9546,
+   "syn_only_rows_10plus": 142,
+   "plays_ratio_syn_to_nba": 1.0003,
+   "points_ratio": 1.0019,
+   "fga_ratio": 1.0001,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 98.0,
+   "rows_within_2_plays_pct": 99.9,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.0,
+    "Handoff": 1.0,
+    "Isolation": 1.0,
+    "Misc": 1.002,
+    "OffRebound": 1.0,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.0,
+    "PRRollman": 1.0,
+    "Postup": 1.0,
+    "Spotup": 1.001,
+    "Transition": 1.0
+   }
+  },
+  "assists": {
+   "syn_total": 53976,
+   "box_total": 54202,
+   "total_ratio": 0.9958,
+   "matched_rows_ratio": 0.9959,
+   "players_50plus": 304,
+   "ratio_p10_median_p90": [
+    0.987,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 61.8,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.6,
+   "transition_share_pct": 18.7
+  },
+  "box_score": {
+   "fga_ratio": 0.9991,
+   "pts_ratio": 0.995,
+   "rows_fga_exact_pct": 48.2,
+   "rows_syn_fga_over_box_by_5plus": 3,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.999,
+   "preseason_weight": 0.0007,
+   "preseason_weight_p95": 0.0049
+  },
+  "games": {
+   "rows": 574,
+   "exact_pct": 95.3,
+   "syn_over_nba_total": 1.001,
+   "rows_more_than_nba": 25
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 575,
+   "missing_rows": 1,
+   "missing_minutes": 20,
+   "missing_minutes_pct": 0.003,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Ronny Turiaf",
+     "TEAM_ABBREVIATION": "MIN",
+     "GP": 2,
+     "MIN": 20
+    }
+   ]
+  }
+ },
+ "2015-16": {
+  "matching": {
+   "rows": 525,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3223,
+   "syn_rows": 4998,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 1775,
+   "syn_only_plays": 9662,
+   "syn_only_rows_10plus": 170,
+   "plays_ratio_syn_to_nba": 1.0003,
+   "points_ratio": 1.002,
+   "fga_ratio": 1.0001,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 88.1,
+   "rows_within_2_plays_pct": 99.8,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.0,
+    "Handoff": 1.0,
+    "Isolation": 0.999,
+    "Misc": 1.002,
+    "OffRebound": 1.0,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.0,
+    "PRRollman": 1.001,
+    "Postup": 1.0,
+    "Spotup": 1.0,
+    "Transition": 1.001
+   }
+  },
+  "assists": {
+   "syn_total": 54567,
+   "box_total": 54831,
+   "total_ratio": 0.9952,
+   "matched_rows_ratio": 0.9952,
+   "players_50plus": 297,
+   "ratio_p10_median_p90": [
+    0.986,
+    0.997,
+    1.0
+   ],
+   "exact_pct": 47.1,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 99.6,
+   "transition_share_pct": 18.4
+  },
+  "box_score": {
+   "fga_ratio": 0.9984,
+   "pts_ratio": 0.9936,
+   "rows_fga_exact_pct": 43.6,
+   "rows_syn_fga_over_box_by_5plus": 0,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9982,
+   "preseason_weight": 0.0004,
+   "preseason_weight_p95": 0.0061
+  },
+  "games": {
+   "rows": 525,
+   "exact_pct": 96.8,
+   "syn_over_nba_total": 1.0002,
+   "rows_more_than_nba": 10
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 528,
+   "missing_rows": 3,
+   "missing_minutes": 16,
+   "missing_minutes_pct": 0.003,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "James Ennis III",
+     "TEAM_ABBREVIATION": "MIA",
+     "GP": 3,
+     "MIN": 6
+    },
+    {
+     "PLAYER_NAME": "Sam Dekker",
+     "TEAM_ABBREVIATION": "HOU",
+     "GP": 3,
+     "MIN": 6
+    },
+    {
+     "PLAYER_NAME": "Jarnell Stokes",
+     "TEAM_ABBREVIATION": "MEM",
+     "GP": 2,
+     "MIN": 4
+    }
+   ]
+  }
+ },
+ "2016-17": {
+  "matching": {
+   "rows": 540,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3185,
+   "syn_rows": 5066,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 1881,
+   "syn_only_plays": 11631,
+   "syn_only_rows_10plus": 187,
+   "plays_ratio_syn_to_nba": 1.0003,
+   "points_ratio": 1.0025,
+   "fga_ratio": 1.0,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 82.3,
+   "rows_within_2_plays_pct": 99.7,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.0,
+    "Handoff": 1.001,
+    "Isolation": 0.999,
+    "Misc": 1.001,
+    "OffRebound": 1.0,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.0,
+    "PRRollman": 1.001,
+    "Postup": 1.0,
+    "Spotup": 1.0,
+    "Transition": 1.001
+   }
+  },
+  "assists": {
+   "syn_total": 55406,
+   "box_total": 55660,
+   "total_ratio": 0.9954,
+   "matched_rows_ratio": 0.9954,
+   "players_50plus": 297,
+   "ratio_p10_median_p90": [
+    0.986,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 53.2,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.2,
+   "transition_share_pct": 18.3
+  },
+  "box_score": {
+   "fga_ratio": 0.9984,
+   "pts_ratio": 0.994,
+   "rows_fga_exact_pct": 48.3,
+   "rows_syn_fga_over_box_by_5plus": 0,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9985,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0039
+  },
+  "games": {
+   "rows": 540,
+   "exact_pct": 96.9,
+   "syn_over_nba_total": 1.0003,
+   "rows_more_than_nba": 12
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 542,
+   "missing_rows": 2,
+   "missing_minutes": 2,
+   "missing_minutes_pct": 0.0,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Andrew Bogut",
+     "TEAM_ABBREVIATION": "CLE",
+     "GP": 1,
+     "MIN": 1
+    },
+    {
+     "PLAYER_NAME": "Danuel House Jr.",
+     "TEAM_ABBREVIATION": "WAS",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2017-18": {
+  "matching": {
+   "rows": 602,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3298,
+   "syn_rows": 5346,
+   "nba_rows_in_syn_pct": 99.79,
+   "nba_only_rows": 7,
+   "nba_only_plays": 467,
+   "syn_only_rows": 2055,
+   "syn_only_plays": 12663,
+   "syn_only_rows_10plus": 175,
+   "plays_ratio_syn_to_nba": 1.0003,
+   "points_ratio": 1.0014,
+   "fga_ratio": 1.0001,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 93.6,
+   "rows_within_2_plays_pct": 100.0,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.0,
+    "Handoff": 1.0,
+    "Isolation": 1.0,
+    "Misc": 1.002,
+    "OffRebound": 1.001,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.0,
+    "PRRollman": 1.0,
+    "Postup": 1.0,
+    "Spotup": 1.0,
+    "Transition": 1.0
+   }
+  },
+  "assists": {
+   "syn_total": 56876,
+   "box_total": 57163,
+   "total_ratio": 0.995,
+   "matched_rows_ratio": 0.995,
+   "players_50plus": 312,
+   "ratio_p10_median_p90": [
+    0.985,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 51.3,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 99.6,
+   "transition_share_pct": 18.6
+  },
+  "box_score": {
+   "fga_ratio": 0.9984,
+   "pts_ratio": 0.9948,
+   "rows_fga_exact_pct": 50.2,
+   "rows_syn_fga_over_box_by_5plus": 1,
+   "syn_fga_with_no_box_row": 1,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9982,
+   "preseason_weight": 0.0015,
+   "preseason_weight_p95": 0.0087
+  },
+  "games": {
+   "rows": 602,
+   "exact_pct": 96.0,
+   "syn_over_nba_total": 1.0013,
+   "rows_more_than_nba": 12
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 605,
+   "missing_rows": 3,
+   "missing_minutes": 14,
+   "missing_minutes_pct": 0.002,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Ben Moore",
+     "TEAM_ABBREVIATION": "IND",
+     "GP": 2,
+     "MIN": 9
+    },
+    {
+     "PLAYER_NAME": "Rashad Vaughn",
+     "TEAM_ABBREVIATION": "BKN",
+     "GP": 1,
+     "MIN": 4
+    },
+    {
+     "PLAYER_NAME": "Trey McKinney-Jones",
+     "TEAM_ABBREVIATION": "IND",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2018-19": {
+  "matching": {
+   "rows": 616,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3462,
+   "syn_rows": 5686,
+   "nba_rows_in_syn_pct": 99.94,
+   "nba_only_rows": 2,
+   "nba_only_plays": 42,
+   "syn_only_rows": 2226,
+   "syn_only_plays": 13027,
+   "syn_only_rows_10plus": 164,
+   "plays_ratio_syn_to_nba": 1.0009,
+   "points_ratio": 1.0018,
+   "fga_ratio": 1.0007,
+   "plays_corr": 1.0,
+   "rows_exact_plays_pct": 82.3,
+   "rows_within_2_plays_pct": 98.6,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.001,
+    "Handoff": 1.001,
+    "Isolation": 1.002,
+    "Misc": 1.001,
+    "OffRebound": 1.003,
+    "OffScreen": 0.999,
+    "PRBallHandler": 1.001,
+    "PRRollman": 1.002,
+    "Postup": 1.002,
+    "Spotup": 1.001,
+    "Transition": 1.0
+   }
+  },
+  "assists": {
+   "syn_total": 60094,
+   "box_total": 60483,
+   "total_ratio": 0.9936,
+   "matched_rows_ratio": 0.9936,
+   "players_50plus": 328,
+   "ratio_p10_median_p90": [
+    0.983,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 54.6,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.3,
+   "transition_share_pct": 19.2
+  },
+  "box_score": {
+   "fga_ratio": 0.9993,
+   "pts_ratio": 0.9943,
+   "rows_fga_exact_pct": 51.6,
+   "rows_syn_fga_over_box_by_5plus": 0,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9989,
+   "preseason_weight": 0.0104,
+   "preseason_weight_p95": 0.0167
+  },
+  "games": {
+   "rows": 616,
+   "exact_pct": 97.1,
+   "syn_over_nba_total": 1.0002,
+   "rows_more_than_nba": 11
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 622,
+   "missing_rows": 6,
+   "missing_minutes": 16,
+   "missing_minutes_pct": 0.003,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "George King",
+     "TEAM_ABBREVIATION": "PHX",
+     "GP": 1,
+     "MIN": 6
+    },
+    {
+     "PLAYER_NAME": "Eric Moreland",
+     "TEAM_ABBREVIATION": "PHX",
+     "GP": 1,
+     "MIN": 5
+    },
+    {
+     "PLAYER_NAME": "Kobi Simmons",
+     "TEAM_ABBREVIATION": "CLE",
+     "GP": 1,
+     "MIN": 2
+    },
+    {
+     "PLAYER_NAME": "John Holland",
+     "TEAM_ABBREVIATION": "CLE",
+     "GP": 1,
+     "MIN": 1
+    },
+    {
+     "PLAYER_NAME": "Tyler Ulis",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2019-20": {
+  "matching": {
+   "rows": 591,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3241,
+   "syn_rows": 5384,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 2143,
+   "syn_only_plays": 10741,
+   "syn_only_rows_10plus": 97,
+   "plays_ratio_syn_to_nba": 1.0021,
+   "points_ratio": 1.003,
+   "fga_ratio": 1.002,
+   "plays_corr": 0.9998,
+   "rows_exact_plays_pct": 93.8,
+   "rows_within_2_plays_pct": 99.1,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.004,
+    "Handoff": 1.001,
+    "Isolation": 1.0,
+    "Misc": 1.004,
+    "OffRebound": 1.008,
+    "OffScreen": 1.001,
+    "PRBallHandler": 1.001,
+    "PRRollman": 1.007,
+    "Postup": 1.004,
+    "Spotup": 1.001,
+    "Transition": 1.001
+   }
+  },
+  "assists": {
+   "syn_total": 51478,
+   "box_total": 51649,
+   "total_ratio": 0.9967,
+   "matched_rows_ratio": 0.9967,
+   "players_50plus": 295,
+   "ratio_p10_median_p90": [
+    0.989,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 62.4,
+   "hc_plus_tr_over_all": 0.9998,
+   "hc_plus_tr_equal_pct": 99.3,
+   "transition_share_pct": 19.2
+  },
+  "box_score": {
+   "fga_ratio": 1.0002,
+   "pts_ratio": 0.9952,
+   "rows_fga_exact_pct": 55.9,
+   "rows_syn_fga_over_box_by_5plus": 2,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 1.0001,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.002
+  },
+  "games": {
+   "rows": 589,
+   "exact_pct": 96.6,
+   "syn_over_nba_total": 1.0005,
+   "rows_more_than_nba": 16
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 591,
+   "missing_rows": 2,
+   "missing_minutes": 4,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Marques Bolden",
+     "TEAM_ABBREVIATION": "CLE",
+     "GP": 1,
+     "MIN": 3
+    },
+    {
+     "PLAYER_NAME": "J.P. Macura",
+     "TEAM_ABBREVIATION": "CLE",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2020-21": {
+  "matching": {
+   "rows": 627,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3304,
+   "syn_rows": 5759,
+   "nba_rows_in_syn_pct": 99.88,
+   "nba_only_rows": 4,
+   "nba_only_plays": 113,
+   "syn_only_rows": 2459,
+   "syn_only_plays": 13172,
+   "syn_only_rows_10plus": 160,
+   "plays_ratio_syn_to_nba": 1.0015,
+   "points_ratio": 1.0024,
+   "fga_ratio": 1.0015,
+   "plays_corr": 0.9999,
+   "rows_exact_plays_pct": 91.9,
+   "rows_within_2_plays_pct": 99.3,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.001,
+    "Handoff": 1.001,
+    "Isolation": 1.0,
+    "Misc": 1.002,
+    "OffRebound": 1.004,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.001,
+    "PRRollman": 1.0,
+    "Postup": 1.001,
+    "Spotup": 1.003,
+    "Transition": 1.002
+   }
+  },
+  "assists": {
+   "syn_total": 53375,
+   "box_total": 53577,
+   "total_ratio": 0.9962,
+   "matched_rows_ratio": 0.9962,
+   "players_50plus": 310,
+   "ratio_p10_median_p90": [
+    0.988,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 60.0,
+   "hc_plus_tr_over_all": 0.9999,
+   "hc_plus_tr_equal_pct": 99.3,
+   "transition_share_pct": 19.0
+  },
+  "box_score": {
+   "fga_ratio": 1.0,
+   "pts_ratio": 0.9954,
+   "rows_fga_exact_pct": 54.8,
+   "rows_syn_fga_over_box_by_5plus": 1,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9999,
+   "preseason_weight": 0.0,
+   "preseason_weight_p95": 0.0003
+  },
+  "games": {
+   "rows": 625,
+   "exact_pct": 98.4,
+   "syn_over_nba_total": 1.0003,
+   "rows_more_than_nba": 8
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 626,
+   "missing_rows": 1,
+   "missing_minutes": 4,
+   "missing_minutes_pct": 0.001,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Gary Clark",
+     "TEAM_ABBREVIATION": "DEN",
+     "GP": 2,
+     "MIN": 4
+    }
+   ]
+  }
+ },
+ "2021-22": {
+  "matching": {
+   "rows": 703,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3554,
+   "syn_rows": 6074,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 2520,
+   "syn_only_plays": 11605,
+   "syn_only_rows_10plus": 126,
+   "plays_ratio_syn_to_nba": 1.0015,
+   "points_ratio": 1.0025,
+   "fga_ratio": 1.0014,
+   "plays_corr": 0.9999,
+   "rows_exact_plays_pct": 94.8,
+   "rows_within_2_plays_pct": 99.2,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.001,
+    "Handoff": 1.0,
+    "Isolation": 1.0,
+    "Misc": 1.003,
+    "OffRebound": 1.002,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.001,
+    "PRRollman": 1.001,
+    "Postup": 1.0,
+    "Spotup": 1.002,
+    "Transition": 1.002
+   }
+  },
+  "assists": {
+   "syn_total": 60355,
+   "box_total": 60636,
+   "total_ratio": 0.9954,
+   "matched_rows_ratio": 0.9954,
+   "players_50plus": 331,
+   "ratio_p10_median_p90": [
+    0.988,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 53.2,
+   "hc_plus_tr_over_all": 0.9997,
+   "hc_plus_tr_equal_pct": 98.3,
+   "transition_share_pct": 19.7
+  },
+  "box_score": {
+   "fga_ratio": 0.9995,
+   "pts_ratio": 0.9945,
+   "rows_fga_exact_pct": 53.6,
+   "rows_syn_fga_over_box_by_5plus": 2,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9994,
+   "preseason_weight": 0.0003,
+   "preseason_weight_p95": 0.0065
+  },
+  "games": {
+   "rows": 703,
+   "exact_pct": 97.9,
+   "syn_over_nba_total": 1.0,
+   "rows_more_than_nba": 8
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 715,
+   "missing_rows": 12,
+   "missing_minutes": 28,
+   "missing_minutes_pct": 0.005,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Willie Cauley-Stein",
+     "TEAM_ABBREVIATION": "PHI",
+     "GP": 2,
+     "MIN": 5
+    },
+    {
+     "PLAYER_NAME": "Juwan Morgan",
+     "TEAM_ABBREVIATION": "BOS",
+     "GP": 1,
+     "MIN": 4
+    },
+    {
+     "PLAYER_NAME": "Javin DeLaurier",
+     "TEAM_ABBREVIATION": "MIL",
+     "GP": 1,
+     "MIN": 3
+    },
+    {
+     "PLAYER_NAME": "Chris Silva",
+     "TEAM_ABBREVIATION": "MIN",
+     "GP": 1,
+     "MIN": 3
+    },
+    {
+     "PLAYER_NAME": "Jaime Echenique",
+     "TEAM_ABBREVIATION": "WAS",
+     "GP": 1,
+     "MIN": 3
+    }
+   ]
+  }
+ },
+ "2022-23": {
+  "matching": {
+   "rows": 608,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3478,
+   "syn_rows": 5630,
+   "nba_rows_in_syn_pct": 100.0,
+   "nba_only_rows": 0,
+   "nba_only_plays": 0,
+   "syn_only_rows": 2152,
+   "syn_only_plays": 9998,
+   "syn_only_rows_10plus": 127,
+   "plays_ratio_syn_to_nba": 1.0013,
+   "points_ratio": 1.0026,
+   "fga_ratio": 1.0011,
+   "plays_corr": 0.9999,
+   "rows_exact_plays_pct": 94.6,
+   "rows_within_2_plays_pct": 99.2,
+   "by_play_type_plays_ratio": {
+    "Cut": 1.002,
+    "Handoff": 1.0,
+    "Isolation": 1.0,
+    "Misc": 1.003,
+    "OffRebound": 1.001,
+    "OffScreen": 1.0,
+    "PRBallHandler": 1.001,
+    "PRRollman": 1.003,
+    "Postup": 1.0,
+    "Spotup": 1.001,
+    "Transition": 1.001
+   }
+  },
+  "assists": {
+   "syn_total": 62115,
+   "box_total": 62279,
+   "total_ratio": 0.9974,
+   "matched_rows_ratio": 0.9974,
+   "players_50plus": 331,
+   "ratio_p10_median_p90": [
+    0.992,
+    1.0,
+    1.0
+   ],
+   "exact_pct": 66.5,
+   "hc_plus_tr_over_all": 1.0,
+   "hc_plus_tr_equal_pct": 99.8,
+   "transition_share_pct": 20.6
+  },
+  "box_score": {
+   "fga_ratio": 0.9993,
+   "pts_ratio": 0.9947,
+   "rows_fga_exact_pct": 60.6,
+   "rows_syn_fga_over_box_by_5plus": 0,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.9992,
+   "preseason_weight": 0.0002,
+   "preseason_weight_p95": 0.0051
+  },
+  "games": {
+   "rows": 608,
+   "exact_pct": 97.2,
+   "syn_over_nba_total": 1.0008,
+   "rows_more_than_nba": 15
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 609,
+   "missing_rows": 1,
+   "missing_minutes": 1,
+   "missing_minutes_pct": 0.0,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Michael Foster Jr.",
+     "TEAM_ABBREVIATION": "PHI",
+     "GP": 1,
+     "MIN": 1
+    }
+   ]
+  }
+ },
+ "2023-24": {
+  "matching": {
+   "rows": 630,
+   "matched_pct": 100.0,
+   "unmatched_rows": 0,
+   "unmatched_plays": 0
+  },
+  "duplicate_rows": 0,
+  "play_types": {
+   "nba_rows": 3093,
+   "syn_rows": 5516,
+   "nba_rows_in_syn_pct": 99.48,
+   "nba_only_rows": 16,
+   "nba_only_plays": 266,
+   "syn_only_rows": 2439,
+   "syn_only_plays": 30839,
+   "syn_only_rows_10plus": 403,
+   "plays_ratio_syn_to_nba": 0.8466,
+   "points_ratio": 0.8476,
+   "fga_ratio": 0.8461,
+   "plays_corr": 0.9919,
+   "rows_exact_plays_pct": 22.6,
+   "rows_within_2_plays_pct": 32.6,
+   "by_play_type_plays_ratio": {
+    "Cut": 0.84,
+    "Handoff": 0.836,
+    "Isolation": 0.845,
+    "Misc": 0.858,
+    "OffRebound": 0.853,
+    "OffScreen": 0.856,
+    "PRBallHandler": 0.844,
+    "PRRollman": 0.844,
+    "Postup": 0.85,
+    "Spotup": 0.847,
+    "Transition": 0.848
+   }
+  },
+  "assists": {
+   "syn_total": 54682,
+   "box_total": 65610,
+   "total_ratio": 0.8334,
+   "matched_rows_ratio": 0.8351,
+   "players_50plus": 339,
+   "ratio_p10_median_p90": [
+    0.69,
+    0.84,
+    1.0
+   ],
+   "exact_pct": 11.5,
+   "hc_plus_tr_over_all": 0.9998,
+   "hc_plus_tr_equal_pct": 98.7,
+   "transition_share_pct": 20.7
+  },
+  "box_score": {
+   "fga_ratio": 0.8372,
+   "pts_ratio": 0.8345,
+   "rows_fga_exact_pct": 18.8,
+   "rows_syn_fga_over_box_by_5plus": 0,
+   "syn_fga_with_no_box_row": 0,
+   "unmatched_fga": 0
+  },
+  "preseason": {
+   "regular_weight": 0.8373,
+   "preseason_weight": 0.2831,
+   "preseason_weight_p95": 0.4281,
+   "note": "partial season: compared with the full season, so not a test of preseason"
+  },
+  "games": {
+   "rows": 628,
+   "exact_pct": 24.0,
+   "syn_over_nba_total": 0.8387,
+   "rows_more_than_nba": 4
+  },
+  "coverage": {
+   "nba_rows_with_minutes": 656,
+   "missing_rows": 28,
+   "missing_minutes": 1668,
+   "missing_minutes_pct": 0.281,
+   "missing_biggest": [
+    {
+     "PLAYER_NAME": "Javonte Green",
+     "TEAM_ABBREVIATION": "CHI",
+     "GP": 9,
+     "MIN": 231
+    },
+    {
+     "PLAYER_NAME": "Zavier Simpson",
+     "TEAM_ABBREVIATION": "MEM",
+     "GP": 7,
+     "MIN": 162
+    },
+    {
+     "PLAYER_NAME": "Tristan Vukcevic",
+     "TEAM_ABBREVIATION": "WAS",
+     "GP": 10,
+     "MIN": 152
+    },
+    {
+     "PLAYER_NAME": "Darius Bazley",
+     "TEAM_ABBREVIATION": "UTA",
+     "GP": 6,
+     "MIN": 141
+    },
+    {
+     "PLAYER_NAME": "Brandon Clarke",
+     "TEAM_ABBREVIATION": "MEM",
+     "GP": 6,
+     "MIN": 134
+    }
+   ]
+  }
+ }
+}

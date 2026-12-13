@@ -1,0 +1,1904 @@
+{
+ "2013-14": {
+  "dropped_rows": 1,
+  "dropped_plays": 1,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Hedo Turkoglu",
+    "TEAM_NAME": "Orlando Magic",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Hedo Turkoglu",
+    "PLAYS": 1,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 546,
+  "by_match": {
+   "name_team": 543,
+   "name_other_team": 1,
+   "fuzzy": 1,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Luigi Datome",
+    "TEAM_NAME": "Detroit Pistons",
+    "PLAYER_NAME": "Gigi Datome"
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Hedo Turkoglu",
+    "TEAM_NAME": "Orlando Magic",
+    "PLAYER_NAME": "Hedo Turkoglu"
+   }
+  ]
+ },
+ "2005-06": {
+  "dropped_rows": 13,
+  "dropped_plays": 20,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Baron Davis",
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Bob Sura",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 7.0,
+    "FGA": 3.0
+   },
+   {
+    "SYNERGY_NAME": "Desmon Farmer",
+    "TEAM_NAME": "Indiana Pacers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Erick Strickland",
+    "TEAM_NAME": "Dallas Mavericks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 3.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Ersan Ilyasova",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Jared Reiner",
+    "TEAM_NAME": "Phoenix Suns",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 4.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Kyle Bailey",
+    "TEAM_NAME": "San Antonio Spurs",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Lee Nailon",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Lee Nailon",
+    "PLAYS": 2.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Luke Schenscher",
+    "TEAM_NAME": "Sacramento Kings",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Luke Schenscher",
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Mark Jones",
+    "TEAM_NAME": "Orlando Magic",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Peter Ramos",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 520,
+  "by_match": {
+   "name_team": 499,
+   "unmatched": 10,
+   "override": 6,
+   "name_other_team": 3,
+   "fuzzy": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Bob Sura",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 7
+   },
+   {
+    "SYNERGY_NAME": "Desmon Farmer",
+    "TEAM_NAME": "Indiana Pacers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Erick Strickland",
+    "TEAM_NAME": "Dallas Mavericks",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Ersan Ilyasova",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Jared Reiner",
+    "TEAM_NAME": "Phoenix Suns",
+    "POSS": 5
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Kyle Bailey",
+    "TEAM_NAME": "San Antonio Spurs",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 13
+   },
+   {
+    "SYNERGY_NAME": "Mark Jones",
+    "TEAM_NAME": "Orlando Magic",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Peter Ramos",
+    "TEAM_NAME": "Washington Wizards",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Houston Rockets",
+    "PLAYER_NAME": "John Lucas III"
+   },
+   {
+    "SYNERGY_NAME": "Vladamir Radmanovic",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "PLAYER_NAME": "Vladimir Radmanovic"
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "PLAYER_NAME": "Baron Davis"
+   },
+   {
+    "SYNERGY_NAME": "Lee Nailon",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "PLAYER_NAME": "Lee Nailon"
+   },
+   {
+    "SYNERGY_NAME": "Luke Schenscher",
+    "TEAM_NAME": "Sacramento Kings",
+    "PLAYER_NAME": "Luke Schenscher"
+   }
+  ]
+ },
+ "2006-07": {
+  "dropped_rows": 15,
+  "dropped_plays": 19,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Baron Davis",
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Bobby Simmons",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 5.0,
+    "FGA": 4.0
+   },
+   {
+    "SYNERGY_NAME": "Brian Chase",
+    "TEAM_NAME": "Utah Jazz",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Chris Mihm",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Darius Miles",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "James Thomas",
+    "TEAM_NAME": "Chicago Bulls",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Jay Williams",
+    "TEAM_NAME": "Brooklyn Nets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jeff McInnis",
+    "TEAM_NAME": "Brooklyn Nets",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Jeff McInnis",
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Martynas Andriuskevicius",
+    "TEAM_NAME": "Chicago Bulls",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Rick Brunson",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 5.0,
+    "FGA": 4.0
+   },
+   {
+    "SYNERGY_NAME": "Robert Swift",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Zarko Cabarkapa",
+    "TEAM_NAME": "Golden State Warriors",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Zeljko Rebraca",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 500,
+  "by_match": {
+   "name_team": 479,
+   "unmatched": 13,
+   "fuzzy": 3,
+   "override": 3,
+   "name_other_team": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Bobby Simmons",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 5
+   },
+   {
+    "SYNERGY_NAME": "Brian Chase",
+    "TEAM_NAME": "Utah Jazz",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Chris Mihm",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Darius Miles",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "James Thomas",
+    "TEAM_NAME": "Chicago Bulls",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "POSS": 5
+   },
+   {
+    "SYNERGY_NAME": "Jay Williams",
+    "TEAM_NAME": "Brooklyn Nets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 16
+   },
+   {
+    "SYNERGY_NAME": "Martynas Andriuskevicius",
+    "TEAM_NAME": "Chicago Bulls",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Rick Brunson",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "POSS": 5
+   },
+   {
+    "SYNERGY_NAME": "Robert Swift",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Zarko Cabarkapa",
+    "TEAM_NAME": "Golden State Warriors",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Zeljko Rebraca",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Houston Rockets",
+    "PLAYER_NAME": "John Lucas III"
+   },
+   {
+    "SYNERGY_NAME": "Kevin Pinkney",
+    "TEAM_NAME": "Boston Celtics",
+    "PLAYER_NAME": "Kevinn Pinkney"
+   },
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "PLAYER_NAME": "Baron Davis"
+   },
+   {
+    "SYNERGY_NAME": "Jeff McInnis",
+    "TEAM_NAME": "Brooklyn Nets",
+    "PLAYER_NAME": "Jeff McInnis"
+   }
+  ]
+ },
+ "2007-08": {
+  "dropped_rows": 36,
+  "dropped_plays": 42,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Adam Haluska",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 3.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Adam Morrison",
+    "TEAM_NAME": "Charlotte Hornets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Allan Houston",
+    "TEAM_NAME": "New York Knicks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Baron Davis",
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Bernard Robinson",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Bob Sura",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Brad Stricker",
+    "TEAM_NAME": "Denver Nuggets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Brandon Wallace",
+    "TEAM_NAME": "Boston Celtics",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Brent Petway",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Chris Ellis",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Darvin Ham",
+    "TEAM_NAME": "Dallas Mavericks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "David Noel",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Derrick Byars",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Eric Chenowith",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Esteban Batista",
+    "TEAM_NAME": "Boston Celtics",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Etan Thomas",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jamon Gordon",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Jared Newson",
+    "TEAM_NAME": "Dallas Mavericks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Justin Reed",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Kasib Powell",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Kasib Powell",
+    "PLAYS": 4.0,
+    "FGA": 3.0
+   },
+   {
+    "SYNERGY_NAME": "Kelvin Cato",
+    "TEAM_NAME": "New York Knicks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Marcus Vinicius",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Marcus Vinicius",
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Mateen Cleaves",
+    "TEAM_NAME": "Brooklyn Nets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Mikolan Rakovic",
+    "TEAM_NAME": "Orlando Magic",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Noel Felix",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Ricky Sanchez",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Rod Benson",
+    "TEAM_NAME": "Brooklyn Nets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Sammy Mejia",
+    "TEAM_NAME": "Detroit Pistons",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Shaun Livingston",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Stacey Augmon",
+    "TEAM_NAME": "Denver Nuggets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Stanko Barac",
+    "TEAM_NAME": "Indiana Pacers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Tyronn Lue",
+    "TEAM_NAME": "Sacramento Kings",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Tyronn Lue",
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Willie Deane",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 562,
+  "by_match": {
+   "name_team": 519,
+   "unmatched": 32,
+   "name_other_team": 4,
+   "override": 4,
+   "fuzzy": 3
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Adam Haluska",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Adam Morrison",
+    "TEAM_NAME": "Charlotte Hornets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Allan Houston",
+    "TEAM_NAME": "New York Knicks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Bernard Robinson",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Bob Sura",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Brad Stricker",
+    "TEAM_NAME": "Denver Nuggets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Brandon Wallace",
+    "TEAM_NAME": "Boston Celtics",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Brent Petway",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Chris Ellis",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Darvin Ham",
+    "TEAM_NAME": "Dallas Mavericks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "David Noel",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Derrick Byars",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Eric Chenowith",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Esteban Batista",
+    "TEAM_NAME": "Boston Celtics",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Etan Thomas",
+    "TEAM_NAME": "Washington Wizards",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jamon Gordon",
+    "TEAM_NAME": "Washington Wizards",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Jared Newson",
+    "TEAM_NAME": "Dallas Mavericks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jason Collier",
+    "TEAM_NAME": "Atlanta Hawks",
+    "POSS": 4
+   },
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Justin Reed",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Kelvin Cato",
+    "TEAM_NAME": "New York Knicks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 61
+   },
+   {
+    "SYNERGY_NAME": "Mateen Cleaves",
+    "TEAM_NAME": "Brooklyn Nets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Mikolan Rakovic",
+    "TEAM_NAME": "Orlando Magic",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Noel Felix",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Ricky Sanchez",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Rod Benson",
+    "TEAM_NAME": "Brooklyn Nets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Sammy Mejia",
+    "TEAM_NAME": "Detroit Pistons",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Shaun Livingston",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Stacey Augmon",
+    "TEAM_NAME": "Denver Nuggets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Stanko Barac",
+    "TEAM_NAME": "Indiana Pacers",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Willie Deane",
+    "TEAM_NAME": "Washington Wizards",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Gordon Giricek",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "PLAYER_NAME": "Gordan Giricek"
+   },
+   {
+    "SYNERGY_NAME": "Gordon Giricek",
+    "TEAM_NAME": "Phoenix Suns",
+    "PLAYER_NAME": "Gordan Giricek"
+   },
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Baron Davis",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "PLAYER_NAME": "Baron Davis"
+   },
+   {
+    "SYNERGY_NAME": "Kasib Powell",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "PLAYER_NAME": "Kasib Powell"
+   },
+   {
+    "SYNERGY_NAME": "Marcus Vinicius",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "PLAYER_NAME": "Marcus Vinicius"
+   },
+   {
+    "SYNERGY_NAME": "Tyronn Lue",
+    "TEAM_NAME": "Sacramento Kings",
+    "PLAYER_NAME": "Tyronn Lue"
+   }
+  ]
+ },
+ "2008-09": {
+  "dropped_rows": 18,
+  "dropped_plays": 36,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Antonio McDyess",
+    "TEAM_NAME": "Denver Nuggets",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Antonio McDyess",
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Bonzi Wells",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Cuttino Mobley",
+    "TEAM_NAME": "New York Knicks",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Cuttino Mobley",
+    "PLAYS": 5,
+    "FGA": 3.0
+   },
+   {
+    "SYNERGY_NAME": "Devon Hardin",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Eric Snow",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 3,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Ian Mahinmi",
+    "TEAM_NAME": "San Antonio Spurs",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jamaal Tinsley",
+    "TEAM_NAME": "Indiana Pacers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "James Gist",
+    "TEAM_NAME": "San Antonio Spurs",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Jason Smith",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 4,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Jerome James",
+    "TEAM_NAME": "Chicago Bulls",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Jerome James",
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Michael Ruffin",
+    "TEAM_NAME": "Chicago Bulls",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Michael Ruffin",
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Mike Wilks",
+    "TEAM_NAME": "Orlando Magic",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Raef LaFrentz",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 3,
+    "FGA": 3.0
+   },
+   {
+    "SYNERGY_NAME": "Richard Hendrix",
+    "TEAM_NAME": "Golden State Warriors",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Sam Cassell",
+    "TEAM_NAME": "Boston Celtics",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2,
+    "FGA": 2.0
+   },
+   {
+    "SYNERGY_NAME": "Serge Ibaka",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Stephon Marbury",
+    "TEAM_NAME": "New York Knicks",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Stephon Marbury",
+    "PLAYS": 5,
+    "FGA": 5.0
+   }
+  ],
+  "player_team_rows": 531,
+  "by_match": {
+   "name_team": 507,
+   "unmatched": 13,
+   "name_other_team": 5,
+   "override": 4,
+   "fuzzy": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Bonzi Wells",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Devon Hardin",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Eric Snow",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Ian Mahinmi",
+    "TEAM_NAME": "San Antonio Spurs",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jamaal Tinsley",
+    "TEAM_NAME": "Indiana Pacers",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "James Gist",
+    "TEAM_NAME": "San Antonio Spurs",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jason Smith",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "POSS": 4
+   },
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Mike Wilks",
+    "TEAM_NAME": "Orlando Magic",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Raef LaFrentz",
+    "TEAM_NAME": "Portland Trail Blazers",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Richard Hendrix",
+    "TEAM_NAME": "Golden State Warriors",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Sam Cassell",
+    "TEAM_NAME": "Boston Celtics",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Serge Ibaka",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "San Antonio Spurs",
+    "PLAYER_NAME": "Roger Mason Jr."
+   },
+   {
+    "SYNERGY_NAME": "Willie Solomon",
+    "TEAM_NAME": "Toronto Raptors",
+    "PLAYER_NAME": "Will Solomon"
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Antonio McDyess",
+    "TEAM_NAME": "Denver Nuggets",
+    "PLAYER_NAME": "Antonio McDyess"
+   },
+   {
+    "SYNERGY_NAME": "Cuttino Mobley",
+    "TEAM_NAME": "New York Knicks",
+    "PLAYER_NAME": "Cuttino Mobley"
+   },
+   {
+    "SYNERGY_NAME": "Jerome James",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Jerome James"
+   },
+   {
+    "SYNERGY_NAME": "Michael Ruffin",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Michael Ruffin"
+   },
+   {
+    "SYNERGY_NAME": "Stephon Marbury",
+    "TEAM_NAME": "New York Knicks",
+    "PLAYER_NAME": "Stephon Marbury"
+   }
+  ]
+ },
+ "2009-10": {
+  "dropped_rows": 7,
+  "dropped_plays": 8,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Dennis Schroder",
+    "TEAM_NAME": "Atlanta Hawks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Dennis Smith Jr.",
+    "TEAM_NAME": "Dallas Mavericks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Ike Diogu",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Javaris Crittenton",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 3.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Matt Harpring",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Matt Harpring",
+    "TEAM_NAME": "Utah Jazz",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Speedy Claxton",
+    "TEAM_NAME": "Golden State Warriors",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 517,
+  "by_match": {
+   "name_team": 501,
+   "override": 7,
+   "unmatched": 7,
+   "fuzzy": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Dennis Schroder",
+    "TEAM_NAME": "Atlanta Hawks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Dennis Smith Jr.",
+    "TEAM_NAME": "Dallas Mavericks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Ike Diogu",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Javaris Crittenton",
+    "TEAM_NAME": "Washington Wizards",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Matt Harpring",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Matt Harpring",
+    "TEAM_NAME": "Utah Jazz",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Speedy Claxton",
+    "TEAM_NAME": "Golden State Warriors",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Primo Brezec",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "PLAYER_NAME": "Primoz Brezec"
+   },
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "San Antonio Spurs",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2010-11": {
+  "dropped_rows": 5,
+  "dropped_plays": 4,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Devin Green",
+    "TEAM_NAME": "San Antonio Spurs",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 2.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Eddy Curry",
+    "TEAM_NAME": "Minnesota Timberwolves",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Eddy Curry",
+    "TEAM_NAME": "New York Knicks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 1.0
+   },
+   {
+    "SYNERGY_NAME": "Gani Lawal",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Gani Lawal",
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Terrico White",
+    "TEAM_NAME": "Detroit Pistons",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 545,
+  "by_match": {
+   "name_team": 534,
+   "override": 4,
+   "unmatched": 4,
+   "fuzzy": 2,
+   "name_other_team": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Devin Green",
+    "TEAM_NAME": "San Antonio Spurs",
+    "POSS": 2
+   },
+   {
+    "SYNERGY_NAME": "Eddy Curry",
+    "TEAM_NAME": "Minnesota Timberwolves",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Eddy Curry",
+    "TEAM_NAME": "New York Knicks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Terrico White",
+    "TEAM_NAME": "Detroit Pistons",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Alex Ajinca",
+    "TEAM_NAME": "Dallas Mavericks",
+    "PLAYER_NAME": "Alexis Ajinca"
+   },
+   {
+    "SYNERGY_NAME": "Patrick  Ewing Jr",
+    "TEAM_NAME": "New Orleans Pelicans",
+    "PLAYER_NAME": "Patrick Ewing"
+   }
+  ],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Gani Lawal",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "PLAYER_NAME": "Gani Lawal"
+   }
+  ]
+ },
+ "2011-12": {
+  "dropped_rows": 4,
+  "dropped_plays": 4,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Bonzi Wells",
+    "TEAM_NAME": "Minnesota Timberwolves",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Chukwudiebere Maduabum",
+    "TEAM_NAME": "Denver Nuggets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Marcus Lewis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Ron Howard",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 519,
+  "by_match": {
+   "name_team": 513,
+   "unmatched": 4,
+   "override": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Bonzi Wells",
+    "TEAM_NAME": "Minnesota Timberwolves",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Chukwudiebere Maduabum",
+    "TEAM_NAME": "Denver Nuggets",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Marcus Lewis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Ron Howard",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2012-13": {
+  "dropped_rows": 4,
+  "dropped_plays": 4,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Elias Harris",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Jerel McNeal",
+    "TEAM_NAME": "Utah Jazz",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Leandro Barbosa",
+    "TEAM_NAME": "Washington Wizards",
+    "MATCH": "name_other_team",
+    "PLAYER_NAME": "Leandro Barbosa",
+    "PLAYS": 2.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Royce White",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 525,
+  "by_match": {
+   "name_team": 519,
+   "unmatched": 3,
+   "override": 2,
+   "name_other_team": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Elias Harris",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Jerel McNeal",
+    "TEAM_NAME": "Utah Jazz",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Royce White",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [],
+  "other_team": [
+   {
+    "SYNERGY_NAME": "Leandro Barbosa",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Leandro Barbosa"
+   }
+  ]
+ },
+ "2014-15": {
+  "dropped_rows": 2,
+  "dropped_plays": 0,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Damien Inglis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Joel Embiid",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 576,
+  "by_match": {
+   "name_team": 572,
+   "unmatched": 2,
+   "fuzzy": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Damien Inglis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Joel Embiid",
+    "TEAM_NAME": "Philadelphia 76ers",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Luigi Datome",
+    "TEAM_NAME": "Boston Celtics",
+    "PLAYER_NAME": "Gigi Datome"
+   },
+   {
+    "SYNERGY_NAME": "Luigi Datome",
+    "TEAM_NAME": "Detroit Pistons",
+    "PLAYER_NAME": "Gigi Datome"
+   }
+  ],
+  "other_team": []
+ },
+ "2015-16": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 525,
+  "by_match": {
+   "name_team": 524,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2016-17": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 540,
+  "by_match": {
+   "name_team": 539,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2017-18": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 602,
+  "by_match": {
+   "name_team": 598,
+   "override": 3,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2018-19": {
+  "dropped_rows": 1,
+  "dropped_plays": 1,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Richard Solomon",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 1,
+    "FGA": 1.0
+   }
+  ],
+  "player_team_rows": 617,
+  "by_match": {
+   "name_team": 614,
+   "fuzzy": 2,
+   "unmatched": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Richard Solomon",
+    "TEAM_NAME": "Oklahoma City Thunder",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   },
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2019-20": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 591,
+  "by_match": {
+   "name_team": 590,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "New York Knicks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2020-21": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 627,
+  "by_match": {
+   "name_team": 625,
+   "fuzzy": 1,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2021-22": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 703,
+  "by_match": {
+   "name_team": 701,
+   "fuzzy": 1,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2022-23": {
+  "dropped_rows": 1,
+  "dropped_plays": 0,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Collin Gillespie",
+    "TEAM_NAME": "Denver Nuggets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 609,
+  "by_match": {
+   "name_team": 606,
+   "fuzzy": 1,
+   "unmatched": 1,
+   "override": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Collin Gillespie",
+    "TEAM_NAME": "Denver Nuggets",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2023-24": {
+  "dropped_rows": 3,
+  "dropped_plays": 0,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Christian Koloko",
+    "TEAM_NAME": "Toronto Raptors",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Sharife Cooper",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Victor Oladipo",
+    "TEAM_NAME": "Houston Rockets",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 633,
+  "by_match": {
+   "name_team": 625,
+   "fuzzy": 3,
+   "unmatched": 3,
+   "override": 2
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Christian Koloko",
+    "TEAM_NAME": "Toronto Raptors",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Sharife Cooper",
+    "TEAM_NAME": "Cleveland Cavaliers",
+    "POSS": 1
+   },
+   {
+    "SYNERGY_NAME": "Victor Oladipo",
+    "TEAM_NAME": "Houston Rockets",
+    "POSS": 1
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   },
+   {
+    "SYNERGY_NAME": "Brandon Boston Jr.",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "PLAYER_NAME": "Brandon Boston Jr."
+   },
+   {
+    "SYNERGY_NAME": "Immanuel Quickly",
+    "TEAM_NAME": "Toronto Raptors",
+    "PLAYER_NAME": "Immanuel Quickley"
+   }
+  ],
+  "other_team": []
+ }
+}
