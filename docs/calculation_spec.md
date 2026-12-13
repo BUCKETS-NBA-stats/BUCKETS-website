@@ -43,7 +43,8 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | PADDING_VOLUME | 400 | Pseudo-observations for padded PPPA (seasons before XFG_FIRST_SEASON) |
 | XFG_FIRST_SEASON | 2025-26 | First season with NBA.com per-shot xFG; from here on padded PPPA uses the shot-quality target |
 | XFG_PADDING_VOLUME | 600 | Pseudo-observations for padded PPPA, shot-quality target |
-| XFG_FLOOR | 0.40 | xFG below this counts as this in the shot-quality estimate |
+| XFG_FLOOR_PCTL | 0.05 | xFG floor by kind of shot: the point only this share of the season's shots of that kind (without a dribble word) fall below. An assisted make's xFG below its kind's floor counts as the floor |
+| XFG_FLOOR_EDGES_FT | 3, 10, 16 | Kinds of shot for the floor: threes, and twos split at these distances |
 | XFG_PRIOR_MAKES | 50 | Extra assisted makes at the league's shot quality in the shot-quality estimate |
 | DRIBBLE_WORDS | pullup, stepback, driving, fadeaway, turnaround, floating | Words in a play-by-play shot description that mark a shot after a dribble move, matched with spaces and hyphens removed. Used by the shot-quality estimate, the passer/shooter split and each passer's share of assisted points within one dribble |
 | PASSER_DRIBBLE_PADDING | 200 | Assisted points of padding toward the league in each passer's share of assisted points within one dribble (`scripts/analysis/passer_dribble_share.py`, `docs/passer_dribble_share_results.md`) |
@@ -328,11 +329,12 @@ The most complex phase. Computes playmaking value, decomposes into HC vs Transit
 **Shot-quality estimate (from XFG_FIRST_SEASON on; `scripts/calculate/shot_quality.py`).** Padded PPPA pulls a passer's actual PPPA toward his own shot-quality estimate instead of the league average. The estimate is the expected points per attempt of the shots his passes created, from NBA.com's xFG on the shots he assisted:
 
 ```
-estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 / max(xFG, XFG_FLOOR) + m * v / x)
+estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 / max(xFG, floor for its kind) + m * v / x)
 ```
 
 - Each assisted make with xFG q stands in for 1/q attempts of that quality, so the sum estimates all the attempts his passes led to, misses included, and teammates' shooting luck mostly cancels out. Points count 2 or 3 per make.
 - Makes whose play-by-play descriptor contains one of DRIBBLE_WORDS are left out, to match the one-dribble rule for potential assists.
+- **Floor by kind of shot:** so a rare make on a very hard shot can't stand for many attempts, xFG below its kind's floor counts as the floor. Kinds are threes and twos under 3, 3–10, 10–16 and 16+ feet. Each kind's floor is the point only the hardest XFG_FLOOR_PCTL (5%) of the season's shots of that kind fall below, among shots without a dribble word. In 2025-26: threes 0.306, twos under 3 ft 0.275, 3–10 ft 0.140, 10–16 ft 0.327, 16+ ft 0.291. About 3% of assisted makes are lifted. Chosen in `scripts/analysis/xfg_floor_by_kind.py`.
 - m = XFG_PRIOR_MAKES extra makes at the league's shot quality (x = league points ÷ league SUM of 1/xFG, v = league points per assisted make). A passer with no assisted makes gets x.
 - The points on his assisted makes leave out his shooters' part of their shot quality (passer/shooter split, below).
 - PPPA target rescales the estimate to PPPA units (league average = LG_AVG_PPPA), which absorbs free-throw assists, and-ones and the one-dribble share.
@@ -341,7 +343,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 **Passer/shooter split of shot quality (from XFG_FIRST_SEASON on; `scripts/calculate/passer_shooter_split.py`).** The quality of a shot set up by a pass comes partly from the passer and partly from the shooter (where he stands, how he moves, how he finishes). We split it so each gets credit only for his part:
 
 - **Shots:** assisted makes that can follow a pass within one dribble: catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out) and shots inside SQ_CLOSE_FT feet. Shots after a dribble move (DRIBBLE_WORDS) and putbacks (SQ_PUTBACK_WORDS) are left out.
-- **Weights:** each make stands for w = 1 / max(xFG, XFG_FLOOR) attempts, as in the shot-quality estimate.
+- **Weights:** each make stands for w = 1 / max(xFG, floor for its kind) attempts, as in the shot-quality estimate.
 - **Quality:** y = expected points of the shot (2 or 3 × xFG) − the league average for its kind (SUM points ÷ SUM w).
 - **Split:** weighted ridge regression, y = passer part + shooter part, with each player once as passer and once as shooter and the equivalent of XFG_PRIOR_MAKES makes at the league average for every player. Each part is then centred within each kind so both net to zero across the league. In 2025-26 about 90% of the variation is the shooter's (`docs/shot_quality_split_results.md`).
 - **Shot quality from passers** (by shooter): SUM over his makes of w × passer part, in points, split into catch-and-shoot and close shots. Added to his scoring baseline (Phases 1b and 4).

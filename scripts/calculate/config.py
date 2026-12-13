@@ -16,7 +16,12 @@ HC_CLAMP_MIN        = 0.7234   # Lower bound for half-court scoring %
 # shot-quality estimate instead of PADDING_VOLUME plays at the league average.
 XFG_FIRST_SEASON    = "2025-26"
 XFG_PADDING_VOLUME  = 600      # least padding within 0.3% of the best year-over-year RMSE
-XFG_FLOOR           = 0.40     # xFG below this counts as this (a make stands for at most 2.5 attempts)
+# xFG floor by kind of shot: an assisted make's xFG below the floor for its kind counts as the floor, so
+# a rare make on a very hard shot can't stand for many attempts. The floor is the XFG_FLOOR_PCTL point of
+# that kind's xFG over the season's shots without a dribble word (scripts/analysis/xfg_floor_by_kind.py).
+# Kinds: threes, and twos by distance with XFG_FLOOR_EDGES_FT as the boundaries.
+XFG_FLOOR_PCTL      = 0.05
+XFG_FLOOR_EDGES_FT  = (3, 10, 16)
 XFG_PRIOR_MAKES     = 50       # extra assisted makes at the league's shot quality
 
 # Shots after a dribble move: play-by-play descriptions with one of these words, matched with spaces
@@ -215,7 +220,8 @@ def build_config(ctg_json_path: str) -> dict:
         "PADDING_VOLUME":      PADDING_VOLUME,
         "XFG_FIRST_SEASON":    XFG_FIRST_SEASON,
         "XFG_PADDING_VOLUME":  XFG_PADDING_VOLUME,
-        "XFG_FLOOR":           XFG_FLOOR,
+        "XFG_FLOOR_PCTL":      XFG_FLOOR_PCTL,
+        "XFG_FLOOR_EDGES_FT":  XFG_FLOOR_EDGES_FT,
         "XFG_PRIOR_MAKES":     XFG_PRIOR_MAKES,
         "DRIBBLE_WORDS":       DRIBBLE_WORDS,
         "PASSER_DRIBBLE_PADDING": PASSER_DRIBBLE_PADDING,

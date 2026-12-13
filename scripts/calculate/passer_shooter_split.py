@@ -14,7 +14,7 @@ Shots. Assisted makes of a kind that can follow a pass within one dribble:
     catch-and-shoot threes, catch-and-shoot twos (jump shots from SQ_CLOSE_FT feet out), and shots
     inside SQ_CLOSE_FT feet. Shots after a dribble move (DRIBBLE_WORDS) and putbacks
     (SQ_PUTBACK_WORDS) are left out.
-Misses. Each make with xFG q (floored at XFG_FLOOR) stands in for w = 1/q attempts of that quality, as
+Misses. Each make with xFG q (floored by kind of shot, shot_quality.xfg_floor) stands in for w = 1/q attempts of that quality, as
     in shot_quality.py, so sums weighted by w are over attempts, misses included.
 Quality. y = expected points of the shot (2 or 3 x q) minus the league average for its kind over
     attempts (sum of points / sum of w). Sums to zero within each kind.
@@ -40,6 +40,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.calculate.config import has_dribble_move
+from scripts.calculate.shot_quality import xfg_floor
 from scripts.calculate.compute_pct_ast_pts import (
     FULLY_ASSISTED_DIST, PARTIAL_ASSIST_RATES, PARTIAL_FIXED_DIST,
 )
@@ -88,12 +89,13 @@ def split(shots: pd.DataFrame, cfg: dict, parts: tuple[pd.Series, pd.Series] | N
 
     parts: (passer part, shooter part) by PLAYER_ID to use instead of fitting, for the playoffs (the
     same season's regular-season parts; a player with none gets 0, the league average)."""
+    fl = xfg_floor(shots, cfg)
     a = shots[(shots["made"] == 1) & shots["assist_id"].notna()].copy()
     a["kind"] = pass_kind(a, cfg)
     a = a[a["kind"].notna()].copy()
     a["passer"] = a["assist_id"].astype("int64")
     a["shooter"] = a["shooter_id"].astype("int64")
-    q = np.maximum(a["xfg"].to_numpy(), cfg["XFG_FLOOR"])
+    q = np.maximum(a["xfg"].to_numpy(), fl.loc[a.index].to_numpy())
     a["w"] = 1.0 / q
     a["v"] = np.where(a["three"], 3.0, 2.0)
     lg = a.groupby("kind")[["v", "w"]].sum()
