@@ -88,11 +88,12 @@
 		ast:   'Assists',
 		tov:   'Turnovers',
 		plays: 'Plays used: scoring attempts, playmaking plays and turnovers',
-		onball:     'Includes ISO, PNR ball handler, Post-up, and half court playmaking plays',
-		offball:    'Includes Roll/Pop, Handoff, Spot-Up, Off-Screen, Basket cut, and Putback plays',
+		onball:     'Includes ISO, PNR ball handler, Post-up, and passes out of those plays',
+		offball:    'Includes Roll/Pop, Handoff, Spot-Up, Off-Screen, Basket cut, and Putback plays, and connective passing',
 		partner:    'Roll/Pop and Handoff plays',
 		space:      'Spot-Up and Off-screen plays',
 		crash:      'Basket cut and Putback plays',
+		connect:    'Connective passing: half-court passes other than out of his own ISO, PNR or Post-up',
 		transition: 'Scoring and playmaking plays in transition'
 	};
 
@@ -174,7 +175,8 @@
 			offballGroup('Off-ball overall', 'Off-ball', TIP.offball),
 			offballGroup('Space', 'Off-ball: Space', TIP.space),
 			offballGroup('Crash', 'Off-ball: Crash', TIP.crash),
-			offballGroup('Partner', 'Off-ball: Partner', TIP.partner)
+			offballGroup('Partner', 'Off-ball: Partner', TIP.partner),
+			offballGroup('Connect', 'Off-ball: Connect', TIP.connect)
 		],
 		transition: [
 			{ label: 'Transition overall', title: TIP.transition, cols: [
@@ -428,7 +430,8 @@
 				['Off-ball overall', 'Off-ball', TIP.offball],
 				['Space', 'Off-ball: Space', TIP.space],
 				['Crash', 'Off-ball: Crash', TIP.crash],
-				['Partner', 'Off-ball: Partner', TIP.partner]
+				['Partner', 'Off-ball: Partner', TIP.partner],
+				['Connect', 'Off-ball: Connect', TIP.connect]
 			].map(function (c) {
 				return { label: c[0], title: c[2], cells: four(c[1]).concat(
 					C.pts(c[1]), C.tov(c[1]), C.plays(c[1]), ts(c[1])) };

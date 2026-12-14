@@ -129,6 +129,14 @@ try {
     & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }
 
+    # Touches, dribbles and passes: inputs to the passing split (on-ball, connective, transition) in seasons
+    # without Synergy counts. The playoffs use each player's regular-season split.
+    if ($Type -eq "Regular Season") {
+      Write-Log "Running touches ingest..."
+      & $VenvPython scripts/ingest/nba_touches.py --season $Season --season-type $Type
+      if ($LASTEXITCODE -ne 0) { throw "Touches ingest failed (exit code $LASTEXITCODE)." }
+    }
+
     # The playoffs' opponent adjustment and play-in minutes (docs/playoffs_plan.md)
     if ($Type -eq "Playoffs") {
       Write-Log "Running playoff opponents ingest..."

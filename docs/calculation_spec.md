@@ -42,39 +42,38 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 | PTS_PER_AND1_FT | per season, play-by-play (0.71–0.76) | League points per and-one free throw: `nba_pbp_ft_values.json`, default 0.74 |
 | PCT_AST_PTS_IN_PA | computed per season | Fraction of AST PTS Created from ≤1 dribble shots (computed per season from tracking shot data), then restated over made-shot points (free throws in passing, below) |
 | LG_AVG_PPPA | `= SUM(Playmaking Pts) / SUM(Playmaking Plays ex TOV)` | League average points per playmaking action (computed from data) |
-| PADDING_VOLUME | 400 | Pseudo-observations for padded PPPA (seasons before XFG_FIRST_SEASON) |
+| PADDING_VOLUME | 800 | Pseudo-observations for padded PPPA (seasons before XFG_FIRST_SEASON). Chosen by the padding rule: predict each passer's next season, 2013-14 to 2024-25; among paddings within one standard error of the best (resampling players), the lightest |
+| POTENTIAL_AST_EARLY | (2016-17, 0.92) | NBA.com's potential assists are multiplied by 0.92 up to 2016-17 (SportVU cameras) |
+| POTENTIAL_AST_LATE | (2024-25, 0.94) | ... and by 0.94 from 2024-25 on, so each camera era's potential assists per shot after a catch play (Synergy) match 2017-18 to 2023-24 |
+| FT_AST_CREDIT_SCALE | 2017-18: 2.00, 2018-19: 2.07 | NBA.com recorded about half the usual free-throw assists in these seasons (regular season and playoffs). His free-throw assist credit uses his count times this, so the league's free-throw assists per foul trip after a missed shot match 2016-17 and 2019-20 |
 | XFG_FIRST_SEASON | 2025-26 | First season with NBA.com per-shot xFG; from here on padded PPPA uses the shot-quality target |
 | XFG_PADDING_VOLUME | 600 | Pseudo-observations for padded PPPA, shot-quality target |
 | XFG_FLOOR_PCTL | 0.05 | xFG floor by kind of shot: the point only this share of the season's shots of that kind (without a dribble word) fall below. An assisted make's xFG below its kind's floor counts as the floor |
 | XFG_FLOOR_EDGES_FT | 3, 10, 16 | Kinds of shot for the floor: threes, and twos split at these distances |
 | XFG_PRIOR_MAKES | 50 | Extra assisted makes at the league's shot quality in the shot-quality estimate |
 | DRIBBLE_WORDS | pullup, stepback, driving, fadeaway, turnaround, floating | Words in a play-by-play shot description that mark a shot after a dribble move, matched with spaces and hyphens removed. Used by the shot-quality estimate, the passer/shooter split and each passer's share of assisted points within one dribble |
-| PASSER_DRIBBLE_PADDING | 200 | Assisted points of padding toward the league in each passer's share of assisted points within one dribble (`scripts/analysis/passer_dribble_share.py`, `docs/passer_dribble_share_results.md`) |
-| PASSER_DRIBBLE_FIRST_SEASON | 2015-16 | First season that uses passers' own shares of assisted points within one dribble; earlier seasons use PCT_AST_PTS_IN_PA for every passer |
+| PASSER_DRIBBLE_PADDING | 500 | Assisted points of padding toward his predicted share in each passer's measured share of assisted points within one dribble |
+| PASSER_DRIBBLE_FIRST_SEASON | 2015-16 | First season that uses passers' measured shares of assisted points within one dribble; earlier seasons use his predicted share |
 | SQ_CLOSE_FT | 10 | Passer/shooter split: shots inside this distance are one kind of shot; farther jump shots are catch-and-shoot (twos and threes apart) |
 | SQ_PUTBACK_WORDS | tip, putback | Passer/shooter split: descriptors left out (putbacks) |
-| HC_CLAMP_MAX | 0.86859 | Upper bound for half-court scoring % |
-| HC_CLAMP_MIN | 0.7234 | Lower bound for half-court scoring % |
+| CN_PPP_RATIO_DEFAULT | 0.968 | Connective passing quality relative to on-ball passing in seasons without Synergy: the average of each Synergy season's ratio (0.957–0.982, 2013-14 to 2023-24) |
 
-### HC / Transition playmaking regression coefficients
+### Passing split (on-ball, connective, transition)
+
+`scripts/calculate/passing_split.py`; prediction coefficients and stretch factors in `config/passing_split_model.json` from `scripts/analysis/fit_passing_split.py`.
 
 | Name | Value | Used in |
 |------|-------|---------|
-| HC_REG_INTERCEPT | -165.3686815 | HC playmaking plays regression |
-| HC_REG_PLAYMAKING | 0.815899448 | ... coefficient on total playmaking plays |
-| HC_REG_OBS | 0.025486432 | ... coefficient on on-ball scoring plays |
-| HC_REG_HCPCT | 208.2506342 | ... coefficient on clamped HC% |
-| TR_REG_INTERCEPT | 171.1093094 | Transition playmaking plays regression |
-| TR_REG_TRANSITION | 0.015129861 | ... coefficient on transition scoring plays |
-| TR_REG_PLAYMAKING | 0.166406246 | ... coefficient on total playmaking plays |
-| TR_REG_HCPCT | -215.8731256 | ... coefficient on clamped HC% |
+| ONBALL_SHOT_TO_PA | 0.958 | Synergy's shots after his passes out of isolation, pick-and-roll and post-ups count every shot; potential assists only those within one dribble |
+| SYNERGY_LAST_SEASON | 2023-24 | Last season with Synergy's counts (to March 20, 2024) |
+| Stretch | on-ball 1.33, transition 1.32, connective 1.11 | Predicted shares stretched around the league share so their spread matches the real split (fitted on 2020-21 to 2022-23, players with 300+ passing plays) |
 
 ### On-ball volume part
 
 | Name | Value | Description |
 |------|-------|-------------|
-| OB_VOLUME_CURVE | (0.5509, −0.8204, 0.4994, −0.1313) | Value of a team's k-th on-ball play per 75 vs the on-ball average, from least to most efficient option: cubic in q = k ÷ team load, highest power first. Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed (his gap from the average for his volume over up to three seasons, weighted by plays × 1, 0.7, 0.5), each counted by its possessions (`scripts/analysis/onball_volume_analysis.py`) |
-| OB_VOLUME_SHARE | 0.93 | Share of his extra or missing on-ball plays due to him (players who change teams vs players who stay, same script) |
+| OB_VOLUME_CURVE | (0.5749, −0.8839, 0.6355, −0.2032) | Value of a team's k-th on-ball play per 75 vs the on-ball average, from least to most efficient option: cubic in q = k ÷ team load, highest power first. Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed (his gap from the average for his volume over up to three seasons, weighted by plays × 1, 0.7, 0.5), each counted by its possessions (`scripts/analysis/onball_volume_analysis.py`) |
+| OB_VOLUME_SHARE | 0.91 | Share of his extra or missing on-ball plays due to him (players who change teams vs players who stay, same script). Curve and share refitted when connective passing left on-ball plays |
 
 ### Volume credit (off-ball play types, putbacks, transition)
 
@@ -91,6 +90,7 @@ Source: `docs/2026-12-03_baseline_refinement_plan.md`, steps 3 and 5. Code: `scr
 | Open Rim (cut) | 0.75 |
 | Putbacks | 0.90 |
 | Transition | 0.80 |
+| Connective passing | 0.75 (uncertainty 0.17; covariance ratio, `scripts/analysis/fit_connective_volume.py`) |
 
 **Expected volume by position** (EXP_VOLUME_COEFS): a cubic in the Basketball-Reference position index (1.0 = pure PG, 5.0 = pure C) giving volume as a multiple of the league rate, fitted on 2013-14 to 2025-26 (Poss ≥ 600, weighted by possessions). Coefficients are in `config.py`. Values at each position:
 
@@ -103,6 +103,7 @@ Source: `docs/2026-12-03_baseline_refinement_plan.md`, steps 3 and 5. Code: `scr
 | Open Rim (cut) | 0.29 | 0.54 | 0.72 | 1.22 | 2.45 |
 | Putbacks | 0.22 | 0.41 | 0.61 | 1.25 | 2.78 |
 | Transition | 1.46 | 1.17 | 1.05 | 0.90 | 0.48 |
+| Connective passing | 1.15 | 0.86 | 0.85 | 1.01 | 1.20 |
 
 | Name | Value | Description |
 |------|-------|-------------|
@@ -115,8 +116,8 @@ These depend on the data and are computed at specific points in the pipeline. Li
 
 | Name | Formula | Computed after |
 |------|---------|----------------|
-| OB_AVG_PPP | `= (SUM(ISO + PNRBH + Post-Up + Misc PTS) + SUM(Est. HC playmaking points)) / (SUM(ISO + PNRBH + Post-Up + Misc Scoring Plays) + SUM(est HC playmaking plays (final)))` — on-ball average | Phase 3b |
-| OB_TOV_RATE | `= (SUM(ISO + PNRBH + Post-Up + Misc Scoring TOVs) + SUM(HC Playmaking TOVs)) / (same plays as OB_AVG_PPP)` | Phase 3b |
+| OB_AVG_PPP | `= (SUM(ISO + PNRBH + Post-Up + Misc PTS) + SUM(Est. on-ball passing points)) / (SUM(ISO + PNRBH + Post-Up + Misc Scoring Plays) + SUM(est on-ball passing plays))` — on-ball average | Phase 3b |
+| OB_TOV_RATE | `= (SUM(ISO + PNRBH + Post-Up + Misc Scoring TOVs) + SUM(on-ball bad passes)) / (same plays as OB_AVG_PPP)` | Phase 3b |
 | OB_NET_PPP | `= OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE` — on-ball average after the turnover penalty | Phase 3b |
 | lg_tr_avg_ppp | `= SUM(Transition PC) / SUM(Transition Total Plays)` — transition average over scoring + playmaking plays | Phase 4 |
 | lg_tr_tov_rate | `= SUM(Transition TOV Total) / SUM(Transition Total Plays)` | Phase 4 |
@@ -322,11 +323,24 @@ The transition baseline uses the average over scoring + playmaking plays, comput
 
 ### Phase 3: Passing & Playmaking
 
-The most complex phase. Computes playmaking value, decomposes into HC vs Transition, computes the on-ball averages, and computes HC Playmaking PAB.
+The most complex phase. Computes playmaking value, splits it three ways (on-ball, connective, transition), computes the on-ball averages, and computes on-ball and connective passing PAB.
 
 **Inputs:** Passing raw data, Turnovers PBP, Phase 1 Scoring Plays (all 10 playtypes), Phase 2 outputs + aggregates
 
-**Note on split execution:** The on-ball averages need Phase 3b's HC playmaking plays and points, and Phase 1b needs the on-ball averages. See computation order below.
+**Note on split execution:** The on-ball averages need Phase 3b's on-ball passing plays and points, and Phase 1b needs the on-ball averages. Connective PAB needs expected plays (position). See computation order below.
+
+**Three kinds of passing play** (`scripts/calculate/passing_split.py`):
+- **On-ball:** passes out of his own isolation, pick-and-roll and post-ups. Part of On-ball, judged against the on-ball average.
+- **Connective:** every other half-court pass. An off-ball play type (Off-ball: Connect): its own league average, and volume credit for plays above his position's expected (VOLUME_SHARE connective, EXP_VOLUME_COEFS connective), each extra play valued at the on-ball average.
+- **Transition:** passes in transition, as before (Phase 4).
+
+How his passing plays split:
+- **Seasons with Synergy (to SYNERGY_LAST_SEASON):** Synergy's counts. On-ball = shots after his passes out of isolation, pick-and-roll and post-ups (Synergy "with passes" less his own scoring) × ONBALL_SHOT_TO_PA, plus his bad passes there. Transition = his transition assists ÷ the league's make rate on transition shots. Connective = the rest. In 2023-24 Synergy stops on March 20: his split is Synergy's share for the part of his games it covers and the prediction for the rest.
+- **Other seasons:** three separate linear predictions (on-ball, transition, connective plays) from his play types, assists, rebounds, steals, fast-break assists in the play-by-play, position and NBA.com tracking (dribbles, front-court touches, passes, elbow touches, elbow and paint passes), each clamped at 0. Each share of his total is stretched around the league share (Stretch) and the three are scaled to add up to his total.
+- **Playoffs:** his regular-season shares (the league's where he has none).
+- Transition plays are never fewer than his transition bad passes; his other bad passes split between on-ball and connective in proportion to those plays (Synergy's on-ball bad passes where it counts them).
+
+**Quality by kind:** one padded PPPA per passer. A transition pass is worth TR_PPP_RATIO half-court passes, and a connective pass CN_PPP_RATIO on-ball passes: league points per possession on catch plays not set up by an on-ball pass over points per possession after an on-ball pass (Synergy, each season it covers; CN_PPP_RATIO_DEFAULT after).
 
 **Shot-quality estimate (from XFG_FIRST_SEASON on; `scripts/calculate/shot_quality.py`).** Padded PPPA pulls a passer's actual PPPA toward his own shot-quality estimate instead of the league average. The estimate is the expected points per attempt of the shots his passes created, from NBA.com's xFG on the shots he assisted:
 
@@ -356,14 +370,15 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 
 - **Arenas.** Each arena's scorekeepers write dribble words more or less often (Golden State's 5.4 times the average in 2013-14, Milwaukee's 0.12; 0.87 to 1.17 in 2025-26). Staging fits, each season, dribble points of shooting team t in arena a = his points × D × team_t × arena_a (D = the league's share of assisted points after a dribble word; arena = the home team's, neutral sites and the 2019-20 Orlando restart as their own groups), matching each team's and each arena's totals in turn; every team plays in every arena, so the two can be told apart. Arena effects average 1 over the league's assisted points (`scripts/stage/passer_dribble.py`, game home teams in `nba_games.parquet` from `nba_pbp_shots.py`).
 - Staging counts, per passer, his assisted points in the play-by-play (`pbp_ast__PTS`), those on shots without a dribble word (`pbp_ast__PLAIN_PTS`), and his points within one dribble at an average arena (`pbp_ast__ADJ_PLAIN_PTS` = PTS × (1 − his dribble points / Σ over his assisted makes of points × arena effect)).
-- Ratio = (ADJ_PLAIN_PTS / league share + K) / (PTS + K), where league share = Σ ADJ_PLAIN_PTS / Σ PTS and K = PASSER_DRIBBLE_PADDING. Only this season's passes count.
-- His share = PCT_AST_PTS_IN_PA × ratio, rescaled so the league's assisted points within one dribble stay PCT_AST_PTS_IN_PA of NBA.com's total, and never above 1. A passer with no play-by-play assisted points gets PCT_AST_PTS_IN_PA.
-- **Seasons.** From PASSER_DRIBBLE_FIRST_SEASON on, one half of a passer's games predicts the other half better than the league value does at this padding; before it, with arenas taken out, it doesn't, so every passer gets PCT_AST_PTS_IN_PA (`docs/passer_dribble_share_results.md`). In 2025-26 the share runs from 0.74 (5th percentile) to 0.90 (95th) for passers with 300+ assisted points. Big men are lowest: their passes often go to guards who then drive or pull up.
+- **Predicted ratio** (`scripts/calculate/passer_share_model.py`, coefficients in `config/passer_share_model.json` from `scripts/analysis/fit_passer_share_model.py`): a weighted least-squares line on (1) his assisted points by zone (rim, 3-10 ft, 10-16 ft, 16 ft to the line, corner three; above-the-break three is the base; distances as in the shot zones), (2) the points-weighted catch-first share of his shooters (spot-ups, cuts, rolls and off-screens over those plus isolations, pick-and-rolls, post-ups and handoffs; Synergy up to 2023-24, NBA.com's play types after; each shooter padded 20 possessions toward the league) and (3) his on-ball share (Synergy's made shots after his passes out of isolation, pick-and-roll and post-ups over Synergy's assists; seasons with Synergy only, the version without it after). Each input is padded toward the league's with K_MIX assisted points (chosen on odd against even games, every passer counted equally). Fitted on the measured ratios, 2015-16 on. Mid-range assists lower it most: those shots more often come after the shooter's dribbles.
+- Ratio = (ADJ_PLAIN_PTS / league share + K × predicted ratio) / (PTS + K), where league share = Σ ADJ_PLAIN_PTS / Σ PTS and K = PASSER_DRIBBLE_PADDING. Only this season's passes count.
+- His share = PCT_AST_PTS_IN_PA × ratio, rescaled so the league's assisted points within one dribble stay PCT_AST_PTS_IN_PA of NBA.com's total, and never above 1. A passer with no play-by-play assisted points gets ratio 1.
+- **Seasons.** From PASSER_DRIBBLE_FIRST_SEASON on, the measured ratio padded toward the predicted one. Before it, with arenas taken out, passers' measured shares can't be told apart (`docs/passer_dribble_share_results.md`), so every passer gets his predicted ratio. In 2025-26 the share runs from 0.74 (5th percentile) to 0.90 (95th) for passers with 300+ assisted points. Big men are lowest: their passes often go to guards who then drive or pull up.
 
 **Free throws in passing.** A passing play is a pass that leads to a shot or a shooting foul within one dribble, or a bad pass. Fouls come in two kinds:
 - **And-ones** (fouled on a made shot): an ordinary assist and potential assist. Staging counts them per passer from the play-by-play (`pbp_ast__AND1`, `pbp_ast__AND1_FTM`: a made shot and a "1 of 1" free throw by the same shooter at the same moment). The free throw is valued at the league's PTS_PER_AND1_FT, so the shooter's free-throw shooting doesn't count for the passer.
 - **Fouled on a missed shot:** NBA.com's free-throw assist. It never includes and-ones (2025-26 game by game). Each is valued at the league's PTS_PER_FT_TRIP.
-- **What NBA.com's numbers hold** (checked game by game against the play-by-play, 2013-14 to 2025-26): potential assists include the fouled passes on missed shots up to 2023-24 but not from 2024-25 (team games: potential assists rise about 0.2 per such trip in 2022-23 and 2023-24, and not at all in 2024-25 and 2025-26). AST PTS Created include the free throws of free-throw assists in every season (about 1.5 per free-throw assist), and the made and-one free throw up to 2024-25. NBA.com also counted about half as many free-throw assists in 2017-18 and 2018-19; those seasons use its counts as they are.
+- **What NBA.com's numbers hold** (checked game by game against the play-by-play, 2013-14 to 2025-26): potential assists include the fouled passes on missed shots up to 2023-24 but not from 2024-25 (team games: potential assists rise about 0.2 per such trip in 2022-23 and 2023-24, and not at all in 2024-25 and 2025-26). AST PTS Created include the free throws of free-throw assists in every season (about 1.5 per free-throw assist), and the made and-one free throw up to 2024-25. NBA.com also counted about half as many free-throw assists in 2017-18 and 2018-19 (regular season and playoffs); his credit uses his count × FT_AST_CREDIT_SCALE, and taking free throws out of NBA.com's assist points still uses NBA.com's count, since that's what they hold.
 - So NBA.com's free throws come out of his assist points (free-throw assists at the league's points per trip, his made and-one free throws from the play-by-play) before his share within one dribble applies, and go back in at league values. PCT_AST_PTS_IN_PA is restated over made-shot points: `PCT_AST_PTS_IN_PA * Σ AST_PTS_Created / (Σ AST_PTS_Created − PTS_PER_FT_TRIP * Σ FT assist − Σ and-one FTM)`, regular season. The league trip values come from the season's own play-by-play (`scripts/ingest/nba_pbp_shots.py`); the playoffs use the regular season's (a playoffs has about 150 assisted and-ones, too few for a stable value).
 
 **Calculations (dependency order):**
@@ -374,39 +389,30 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | Transition scoring plays | `[from Phase 2 Scoring Plays]` | Lookup | 3a |
 | Transition TOV Total | `[from Phase 2 TOV Total]` | Lookup | 3a |
 | Transition Playmaking TOVs | `[from Phase 2]` | Lookup | 3a |
-| HC Playmaking TOVs | `Playmaking TOVs - Transition Playmaking TOVs` | Half-court playmaking turnovers | 3a |
+| HC Playmaking TOVs | `Playmaking TOVs - Transition Playmaking TOVs` | Half-court bad passes (on-ball + connective) | 3a |
 | FT assist | `AST_Adj - AST - Secondary_AST` | Free-throw assists: passes to a teammate fouled on a missed shot within one dribble | 3a |
-| Playmaking Plays ex TOV | `Potential_AST`, `+ FT assist` from FT_AST_PLAYS_FIRST_SEASON | Playmaking plays excluding turnovers (free throws in passing, below) | 3a |
+| Playmaking Plays ex TOV | `Potential_AST × era factor (POTENTIAL_AST_EARLY/LATE)`, `+ FT assist` from FT_AST_PLAYS_FIRST_SEASON | Playmaking plays excluding turnovers (free throws in passing, below) | 3a |
 | Made-shot AST PTS | `AST_PTS_Created - FT assist * PTS_PER_FT_TRIP - and-one FTM` (and-one FTM up to AND1_IN_AST_PTS_LAST_SEASON) | His assist points on made shots | 3a |
-| Playmaking Pts | `(Made-shot AST PTS + and-ones * PTS_PER_AND1_FT) * his share within one dribble + FT assist * PTS_PER_FT_TRIP` | Total playmaking points (his share within one dribble, above, leaves out assisted points on shots after 2+ dribbles, which aren't potential assists) | 3a |
+| Playmaking Pts | `(Made-shot AST PTS + and-ones * PTS_PER_AND1_FT) * his share within one dribble + FT assist * FT_AST_CREDIT_SCALE * PTS_PER_FT_TRIP` | Total playmaking points (his share within one dribble, above, leaves out assisted points on shots after 2+ dribbles, which aren't potential assists) | 3a |
 | Actual PPPA | `Playmaking Pts / Playmaking Plays ex TOV` | Actual points per playmaking action | 3a |
 | PPPA target | Before XFG_FIRST_SEASON: `LG_AVG_PPPA`. From XFG_FIRST_SEASON on: the passer's shot-quality estimate (below), rescaled so `SUM(PPPA target * Playmaking Plays ex TOV) / SUM(Playmaking Plays ex TOV) = LG_AVG_PPPA` | What actual PPPA is pulled toward | 3a |
 | PPPA (padded) | `(PPPA target * K + Playmaking Pts) / (Playmaking Plays ex TOV + K)`, K = PADDING_VOLUME before XFG_FIRST_SEASON, XFG_PADDING_VOLUME from it on | Stabilized PPPA estimate | 3a |
-| OBS plays | `SUM(Scoring Plays from ISO + PNRBH + Post-UP)` | On-ball scoring plays | 3a |
-| HC scoring plays | `OBS plays + Spot-Up + Handoffs + Open Rim + Off-Screen + Putbacks + Misc Scoring Plays` | All half-court scoring plays | 3a |
-| Total Scoring Plays | `HC scoring plays + Transition scoring plays` | | 3a |
 | Total playmaking plays | `Playmaking Plays ex TOV + Playmaking TOVs` | | 3a |
-| HC scoring % | `HC scoring plays / Total Scoring Plays` (default to league avg if ÷0) | | 3a |
-| HC% (clamped) | `MAX(MIN(HC scoring %, HC_CLAMP_MAX), HC_CLAMP_MIN)` | | 3a |
-| est HC playmaking plays | `HC_REG_INTERCEPT + Total playmaking plays * HC_REG_PLAYMAKING + OBS plays * HC_REG_OBS + HC% * HC_REG_HCPCT` | Regression estimate | 3a |
-| est Transition playmaking plays | `TR_REG_INTERCEPT + Transition scoring plays * TR_REG_TRANSITION + Total playmaking plays * TR_REG_PLAYMAKING + HC% * TR_REG_HCPCT` | Regression estimate | 3a |
-| est HC playmaking plays (clamped) | `min(max(est HC playmaking plays, 0), Total playmaking plays)` | Clamped to [0, total] | 3a |
-| est Transition playmaking plays (clamped) | `min(max(est Transition playmaking plays, 0), Total playmaking plays)` | Clamped to [0, total] | 3a |
-| est HC playmaking plays (final) | `if Total playmaking plays = 0 then 0 else est HC (clamped) * (Total playmaking plays / (est HC (clamped) + est Transition (clamped)))` | Normalized so HC + Transition = total | 3b |
-| est Transition playmaking plays (final) | `if Total playmaking plays = 0 then 0 else est Transition (clamped) * (Total playmaking plays / (est HC (clamped) + est Transition (clamped)))` | Normalized | 3b |
-| Est. Actual HC PPPA | `Playmaking Pts / (est Transition playmaking plays (final) * TR_PPP_RATIO + est HC playmaking plays (final))` | Actual HC points per playmaking action | 3b |
-| Est. Actual TR PPPA | `Est. Actual HC PPPA * TR_PPP_RATIO` | Actual Transition points per playmaking action | 3b |
-| Est. Transition playmaking points | `est Transition playmaking plays (final) * Est. Actual TR PPPA` | | 3b |
-| Est. HC playmaking points | `est HC playmaking plays (final) * Est. Actual HC PPPA` | | 3b |
-| HC padded PPPA | `(PPPA (padded) * Playmaking Plays ex TOV) / (est Transition playmaking plays (final) * TR_PPP_RATIO + est HC playmaking plays (final))` | Stabilized HC points per playmaking play. The denominator includes turnovers, so turnovers count as plays worth nothing | 3b |
-| TR padded PPPA | `HC padded PPPA * TR_PPP_RATIO` | Stabilized Transition PPPA, used for transition playmaking rPC (Phase 4) | 3b |
+| est on-ball / connective / transition passing plays | Passing split (above); add up to Total playmaking plays | | 3a |
+| on-ball / connective bad passes | Passing split (above); add up to HC Playmaking TOVs | | 3a |
+| denom | `on-ball + connective * CN_PPP_RATIO + transition * TR_PPP_RATIO` (plays) | His passing plays in on-ball-pass units | 3b |
+| Est. Actual HC PPPA | `Playmaking Pts / denom` | Actual points per on-ball passing play | 3b |
+| Est. on-ball / connective / transition passing points | `plays * Est. Actual HC PPPA * (1, CN_PPP_RATIO, TR_PPP_RATIO)` | | 3b |
+| HC padded PPPA | `PPPA (padded) * Playmaking Plays ex TOV / denom` | Stabilized points per on-ball passing play. The denominator includes bad passes, so they count as plays worth nothing | 3b |
+| CN / TR padded PPPA | `HC padded PPPA * CN_PPP_RATIO`, `HC padded PPPA * TR_PPP_RATIO` | Connective (below) and transition (Phase 4) | 3b |
 | ↓ | **OB_AVG_PPP, OB_TOV_RATE and OB_NET_PPP computed here (Computed parameters)** | | |
-| xTOV | `est HC playmaking plays (final) * OB_TOV_RATE` | Expected turnovers | 3b |
-| HC padding adjustment | `est HC playmaking plays (final) * SUM(HC padded PPPA * est HC playmaking plays (final) - Est. HC playmaking points) / SUM(est HC playmaking plays (final))` | The league's net gain from padding, per half-court passing play. We pull each passer toward the target, and the pulls don't cancel: passers with few passes, pulled most, are mostly below the target | 3b |
-| HC Playmaking PAB | `HC padded PPPA * est HC playmaking plays (final) + CTG_TOV_PENALTY * HC Playmaking TOVs - est HC playmaking plays (final) * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV - HC padding adjustment` | HC playmaking points above the on-ball average, with padded passing compared with the league's padded passing. Each bad-pass turnover costs the baseline play it replaced plus the turnover penalty | 3b |
-| HC Playmaking PAB/G | `HC Playmaking PAB / GP` | | 3b |
+| xTOV | `est on-ball passing plays * OB_TOV_RATE` | Expected turnovers | 3b |
+| On-ball padding adjustment | `est on-ball passing plays * SUM(HC padded PPPA * est on-ball passing plays - Est. on-ball passing points) / SUM(est on-ball passing plays)` | The league's net gain from padding, per on-ball passing play. We pull each passer toward the target, and the pulls don't cancel: passers with few passes, pulled most, are mostly below the target | 3b |
+| On-ball passing PAB | `HC padded PPPA * on-ball plays + CTG_TOV_PENALTY * on-ball bad passes - on-ball plays * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV - On-ball padding adjustment` | On-ball passing points above the on-ball average. Each bad pass costs the baseline play it replaced plus the turnover penalty | 3b |
+| Connective expected plays (E) | EXP_VOLUME_COEFS connective cubic at his position index × his possessions, rescaled so E adds up to the league's connective plays | As for the off-ball play types | after 3b |
+| Connective passing PAB | `CN padded PPPA * n + CTG_TOV_PENALTY * connective bad passes - ((n - x) * cn_avg + x * OB_AVG_PPP) - CTG_TOV_PENALTY * ((n - x) * cn_tov_rate + x * OB_TOV_RATE) - connective padding adjustment`, n = connective plays, x = VOLUME_SHARE connective × (n − E), cn_avg and cn_tov_rate = the league's connective points (actual) and bad passes per play | Off-ball: Connect rPC. Nets to zero across the league | after 3b |
 
-**Outputs used downstream:** Playmaking Plays ex TOV, Total playmaking plays, est HC playmaking plays (final), est Transition playmaking plays (final), Est. Transition playmaking points, Est. HC playmaking points, HC Playmaking PAB, HC Playmaking PAB/G, OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
+**Outputs used downstream:** Playmaking Plays ex TOV, Total playmaking plays, est on-ball / connective / transition passing plays and points, on-ball and connective passing PAB, OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
 
 ---
 
@@ -422,7 +428,7 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 
 | Name | Formula | Description |
 |------|---------|-------------|
-| Playmaking Plays | `[from Phase 3: est Transition playmaking plays (final)]` | |
+| Playmaking Plays | `[from Phase 3: est transition passing plays]` | |
 | Playmaking Points | `[from Phase 3: Est. Transition playmaking points]` | Actual; used for PC and the league transition average |
 | Padded playmaking points | `Playmaking Plays * TR padded PPPA` | Used for rPC, as half-court playmaking uses HC padded PPPA |
 | Padding adjustment | `Playmaking Plays * SUM(Padded playmaking points - Playmaking Points) / SUM(Playmaking Plays)` | The league's net gain from padding, per transition passing play, as in the half court |
@@ -478,10 +484,10 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 
 Every on-ball play starts at the on-ball average (OB_NET_PPP). The volume part credits a player for the plays he took from his teammates' weakest options, and charges him for the plays the team gave to others when he took fewer than his share. Code: `scripts/calculate/onball_volume.py`, called from Phase 6.
 
-**Inputs:** Phase 1 on-ball Scoring Plays (ISO + PNRBH + Post-UP + Misc), Phase 3 est HC playmaking plays (final), General PBP (Possessions)
+**Inputs:** Phase 1 on-ball Scoring Plays (ISO + PNRBH + Post-UP + Misc), Phase 3 est on-ball passing plays, General PBP (Possessions)
 
 ```python
-on_ball_plays = SUM(ISO + PNRBH + PostUp + Misc Scoring Plays) + est HC playmaking plays (final)   # per player
+on_ball_plays = SUM(ISO + PNRBH + PostUp + Misc Scoring Plays) + est on-ball passing plays   # per player
 n   = 75 * on_ball_plays / Possessions                     # his on-ball plays per 75, capped at T
 E   = 75 * SUM(on_ball_plays) / SUM(Possessions)           # equal share, players with possessions
 T   = 5 * E                                                # a team's on-ball load per 75
@@ -523,34 +529,36 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 
 | Flag | True if player exists in… |
 |------|---------------------------|
-| On-ball | any of ISO, PNRBH, Post-UP, Misc, or half-court passing plays > 0, or an on-ball volume part (Phase 5) |
+| On-ball | any of ISO, PNRBH, Post-UP, Misc, or on-ball passing plays > 0, or an on-ball volume part (Phase 5) |
 | Off-ball: Partner | any of Roll&Pop, Handoffs |
 | Off-ball: Space | any of Spot-Up, Off-Screen |
 | Off-ball: Crash | any of Open Rim, Putbacks |
+| Off-ball: Connect | connective passing plays > 0 |
 | Transition | Transition |
 | Passing | half-court or transition passing plays > 0 |
 | Any category | OR of all above |
-| All | AND of all above |
+| All | AND of all above except Off-ball: Connect and Passing |
 
 **Category groupings** (each gets PC, Plays, rORTG, rPC in /g, /36, /75):
 
 | Category | Source playtypes | PC = | Plays = | rPC = |
 |----------|-----------------|-------|---------|------|
-| On-ball | ISO + PNRBH + Post-UP + Misc + HC Playmaking | SUM(PTS) + Est. HC playmaking points | SUM(Scoring Plays) + est HC playmaking plays (final) | SUM(PAB) + HC Playmaking PAB + volume part |
+| On-ball | ISO + PNRBH + Post-UP + Misc + on-ball passing | SUM(PTS) + Est. on-ball passing points | SUM(Scoring Plays) + est on-ball passing plays | SUM(PAB) + On-ball passing PAB + volume part |
 | Off-ball: Partner | Roll&Pop + Handoffs | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Space | Spot-Up + Off-Screen | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Crash | Open Rim + Putbacks | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
+| Off-ball: Connect | Connective passing | Est. connective passing points | est connective passing plays | Connective passing PAB |
 | Transition | Transition (Phase 4) | Transition PC | Transition Total Plays | `tr_pc` = Scoring relative points created + Playmaking relative points created |
 
 **Aggregates:**
 
 | Aggregate | Definition |
 |-----------|------------|
-| Total | On-ball + Partner + Space + Crash + Transition |
-| Half court | On-ball + Partner + Space + Crash |
-| Off-ball | Partner + Space + Crash |
+| Total | Half court + Transition |
+| Half court | On-ball + Off-ball |
+| Off-ball | Partner + Space + Crash + Connect |
 | Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring relative points created only** (`tr_sc_pc`) for Transition; rPC also includes the scoring part of the volume part |
-| Playmaking | PC = Est. HC + Est. Transition playmaking points, Plays = Total playmaking plays, rPC = HC Playmaking PAB + **Transition Playmaking relative points created** (`tr_pm_pc`) + the playmaking part of the volume part |
+| Playmaking | PC = Est. on-ball + connective + transition passing points, Plays = Total playmaking plays, rPC = On-ball passing PAB + Connective passing PAB + **Transition Playmaking relative points created** (`tr_pm_pc`) + the playmaking part of the volume part |
 | % Playmaking | Playmaking Plays / Total Plays (stored 0-100, like the other percentages) |
 
 **Identity (holds exactly):**
@@ -559,9 +567,9 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 Scoring rPC + Playmaking rPC = Total rPC
 ```
 
-Scoring and Playmaking together cover all five category PCs (On-ball + Partner + Space + Crash + Transition), and the volume part is split between them:
+Scoring and Playmaking together cover all six category PCs (On-ball + Partner + Space + Crash + Connect + Transition), and the volume part is split between them:
 - Scoring rPC = SUM(10 HC scoring PABs) + `tr_sc_pc` + scoring part of the volume part
-- Playmaking rPC = `hc_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
+- Playmaking rPC = `ob_playmaking_pab` + `cn_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
 
 **Creation usage metrics:**
 
@@ -571,7 +579,7 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 | On-ball creation usage | `(On-ball Plays/g * Games) / Possessions` |
 | Off-ball creation usage | `(Off-ball Plays/g * Games) / Possessions` |
 | Transition creation usage | `(Transition Plays/g * Games) / Possessions` |
-| Off-ball: Partner / Space / Crash creation usage | `(that context's Plays/g * Games) / Possessions` |
+| Off-ball: Partner / Space / Crash / Connect creation usage | `(that context's Plays/g * Games) / Possessions` |
 | Scoring / Playmaking creation usage | `(Scoring or Playmaking Plays/g * Games) / Possessions`. They add up to Total creation usage |
 | On-ball share | `On-ball Plays/36 / ((36/48) * 90)` |
 
@@ -580,20 +588,19 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Partner +
 | Part | PC | rPC | Plays |
 |------|----|-----|-------|
 | On-ball Scoring | SUM(PTS from ISO, PNRBH, Post-UP, Misc) | SUM(PAB from ISO, PNRBH, Post-UP, Misc) + scoring part of the volume part | SUM(scoring plays) over the same play types |
-| On-ball Playmaking | `est_hc_pm_pts` (Phase 3) | `hc_playmaking_pab` + playmaking part of the volume part | `est_hc_pm_plays_final` |
+| On-ball Playmaking | `est_ob_pm_pts` (Phase 3) | `ob_playmaking_pab` + playmaking part of the volume part | `est_ob_pm_plays` |
 | Transition Scoring | Transition PTS | `tr_sc_pc` (Phase 4) | Transition scoring plays |
 | Transition Playmaking | `tr_pm_pts` (Phase 4) | `tr_pm_pc` (Phase 4) | Transition playmaking plays |
 
 rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once).
 
-**Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball and Transition.
+**Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 
 | Column | Source |
 |--------|--------|
 | {context} Points | SUM(PTS) over the context's play types (free throws included). On-ball is his own scoring in ISO, PNRBH, Post-UP and Misc, plus his made free throws in no play type (technicals, `nba_ft__OUTSIDE_FTM`); points he set up are in Assists. Transition = transition PTS. His contexts add up to his box-score points. Free throws in no play type come from no play of his, so they aren't in PC or rPC |
-| On-ball Assists | His NBA.com assists × est. HC playmaking points / (est. HC + transition playmaking points). Points rather than plays, since assists are made shots and points track them more closely than passes that might lead to a shot. With no playmaking points, the league's half-court share |
-| Transition Assists | His assists − On-ball Assists |
-| {context} Turnovers | SUM(Scoring TOVs) over the context's play types (Phase 1a). On-ball adds his half-court bad-pass turnovers (`hc_playmaking_tovs`); Transition is NBA.com's transition turnovers (`tov_total`, passes included) |
+| On-ball / Off-ball: Connect / Transition Assists | His NBA.com assists × that kind's passing points / (on-ball + connective + transition passing points). Points rather than plays, since assists are made shots and points track them more closely than passes that might lead to a shot. With no passing points, the league's shares |
+| {context} Turnovers | SUM(Scoring TOVs) over the context's play types (Phase 1a). On-ball adds his on-ball bad passes (`ob_playmaking_tovs`); Off-ball: Connect is his connective bad passes (`cn_playmaking_tovs`), also in Off-ball; Transition is NBA.com's transition turnovers (`tov_total`, passes included) |
 | {context} eFG% | (SUM(FGM) + 0.5 × SUM(3PM)) / SUM(FGA) over the context's play types |
 | {context} TS% | SUM(PTS) / (2 × (SUM(FGA) + 0.44 × FTA)) over the context's play types. NBA.com gives free-throw points by play type but not attempts: made free throws in a play type are PTS − 2 × FGM − 3PM, and FTA = those made free throws / his season FT% (the league's if he made none). This assumes he shoots free throws equally well in every context. Technical free throws are in no play type, so they aren't in any context's TS%. Total TS% is his box score: PTS / (2 × (FGA + 0.44 × FTA)). Null under 5 true shooting attempts (FGA + 0.44 × FTA; `MIN_SHOTS`) |
 | Transition playmaking ratio | Transition playmaking plays / Transition Plays. On-ball playmaking ratio is est. HC playmaking plays / On-ball Plays |
@@ -707,7 +714,7 @@ All gated by the corresponding "Has data?" flag — null if no data for that cat
 The report reruns the season in memory from the staging and raw files with the functions in `build_season.py`, Phases 1 to 5, and works out each figure the way its text explains it:
 
 - **On-ball scoring:** points + CTG_TOV_PENALTY × scoring turnovers over ISO, PNRBH, Post-Up and Misc.
-- **On-ball playmaking:** Playmaking Pts over Playmaking Plays ex TOV, padded (Phase 3a), then the half-court part: HC padded PPPA × est HC playmaking plays (final), plus CTG_TOV_PENALTY × HC Playmaking TOVs.
+- **On-ball playmaking:** Playmaking Pts over Playmaking Plays ex TOV, padded (Phase 3a), then the on-ball part: HC padded PPPA × est on-ball passing plays, plus CTG_TOV_PENALTY × on-ball bad passes. Connective passing is a row of the off-ball table.
 - **On-ball baseline:** his on-ball plays × OB_NET_PPP, less the volume part (Phase 5), shown as the equal share E, his extra or missing plays due to his team environment ((1 − OB_VOLUME_SHARE) of the gap) and due to him, the value of the plays he displaced (OB_NET_PPP + the OB_VOLUME_CURVE value, at both ends and on average) and the league adjustment `c`.
 - **Off ball, by play type:** baseline = expected plays × the play type's net average + extra plays due to his team environment × the same average + extra plays due to him × OB_NET_PPP (Phase 1b).
 - **Transition:** scoring and padded playmaking points after the turnover charge, against (plays − extra plays due to him) × the transition net average + extra plays due to him × OB_NET_PPP (Phase 4).
@@ -733,12 +740,12 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
  2.  Phase 1a:  Standard playtype scoring — partial
                (TOV Total, Scoring TOVs, Scoring Plays only; no xTOVs or PAB yet)
  3.  Phase 2:   Transition scoring + tab-level aggregates
- 4.  Phase 3a:  Passing — through clamped regression + HC Playmaking TOVs + padded PPPA
+ 4.  Phase 3a:  Passing — padded PPPA + three-way split (passing_split.py)
                (from XFG_FIRST_SEASON on, after the passer/shooter split of shot quality)
- 5.  Phase 3b:  Passing — normalized regression, PPPA estimates, point estimates
+ 5.  Phase 3b:  Passing — points by kind of passing play
  6.  Compute OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP
- 7.  HC Playmaking PAB (against the on-ball average)
- 8.  Expected plays for the off-ball play types, putbacks and transition (needs Phase 3b's transition playmaking plays)
+ 7.  On-ball passing PAB (against the on-ball average)
+ 8.  Expected plays for the off-ball play types, putbacks, transition and connective passing; connective passing PAB
  9.  Phase 1b:  Standard playtype scoring — completion (xTOVs, TOV penalty, baselines, PAB;
                shot quality from passers spread across play types, from XFG_FIRST_SEASON on)
 10.  Phase 4:   Transition playmaking (volume-credit baseline)
@@ -751,6 +758,6 @@ The on-ball averages create a cross-phase dependency: they need Phase 1 Scoring 
 Compare Python output to a known-good Google Sheets export for the same season:
 
 - Phase 1: PAB per playtype per player
-- Phase 3: HC Playmaking PAB per player
+- Phase 3: on-ball and connective passing PAB per player
 - Phase 4: Transition Relative relative points created, and Checksum ≈ 0 for all players
 - Phase 6: Final CSV row/column counts and spot-check values against existing season file

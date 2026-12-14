@@ -10,7 +10,9 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from scripts.calculate.config import build_config, NONPASS_TOV_SHARE
+from scripts.calculate.config import build_config, NONPASS_TOV_SHARE, potential_ast_factor
+import scripts.calculate.passer_share_model as psm
+import scripts.calculate.passing_split as psplit
 import scripts.calculate.volume_baseline as vb
 import scripts.calculate.onball_volume as ov
 import scripts.calculate.shot_quality as sq
@@ -84,6 +86,10 @@ def write_regular_rates(season: str, df: pd.DataFrame, pt3a: pd.DataFrame, agg3a
     out["shooter_part"] = out["PLAYER_ID"].map(sq_split["shooter_part"]) if sq_split is not None else np.nan
     out["LG_AVG_PPPA"] = agg3a["LG_AVG_PPPA"]
     out["TR_PPP_RATIO"] = tr_agg["TR_PPP_RATIO"]
+    out["CN_PPP_RATIO"] = agg3a["CN_PPP_RATIO"]
+    tot = p3["total_playmaking_plays"].where(p3["total_playmaking_plays"] > 0)
+    for c, k in (("onball", "ob"), ("transition", "tr"), ("connective", "cn")):
+        out[f"share_{c}"] = out["PLAYER_ID"].map(p3[f"est_{k}_pm_plays"] / tot)
     out["SQ_LEAGUE"] = shot_q[1] if shot_q is not None else np.nan
     path = rates_path(season)
     tmp = path + ".tmp"
@@ -503,28 +509,38 @@ def ast_pts_within_dribble(df_stg: pd.DataFrame, cfg: dict) -> pd.Series:
     Each passer's share of his assisted points that came on shots within one dribble, by PLAYER_ID.
 
     NBA.com's potential assists count only passes followed by a shot within one dribble; its assisted
-    points count every assist. The play-by-play describes each shot; descriptions only roughly track
-    dribbles, so we use how far a passer sits from the league, not his share itself. His points within one
-    dribble are counted at an average arena (pbp_ast__ADJ_PLAIN_PTS, scripts/stage/passer_dribble.py):
+    points count every assist. Each passer's share relative to the league's (his ratio) is predicted from
+    where his assisted makes were, how catch-first his shooters are and how much of his passing came on
+    the ball (scripts/calculate/passer_share_model.py). From PASSER_DRIBBLE_FIRST_SEASON on, it's also
+    measured: the play-by-play describes each shot, and his points within one dribble are counted at an
+    average arena (pbp_ast__ADJ_PLAIN_PTS, scripts/stage/passer_dribble.py). The measured ratio is padded
+    toward the predicted one:
 
-        ratio  = (his points within one dribble / league share + K) / (his assisted points + K),
+        ratio  = (his points within one dribble / league share + K x predicted ratio) / (his assisted points + K),
                  K = PASSER_DRIBBLE_PADDING, league share = SUM(points within one dribble) / SUM(points)
         share  = PCT_AST_PTS_IN_PA x ratio, rescaled so the league's assisted points within one dribble
                  stay PCT_AST_PTS_IN_PA of the total, never above 1.
 
-    A passer with no play-by-play assisted points, a season without the play-by-play file, and every
-    season before PASSER_DRIBBLE_FIRST_SEASON (cfg["SEASON"]) get PCT_AST_PTS_IN_PA.
+    Before PASSER_DRIBBLE_FIRST_SEASON his ratio is the predicted one. A passer with no assisted makes in
+    the play-by-play gets ratio 1; a season without the play-by-play file gets PCT_AST_PTS_IN_PA for all.
+    cfg["PREDICTED_RATIO"] (by PLAYER_ID) is used if given; otherwise it's computed for cfg["SEASON"].
     """
     season = cfg.get("SEASON", cfg["PASSER_DRIBBLE_FIRST_SEASON"])
     st = df_stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
     pct = cfg["PCT_AST_PTS_IN_PA"]
-    if (season < cfg["PASSER_DRIBBLE_FIRST_SEASON"] or "pbp_ast__PTS" not in st.columns
-            or st["pbp_ast__PTS"].sum() <= 0):
+    if "pbp_ast__PTS" not in st.columns or st["pbp_ast__PTS"].sum() <= 0:
         return pd.Series(pct, index=st.index)
+    pred = cfg.get("PREDICTED_RATIO")
+    if pred is None:
+        pred = psm.predicted_ratio(season)
+    pred = pd.Series(pred).reindex(st.index.astype("int64")).fillna(1.0).to_numpy()
     pts = st["pbp_ast__PTS"].fillna(0.0)
-    plain = st["pbp_ast__ADJ_PLAIN_PTS"].fillna(0.0)
-    K = cfg["PASSER_DRIBBLE_PADDING"]
-    ratio = (plain / (plain.sum() / pts.sum()) + K) / (pts + K)
+    if season < cfg["PASSER_DRIBBLE_FIRST_SEASON"]:
+        ratio = pd.Series(pred, index=st.index)
+    else:
+        plain = st["pbp_ast__ADJ_PLAIN_PTS"].fillna(0.0)
+        K = cfg["PASSER_DRIBBLE_PADDING"]
+        ratio = (plain / (plain.sum() / pts.sum()) + K * pred) / (pts + K)
     ast = made_shot_ast_pts(st, cfg) if "PTS_PER_FT_TRIP" in cfg else st["nba_pass__AST_PTS_CREATED"].fillna(0.0)
     if ast.sum() > 0:
         ratio = ratio * ast.sum() / (ast * ratio).sum()
@@ -562,12 +578,11 @@ def phase3a_passing(
             actual_pppa, pppa_target, pppa_padded,
             obs_plays, hc_scoring_plays, tr_scoring_plays,
             total_scoring_plays, total_playmaking_plays,
-            hc_scoring_pct, hc_scoring_pct_clamped,
-            est_hc_pm_plays, est_tr_pm_plays,
-            est_hc_pm_plays_clamped, est_tr_pm_plays_clamped
+            est_ob_pm_plays, est_cn_pm_plays, est_tr_pm_plays,
+            ob_playmaking_tovs, cn_playmaking_tovs, split_counted_frac
 
         aggregates keys:
-            LG_AVG_PPPA
+            LG_AVG_PPPA, CN_PPP_RATIO
     """
     # ── Base player list from staging ─────────────────────────────────────────
     base = df_stg[["PLAYER_ID", "Player"]].dropna(subset=["PLAYER_ID"]).copy()
@@ -591,8 +606,10 @@ def phase3a_passing(
 
     # Passes followed by a shooting foul on a missed shot are in NBA.com's potential assists up to the
     # season before FT_AST_PLAYS_FIRST_SEASON; from then on they're added (free throws in passing, spec)
+    # NBA.com's potential assists, scaled to one camera era (POTENTIAL_AST_EARLY/LATE in config.py)
+    base["potential_ast"] = passing["nba_pass__POTENTIAL_AST"] * potential_ast_factor(cfg["SEASON"], cfg)
     base["playmaking_plays_ex_tov"] = (
-        passing["nba_pass__POTENTIAL_AST"]
+        base["potential_ast"]
         + base["ft_assist"] * float(cfg["SEASON"] >= cfg["FT_AST_PLAYS_FIRST_SEASON"])
     )
 
@@ -610,7 +627,7 @@ def phase3a_passing(
     base["made_shot_ast_pts"] = made_shot_ast_pts(st, cfg).reindex(base.index).fillna(0.0)
     base["playmaking_pts"] = (
         (base["made_shot_ast_pts"] + and1 * cfg["PTS_PER_AND1_FT"]) * base["ast_pts_share"]
-        + base["ft_assist"] * cfg["PTS_PER_FT_TRIP"]
+        + base["ft_assist"] * cfg["FT_AST_CREDIT_SCALE"].get(cfg["SEASON"], 1.0) * cfg["PTS_PER_FT_TRIP"]
     )
 
     # ── Transition values from Phase 2 ────────────────────────────────────────
@@ -648,36 +665,29 @@ def phase3a_passing(
         base["playmaking_plays_ex_tov"] + base["playmaking_tovs"]
     )
 
-    # ── HC scoring % (clamped) ────────────────────────────────────────────────
-    base["hc_scoring_pct"] = (
-        base["hc_scoring_plays"] / base["total_scoring_plays"]
-    ).where(base["total_scoring_plays"] > 0, cfg["HC_CLAMP_MIN"])
-
-    base["hc_scoring_pct_clamped"] = base["hc_scoring_pct"].clip(
-        lower=cfg["HC_CLAMP_MIN"], upper=cfg["HC_CLAMP_MAX"]
-    )
-
-    # ── Regression: est HC and Transition playmaking plays ────────────────────
-    hc_pct = base["hc_scoring_pct_clamped"]
-    tpm    = base["total_playmaking_plays"]
-    obs    = base["obs_plays"]
-    tr_sp  = base["tr_scoring_plays"]
-
-    base["est_hc_pm_plays"] = (
-        cfg["HC_REG_INTERCEPT"]
-        + tpm * cfg["HC_REG_PLAYMAKING"]
-        + obs * cfg["HC_REG_OBS"]
-        + hc_pct * cfg["HC_REG_HCPCT"]
-    )
-    base["est_tr_pm_plays"] = (
-        cfg["TR_REG_INTERCEPT"]
-        + tr_sp * cfg["TR_REG_TRANSITION"]
-        + tpm   * cfg["TR_REG_PLAYMAKING"]
-        + hc_pct * cfg["TR_REG_HCPCT"]
-    )
-
-    base["est_hc_pm_plays_clamped"] = base["est_hc_pm_plays"].clip(lower=0.0, upper=tpm)
-    base["est_tr_pm_plays_clamped"] = base["est_tr_pm_plays"].clip(lower=0.0, upper=tpm)
+    # ── Three-way split of passing plays (passing_split.py) ──────────────────
+    # On-ball (out of his isolation, pick-and-roll and post-ups), transition, and connective (every
+    # other half-court pass): Synergy's counts where they exist, three separate predictions where not;
+    # the playoffs take his regular-season shares.
+    st_idx = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+    st_idx.index = st_idx.index.astype("int64")
+    tpm = base["total_playmaking_plays"].copy()
+    tpm.index = tpm.index.astype("int64")
+    tr_t, hc_t = base["tr_playmaking_tovs"].copy(), base["hc_playmaking_tovs"].copy()
+    tr_t.index, hc_t.index = tr_t.index.astype("int64"), hc_t.index.astype("int64")
+    if rs is not None:
+        shares = rs[["share_onball", "share_transition", "share_connective"]].dropna()
+        shares.columns = psplit.CATS
+        sp = psplit.split_from_shares(tpm, shares, tr_t, hc_t)
+    else:
+        sp = psplit.split(cfg["SEASON"], "regular", st_idx, tpm, tr_t, hc_t)
+    sp.index = base.index
+    base["est_ob_pm_plays"] = sp["ob_plays"]
+    base["est_cn_pm_plays"] = sp["cn_plays"]
+    base["est_tr_pm_plays"] = sp["tr_plays"]
+    base["ob_playmaking_tovs"] = sp["ob_tovs"]
+    base["cn_playmaking_tovs"] = sp["cn_tovs"]
+    base["split_counted_frac"] = sp["counted_frac"]
 
     # ── LG_AVG_PPPA (league average points per playmaking action) ─────────────
     lg_avg_pppa = (
@@ -717,8 +727,12 @@ def phase3a_passing(
         (base["pppa_target"] * padding + pts) / (plays + padding)
     ).where(plays > 0, 0.0)
 
+    # Connective passing quality relative to on-ball passing (Synergy; the regular season's in the playoffs)
+    cn_ratio = (float(rs["CN_PPP_RATIO"].iloc[0]) if rs is not None and "CN_PPP_RATIO" in rs
+                else psplit.connective_ratio(cfg["SEASON"], cfg["CN_PPP_RATIO_DEFAULT"]))
     aggregates = {
         "LG_AVG_PPPA": lg_avg_pppa,
+        "CN_PPP_RATIO": cn_ratio,
     }
 
     player_df = base.reset_index()
@@ -731,61 +745,38 @@ def phase3b_passing(
     pt3a: pd.DataFrame,
     tr_ppp_ratio: float,
     cfg: dict,
+    cn_ppp_ratio: float = 1.0,
 ) -> pd.DataFrame:
     """
-    Phase 3b: Passing & Playmaking — normalized HC/TR split and PPPA point estimates.
+    Phase 3b: points on each kind of passing play, from his one quality (padded PPPA).
 
-    Inputs (from pt3a columns):
-        est_hc_pm_plays_clamped, est_tr_pm_plays_clamped,
-        total_playmaking_plays, pppa_padded, playmaking_plays_ex_tov,
-        playmaking_pts
-
-    Args:
-        pt3a:         Phase 3a player DataFrame.
-        tr_ppp_ratio: TR_PPP_RATIO from Phase 2 aggregates.
-        cfg:          Config dict.
-
-    Returns:
-        pt3a DataFrame with added columns:
-            est_hc_pm_plays_final, est_tr_pm_plays_final,
-            est_actual_hc_pppa, est_actual_tr_pppa,
-            est_tr_pm_pts, est_hc_pm_pts,
-            hc_padded_pppa, tr_padded_pppa
+    His passing plays are split three ways in Phase 3a (passing_split.py). A transition pass is worth
+    TR_PPP_RATIO half-court passes and a connective pass CN_PPP_RATIO on-ball passes, so his points
+    per on-ball-equivalent play:
+        denom              = ob + cn * CN_PPP_RATIO + tr * TR_PPP_RATIO   (plays incl. bad passes)
+        est_actual_hc_pppa = playmaking_pts / denom
+        est_ob_pm_pts      = ob * est_actual_hc_pppa
+        est_cn_pm_pts      = cn * est_actual_hc_pppa * CN_PPP_RATIO
+        est_tr_pm_pts      = tr * est_actual_hc_pppa * TR_PPP_RATIO
+        hc_padded_pppa     = pppa_padded * playmaking_plays_ex_tov / denom   (on-ball passing)
+        cn_padded_pppa     = hc_padded_pppa * CN_PPP_RATIO
+        tr_padded_pppa     = hc_padded_pppa * TR_PPP_RATIO
+    est_hc_pm_plays_final / est_hc_pm_pts are on-ball + connective (the half court).
     """
     df = pt3a.copy()
-
-    # ── Normalize HC / TR estimated plays so they sum to total ────────────────
-    denom_norm = df["est_hc_pm_plays_clamped"] + df["est_tr_pm_plays_clamped"]
-    factor = (df["total_playmaking_plays"] / denom_norm).where(denom_norm > 0, 0.0)
-
-    df["est_hc_pm_plays_final"] = df["est_hc_pm_plays_clamped"] * factor
-    df["est_tr_pm_plays_final"] = df["est_tr_pm_plays_clamped"] * factor
-
-    # Zero out when total_playmaking_plays == 0
-    no_plays = df["total_playmaking_plays"] == 0
-    df.loc[no_plays, "est_hc_pm_plays_final"] = 0.0
-    df.loc[no_plays, "est_tr_pm_plays_final"] = 0.0
-
-    # ── Actual PPPA estimates (HC and TR) ─────────────────────────────────────
-    # Denominator: TR plays converted to HC-equivalent using TR_PPP_RATIO
-    pppa_denom = (
-        df["est_tr_pm_plays_final"] * tr_ppp_ratio + df["est_hc_pm_plays_final"]
-    )
-    df["est_actual_hc_pppa"] = (
-        df["playmaking_pts"] / pppa_denom
-    ).where(pppa_denom > 0, 0.0)
+    ob, cn, tr = df["est_ob_pm_plays"], df["est_cn_pm_plays"], df["est_tr_pm_plays"]
+    df["est_tr_pm_plays_final"] = tr
+    df["est_hc_pm_plays_final"] = ob + cn
+    denom = ob + cn * cn_ppp_ratio + tr * tr_ppp_ratio
+    df["est_actual_hc_pppa"] = (df["playmaking_pts"] / denom).where(denom > 0, 0.0)
     df["est_actual_tr_pppa"] = df["est_actual_hc_pppa"] * tr_ppp_ratio
-
-    # ── Estimated playmaking point breakdowns ─────────────────────────────────
-    df["est_tr_pm_pts"] = df["est_tr_pm_plays_final"] * df["est_actual_tr_pppa"]
-    df["est_hc_pm_pts"] = df["est_hc_pm_plays_final"] * df["est_actual_hc_pppa"]
-
-    # ── Padded PPPA (stabilized HC and TR) ───────────────────────────────────
-    df["hc_padded_pppa"] = (
-        df["pppa_padded"] * df["playmaking_plays_ex_tov"] / pppa_denom
-    ).where(pppa_denom > 0, 0.0)
+    df["est_ob_pm_pts"] = ob * df["est_actual_hc_pppa"]
+    df["est_cn_pm_pts"] = cn * df["est_actual_hc_pppa"] * cn_ppp_ratio
+    df["est_tr_pm_pts"] = tr * df["est_actual_tr_pppa"]
+    df["est_hc_pm_pts"] = df["est_ob_pm_pts"] + df["est_cn_pm_pts"]
+    df["hc_padded_pppa"] = (df["pppa_padded"] * df["playmaking_plays_ex_tov"] / denom).where(denom > 0, 0.0)
+    df["cn_padded_pppa"] = df["hc_padded_pppa"] * cn_ppp_ratio
     df["tr_padded_pppa"] = df["hc_padded_pppa"] * tr_ppp_ratio
-
     return df
 
 
@@ -797,21 +788,21 @@ _ON_BALL_SCORING_SLUGS = ["iso", "prballhandler", "postup", "misc"]
 def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict) -> dict:
     """
     League averages across all on-ball plays: scoring plays in ISO, PNRBH, Post-Up and Misc,
-    plus half-court playmaking plays. Every on-ball play, and every off-ball or transition play
-    above or below expected volume, is judged against these.
+    plus on-ball passing plays (out of his own isolation, pick-and-roll and post-ups). Every on-ball
+    play, and every off-ball or transition play above or below expected volume, is judged against these.
 
-        OB_AVG_PPP  = (on-ball scoring pts + HC playmaking pts) / (scoring plays + HC playmaking plays)
-        OB_TOV_RATE = (on-ball scoring TOVs + HC playmaking TOVs) / (same plays)
+        OB_AVG_PPP  = (on-ball scoring pts + on-ball passing pts) / (scoring plays + on-ball passing plays)
+        OB_TOV_RATE = (on-ball scoring TOVs + on-ball bad passes) / (same plays)
         OB_NET_PPP  = OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE
 
-    Playmaking points are actual (est_hc_pm_pts), not padded.
+    Passing points are actual (est_ob_pm_pts), not padded.
     """
     pts   = sum(pt1a[s]["pts"].sum()           for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
     plays = sum(pt1a[s]["scoring_plays"].sum() for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
     tovs  = sum(pt1a[s]["scoring_tovs"].sum()  for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
-    pts   += pt3b["est_hc_pm_pts"].sum()
-    plays += pt3b["est_hc_pm_plays_final"].sum()
-    tovs  += pt3b["hc_playmaking_tovs"].sum()
+    pts   += pt3b["est_ob_pm_pts"].sum()
+    plays += pt3b["est_ob_pm_plays"].sum()
+    tovs  += pt3b["ob_playmaking_tovs"].sum()
     avg  = pts / plays
     rate = tovs / plays
     return {
@@ -823,36 +814,74 @@ def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict
 
 def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
     """
-    Half-court Playmaking PAB, judged against the on-ball average.
+    On-ball passing PAB, judged against the on-ball average.
 
-    HC padded PPPA is points per playmaking play with turnovers counted as plays worth nothing
-    (its denominator includes them), so it applies to every HC playmaking play.
+    Padded PPPA is points per passing play with bad passes counted as plays worth nothing, so it
+    applies to every on-ball passing play.
 
-        xtov              = est_hc_pm_plays_final * OB_TOV_RATE
-        padding_adj       = plays * SUM(hc_padded_pppa * plays - est_hc_pm_pts) / SUM(plays)
-        hc_playmaking_pab = hc_padded_pppa * plays + CTG_TOV_PENALTY * hc_playmaking_tovs
-                            - plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov - padding_adj
+        xtov              = ob plays * OB_TOV_RATE
+        padding_adj       = ob plays * SUM(hc_padded_pppa * ob plays - est_ob_pm_pts) / SUM(ob plays)
+        ob_playmaking_pab = hc_padded_pppa * ob plays + CTG_TOV_PENALTY * ob bad passes
+                            - ob plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov - padding_adj
 
     Padded passing is compared with the league's padded passing: we pull each passer toward the target,
-    and those pulls don't cancel across the league (passers with few passes, pulled most, are
-    mostly below the target). padding_adj takes the league's net gain from padding back off every
-    half-court passing play, so the On-ball category nets to zero.
+    and those pulls don't cancel across the league. padding_adj takes the league's net gain from padding
+    back off every on-ball passing play, so the On-ball category nets to zero.
 
-    Returns pt3b with added columns xtov, padding_adj, hc_playmaking_pab.
+    Returns pt3b with added columns xtov, padding_adj, ob_playmaking_pab (and hc_playmaking_pab, the
+    same until connective_pab adds the connective part).
     """
     df = pt3b.copy()
     pen = cfg["CTG_TOV_PENALTY"]
-    hc_f = df["est_hc_pm_plays_final"]
-    df["xtov"] = hc_f * ob["OB_TOV_RATE"]
-    gain = (df["hc_padded_pppa"] * hc_f - df["est_hc_pm_pts"]).sum()
-    df["padding_adj"] = hc_f * (gain / hc_f.sum()) if hc_f.sum() > 0 else 0.0
-    df["hc_playmaking_pab"] = (
-        df["hc_padded_pppa"] * hc_f
-        + pen * df["hc_playmaking_tovs"]
-        - hc_f * ob["OB_AVG_PPP"] * opp_scale(df["PLAYER_ID"], hc_f, cfg)   # playoffs: his opponents
+    n = df["est_ob_pm_plays"]
+    df["xtov"] = n * ob["OB_TOV_RATE"]
+    gain = (df["hc_padded_pppa"] * n - df["est_ob_pm_pts"]).sum()
+    df["padding_adj"] = n * (gain / n.sum()) if n.sum() > 0 else 0.0
+    df["ob_playmaking_pab"] = (
+        df["hc_padded_pppa"] * n
+        + pen * df["ob_playmaking_tovs"]
+        - n * ob["OB_AVG_PPP"] * opp_scale(df["PLAYER_ID"], n, cfg)   # playoffs: his opponents
         - pen * df["xtov"]
         - df["padding_adj"]
     )
+    df["hc_playmaking_pab"] = df["ob_playmaking_pab"]
+    return df
+
+
+def connective_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict, share: float,
+                   expected: pd.Series) -> pd.DataFrame:
+    """
+    Connective passing PAB, as an off-ball play type. With n = his connective plays, E = expected plays
+    for his position (volume_baseline.expected_one), extra = share * (n - E), each extra play valued as
+    the on-ball play it displaced:
+
+        cn_avg, cn_tov_rate = league connective points (actual) and bad passes per connective play
+        baseline   = ((n - extra) * cn_avg + extra * OB_AVG_PPP) * opponent scale (playoffs)
+        cn_xtov    = (n - extra) * cn_tov_rate + extra * OB_TOV_RATE
+        padding_adj = n * SUM(cn_padded_pppa * n - est_cn_pm_pts) / SUM(n)
+        cn_playmaking_pab = cn_padded_pppa * n + CTG_TOV_PENALTY * cn bad passes
+                            - baseline - CTG_TOV_PENALTY * cn_xtov - padding_adj
+        cn_volume_credit  = extra * ((cn_avg + CTG_TOV_PENALTY * cn_tov_rate) - OB_NET_PPP)
+
+    hc_playmaking_pab becomes on-ball + connective.
+    """
+    df = pt3b.copy()
+    pen = cfg["CTG_TOV_PENALTY"]
+    n = df["est_cn_pm_plays"]
+    tot = n.sum()
+    cn_avg = df["est_cn_pm_pts"].sum() / tot if tot > 0 else 0.0
+    cn_rate = df["cn_playmaking_tovs"].sum() / tot if tot > 0 else 0.0
+    df["cn_expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
+    extra = share * (n - df["cn_expected_plays"])
+    df["cn_lg_avg_ppp"], df["cn_lg_tov_rate"] = cn_avg, cn_rate
+    df["cn_baseline"] = ((n - extra) * cn_avg + extra * ob["OB_AVG_PPP"]) * opp_scale(df["PLAYER_ID"], n, cfg)
+    df["cn_xtov"] = (n - extra) * cn_rate + extra * ob["OB_TOV_RATE"]
+    gain = (df["cn_padded_pppa"] * n - df["est_cn_pm_pts"]).sum()
+    df["cn_padding_adj"] = n * (gain / tot) if tot > 0 else 0.0
+    df["cn_playmaking_pab"] = (df["cn_padded_pppa"] * n + pen * df["cn_playmaking_tovs"]
+                               - df["cn_baseline"] - pen * df["cn_xtov"] - df["cn_padding_adj"])
+    df["cn_volume_credit"] = extra * ((cn_avg + pen * cn_rate) - ob["OB_NET_PPP"])
+    df["hc_playmaking_pab"] = df["ob_playmaking_pab"] + df["cn_playmaking_pab"]
     return df
 
 
@@ -1104,19 +1133,23 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         else:
             pts[ctx] = _sum_pt1b(pt1b, slugs, "pts").reindex(base.index).fillna(0.0)
             tov[ctx] = _sum_pt1b(pt1b, slugs, "scoring_tovs").reindex(base.index).fillna(0.0)
-    tov["On-ball"] = tov["On-ball"] + base["hc_playmaking_tovs"]
+    tov["On-ball"] = tov["On-ball"] + base["ob_playmaking_tovs"]
+    tov["Off-ball"] = tov["Off-ball"] + base["cn_playmaking_tovs"]
+    pts["Off-ball: Connect"] = pd.Series(0.0, index=base.index)
+    tov["Off-ball: Connect"] = base["cn_playmaking_tovs"]
     if "nba_ft__OUTSIDE_FTM" in stg.columns:
         pts["On-ball"] = pts["On-ball"] + stg["nba_ft__OUTSIDE_FTM"].astype(float).fillna(0.0)
 
     ast = stg["nba_pass__AST"].astype(float).fillna(0.0) if "nba_pass__AST" in stg.columns \
         else pd.Series(0.0, index=base.index)
-    # Split assists by passing points (assisted points), half court vs transition.
-    pm_hc = base["est_hc_pm_pts"].clip(lower=0.0)
-    pm_tr = base["tr_pm_pts"].clip(lower=0.0)
-    pm_all = pm_hc + pm_tr
-    lg_hc = pm_hc.sum() / pm_all.sum() if pm_all.sum() > 0 else 1.0
-    hc_share = (pm_hc / pm_all.where(pm_all > 0)).fillna(lg_hc)
-    ast_ctx = {"On-ball": ast * hc_share, "Transition": ast * (1 - hc_share)}
+    # Split assists by passing points (assisted points): on-ball, connective and transition passing.
+    pm = pd.DataFrame({"On-ball": base["est_ob_pm_pts"], "Off-ball: Connect": base["est_cn_pm_pts"],
+                       "Transition": base["tr_pm_pts"]}).clip(lower=0.0)
+    lg = pm.sum() / pm.sum().sum() if pm.sum().sum() > 0 else pd.Series({"On-ball": 1.0, "Off-ball: Connect": 0.0, "Transition": 0.0})
+    shr = pm.div(pm.sum(axis=1).where(pm.sum(axis=1) > 0), axis=0)
+    shr = shr.apply(lambda c: c.fillna(lg[c.name]))
+    ast_ctx = {k: ast * shr[k] for k in pm.columns}
+    ast_ctx["Off-ball"] = ast_ctx["Off-ball: Connect"]
 
     cols: dict[str, pd.Series] = {}
 
@@ -1124,8 +1157,9 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         for rate, divisor in rates:
             cols[f"{label}/{rate}"] = (raw / divisor).where(mask)
 
-    for ctx in _CONTEXTS:
-        add_rates(f"{ctx} Points", pts[ctx], has[ctx])
+    for ctx in list(_CONTEXTS) + ["Off-ball: Connect"]:
+        if ctx != "Off-ball: Connect":
+            add_rates(f"{ctx} Points", pts[ctx], has[ctx])
         if ctx in ast_ctx:
             add_rates(f"{ctx} Assists", ast_ctx[ctx], has[ctx])
         add_rates(f"{ctx} Turnovers", tov[ctx], has[ctx])
@@ -1155,8 +1189,10 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         cols[f"{ctx} TS%"] = (p / (2 * tsa)).where(tsa >= MIN_SHOTS).where(has[ctx])
     tsa = box("nba_trad__FGA") + 0.44 * fta_box
     cols["Total TS%"] = (box("nba_trad__PTS") / (2 * tsa)).where(tsa >= MIN_SHOTS)
+    # At most 1: a few low-volume players have slightly negative transition scoring plays (their
+    # transition turnovers counted as passes exceed NBA.com's transition possessions)
     cols["Transition playmaking ratio"] = (
-        (base["tr_pm_plays"] / base["tr_plays"]).where(base["tr_plays"] > 0).where(has["Transition"])
+        (base["tr_pm_plays"] / base["tr_plays"]).where(base["tr_plays"] > 0).clip(upper=1.0).where(has["Transition"])
     )
 
     # ── Shot zones ───────────────────────────────────────────────────────────
@@ -1287,17 +1323,24 @@ def phase6_assemble(
     ob_plays  = _sum_pt1b(pt1b, _ON_BALL_SLUGS, "scoring_plays")
     ob_pab    = _sum_pt1b(pt1b, _ON_BALL_SLUGS, "pab")
 
-    # On-ball: add HC playmaking from Phase 3b
+    # On-ball: add on-ball passing (out of his isolation, pick-and-roll and post-ups) from Phase 3b
     pm3 = pt3b.set_index("PLAYER_ID")[
         ["est_hc_pm_plays_final", "est_hc_pm_pts", "hc_playmaking_pab",
-         "total_playmaking_plays", "est_tr_pm_pts", "hc_playmaking_tovs"]
+         "total_playmaking_plays", "est_tr_pm_pts", "hc_playmaking_tovs",
+         "est_ob_pm_plays", "est_ob_pm_pts", "ob_playmaking_pab", "ob_playmaking_tovs",
+         "est_cn_pm_plays", "est_cn_pm_pts", "cn_playmaking_pab", "cn_playmaking_tovs"]
     ]
     base = base.join(pm3, how="left")
     base[pm3.columns] = base[pm3.columns].fillna(0.0)
 
-    base["ob_prf"]   = ob_pts.reindex(base.index).fillna(0.0) + base["est_hc_pm_pts"]
-    base["ob_plays"] = ob_plays.reindex(base.index).fillna(0.0) + base["est_hc_pm_plays_final"]
-    base["ob_pc"]    = ob_pab.reindex(base.index).fillna(0.0) + base["hc_playmaking_pab"]
+    base["ob_prf"]   = ob_pts.reindex(base.index).fillna(0.0) + base["est_ob_pm_pts"]
+    base["ob_plays"] = ob_plays.reindex(base.index).fillna(0.0) + base["est_ob_pm_plays"]
+    base["ob_pc"]    = ob_pab.reindex(base.index).fillna(0.0) + base["ob_playmaking_pab"]
+
+    # Off-ball: Connect (connective passing: every other half-court pass, an off-ball play type)
+    base["cn_prf"]   = base["est_cn_pm_pts"]
+    base["cn_plays"] = base["est_cn_pm_plays"]
+    base["cn_pc"]    = base["cn_playmaking_pab"]
 
     # Off-ball: Partner
     base["pt_prf"]   = _sum_pt1b(pt1b, _PARTNER_SLUGS, "pts").reindex(base.index).fillna(0.0)
@@ -1343,9 +1386,11 @@ def phase6_assemble(
                 pids.update(pt1b[s]["PLAYER_ID"].astype(int).tolist())
         return pd.Series(base.index.isin(pids), index=base.index)
 
-    # On-ball includes half-court playmaking, so a player with HC playmaking plays but no on-ball
+    # On-ball includes on-ball passing, so a player with on-ball passing plays but no on-ball
     # scoring row still has on-ball data.
-    has_ob  = has_any(_ON_BALL_SLUGS) | (base["est_hc_pm_plays_final"] > 0)
+    has_ob  = has_any(_ON_BALL_SLUGS) | (base["est_ob_pm_plays"] > 0)
+    # Connective passing: anyone with connective plays, or with a volume part for missing ones
+    has_cn  = (base["est_cn_pm_plays"] > 0) | (base["cn_pc"].abs() > 0)
     # Passing: anyone with playmaking plays (half court or transition)
     has_pass = base["total_playmaking_plays"] > 0
     has_pt  = has_any(_PARTNER_SLUGS)
@@ -1357,7 +1402,7 @@ def phase6_assemble(
     # ── On-ball volume part (onball_volume.py) ───────────────────────────────
     # Everyone with possessions who appears in a category gets one.
     ob_sc_plays = ob_plays.reindex(base.index).fillna(0.0)
-    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_tr) & (poss.fillna(0.0) > 0)
+    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_cn | has_tr) & (poss.fillna(0.0) > 0)
     vol, vol_info = ov.onball_volume(base["ob_plays"], poss, vol_ok, cfg)
     print(f"[INFO] On-ball volume part: equal share {vol_info['E']:.2f} per 75, {vol_info['players']} players, "
           f"centring {vol_info['centring']:+.3f} per 75")
@@ -1369,26 +1414,28 @@ def phase6_assemble(
     base["vol_pm"] = vol["vol_total"] - base["vol_sc"]
     base["ob_pc"] = base["ob_pc"] + vol["vol_total"]
 
-    has_any_cat = has_ob | has_pt | has_sp | has_cr | has_tr
+    has_any_cat = has_ob | has_pt | has_sp | has_cr | has_cn | has_tr
+    has_offb = has_pt | has_sp | has_cr | has_cn
     has_all_cat = has_ob & has_pt & has_sp & has_cr & has_tr
 
 
     # ── Aggregates ────────────────────────────────────────────────────────────
     # Total (all categories)
-    base["tot_prf"]   = base["ob_prf"]  + base["pt_prf"]  + base["sp_prf"]  + base["cr_prf"]  + base["tr_prf"]
-    base["tot_plays"] = base["ob_plays"] + base["pt_plays"] + base["sp_plays"] + base["cr_plays"] + base["tr_plays"]
-    base["tr_pc"]  = base["tr_sc_pc"] + base["tr_pm_pc"]
-    base["tot_pc"] = base["ob_pc"] + base["pt_pc"] + base["sp_pc"] + base["cr_pc"] + base["tr_pc"]
+    # Off-ball (Partner + Space + Crash + Connect)
+    base["offb_prf"]   = base["pt_prf"]  + base["sp_prf"]  + base["cr_prf"]  + base["cn_prf"]
+    base["offb_plays"] = base["pt_plays"] + base["sp_plays"] + base["cr_plays"] + base["cn_plays"]
+    base["offb_pc"]    = base["pt_pc"]   + base["sp_pc"]   + base["cr_pc"]   + base["cn_pc"]
 
-    # Half court (On-ball + Partner + Space + Crash)
-    base["hc_prf"]   = base["ob_prf"]  + base["pt_prf"]  + base["sp_prf"]  + base["cr_prf"]
-    base["hc_plays"] = base["ob_plays"] + base["pt_plays"] + base["sp_plays"] + base["cr_plays"]
-    base["hc_pc"]    = base["ob_pc"]   + base["pt_pc"]   + base["sp_pc"]   + base["cr_pc"]
+    # Half court (On-ball + Off-ball)
+    base["hc_prf"]   = base["ob_prf"]   + base["offb_prf"]
+    base["hc_plays"] = base["ob_plays"] + base["offb_plays"]
+    base["hc_pc"]    = base["ob_pc"]    + base["offb_pc"]
 
-    # Off-ball
-    base["offb_prf"]   = base["pt_prf"]  + base["sp_prf"]  + base["cr_prf"]
-    base["offb_plays"] = base["pt_plays"] + base["sp_plays"] + base["cr_plays"]
-    base["offb_pc"]    = base["pt_pc"]   + base["sp_pc"]   + base["cr_pc"]
+    # Total (all categories)
+    base["tr_pc"]     = base["tr_sc_pc"] + base["tr_pm_pc"]
+    base["tot_prf"]   = base["hc_prf"]   + base["tr_prf"]
+    base["tot_plays"] = base["hc_plays"] + base["tr_plays"]
+    base["tot_pc"]    = base["hc_pc"]    + base["tr_pc"]
 
     # Scoring (all 10 non-TR pt1b + transition scoring)
     all_pts    = _sum_pt1b(pt1b, _ALL_SCORING_SLUGS, "pts")
@@ -1469,6 +1516,7 @@ def phase6_assemble(
     cols.update(cat_cols("Off-ball: Partner", "pt_prf",   "pt_plays",  "pt_pc",   has_pt))
     cols.update(cat_cols("Off-ball: Space",   "sp_prf",   "sp_plays",  "sp_pc",   has_sp))
     cols.update(cat_cols("Off-ball: Crash",   "cr_prf",   "cr_plays",  "cr_pc",   has_cr))
+    cols.update(cat_cols("Off-ball: Connect", "cn_prf",   "cn_plays",  "cn_pc",   has_cn))
     cols.update(cat_cols("Transition",        "tr_prf",   "tr_plays",  "tr_pc",         has_tr))
     cols.update(cat_cols("Total",             "tot_prf",  "tot_plays", "tot_pc",  has_any_cat))
 
@@ -1485,22 +1533,23 @@ def phase6_assemble(
     )
 
     # Half court
-    cols.update(cat_cols("Half court", "hc_prf", "hc_plays", "hc_pc", has_ob | has_pt | has_sp | has_cr))
+    cols.update(cat_cols("Half court", "hc_prf", "hc_plays", "hc_pc", has_ob | has_offb))
 
     # Off-ball
-    cols.update(cat_cols("Off-ball", "offb_prf", "offb_plays", "offb_pc", has_pt | has_sp | has_cr))
+    cols.update(cat_cols("Off-ball", "offb_prf", "offb_plays", "offb_pc", has_offb))
 
     # Creation usage
     tot_plays_g = (base["tot_plays"] / gp).where(has_any_cat)
     ob_plays_g  = (base["ob_plays"]  / gp).where(has_ob)
-    offb_plays_g = (base["offb_plays"] / gp).where(has_pt | has_sp | has_cr)
+    offb_plays_g = (base["offb_plays"] / gp).where(has_offb)
     tr_plays_g  = (base["tr_plays"]  / gp).where(has_tr)
     cols["Total creation usage"]      = (tot_plays_g  * gp / poss.clip(lower=1e-9)).where(has_any_cat)
     cols["On-ball creation usage"]    = (ob_plays_g   * gp / poss.clip(lower=1e-9)).where(has_ob)
-    cols["Off-ball creation usage"]   = (offb_plays_g * gp / poss.clip(lower=1e-9)).where(has_pt | has_sp | has_cr)
+    cols["Off-ball creation usage"]   = (offb_plays_g * gp / poss.clip(lower=1e-9)).where(has_offb)
     cols["Transition creation usage"] = (tr_plays_g   * gp / poss.clip(lower=1e-9)).where(has_tr)
     for label, plays_raw, mask in (("Off-ball: Partner", "pt_plays", has_pt), ("Off-ball: Space", "sp_plays", has_sp),
-                                   ("Off-ball: Crash", "cr_plays", has_cr), ("Scoring", "sc_plays", has_any_cat),
+                                   ("Off-ball: Crash", "cr_plays", has_cr), ("Off-ball: Connect", "cn_plays", has_cn),
+                                   ("Scoring", "sc_plays", has_any_cat),
                                    ("Playmaking", "pm_plays", has_ob | has_tr)):
         cols[f"{label} creation usage"] = (base[plays_raw] / poss.clip(lower=1e-9)).where(mask)
     ob_plays_36 = (base["ob_plays"] / mins.clip(lower=1e-9) * 36).where(has_ob)
@@ -1508,7 +1557,7 @@ def phase6_assemble(
 
     # On-ball playmaking ratio
     cols["On-ball playmaking ratio"] = (
-        (base["est_hc_pm_plays_final"] / base["ob_plays"])
+        (base["est_ob_pm_plays"] / base["ob_plays"])
         .replace([float("inf"), float("-inf")], float("nan"))
         .where(base["ob_plays"] > 0)
         .where(has_ob)
@@ -1516,7 +1565,7 @@ def phase6_assemble(
 
     # On-ball Scoring / Playmaking decomposition
     ob_sc_pab = ob_pab.reindex(base.index).fillna(0.0) + base["vol_sc"]
-    ob_pm_pab = base["hc_playmaking_pab"] + base["vol_pm"]
+    ob_pm_pab = base["ob_playmaking_pab"] + base["vol_pm"]
     _ob_rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36),
                  ("75", poss.clip(lower=1e-9) / 75)]
     for rate, divisor in _ob_rates:
@@ -1526,11 +1575,11 @@ def phase6_assemble(
 
     # Scoring and playmaking parts of On-ball and Transition: PC, rPC (Transition; On-ball's are above),
     # rORTG and creation usage. Each part's plays: On-ball scoring = his on-ball play types, playmaking =
-    # his half-court passing plays; Transition the same split from Phase 4.
+    # his on-ball passing plays; Transition the same split from Phase 4.
     parts = [
         ("On-ball Scoring",       ob_pts.reindex(base.index).fillna(0.0), ob_sc_plays,
          ob_sc_pab, has_ob),
-        ("On-ball Playmaking",    base["est_hc_pm_pts"], base["est_hc_pm_plays_final"], ob_pm_pab, has_ob),
+        ("On-ball Playmaking",    base["est_ob_pm_pts"], base["est_ob_pm_plays"], ob_pm_pab, has_ob),
         ("Transition Scoring",    base["tr_pts"], base["tr_scoring_plays"], base["tr_sc_pc"], has_tr),
         ("Transition Playmaking", base["tr_pm_pts"], base["tr_pm_plays"], base["tr_pm_pc"], has_tr),
     ]
@@ -1549,8 +1598,9 @@ def phase6_assemble(
     # Box-score stats, eFG%, TS% and shot zones by context
     chart: dict[str, pd.Series] | None = {} if chart_out is not None else None
     cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
-        "On-ball": has_ob, "Off-ball": has_pt | has_sp | has_cr, "Off-ball: Partner": has_pt,
-        "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Transition": has_tr}, chart=chart))
+        "On-ball": has_ob, "Off-ball": has_offb, "Off-ball: Partner": has_pt,
+        "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Off-ball: Connect": has_cn,
+        "Transition": has_tr}, chart=chart))
     if chart_out is not None:
         keys = {k: cols[k] for k in ("Player", "Year", "Season type", "Tm")}
         chart_out["df"] = pd.DataFrame({**keys, **chart})
@@ -1573,6 +1623,7 @@ def phase6_assemble(
     cols["Has data? Open Rim"]        = has_cut
     cols["Has data? Putbacks"]        = has_putb
     cols["Has data? Off-ball: Crash"] = has_cr
+    cols["Has data? Off-ball: Connect"] = has_cn
     cols["Has data? Transition"]      = has_tr
 
     # Share of the player's play-type plays given above NBA.com's 10-play line when staging filled
@@ -1710,7 +1761,10 @@ def main() -> int:
 
     # Phase 3b — HC/TR playmaking split, on-ball averages, HC Playmaking PAB
     print("[INFO] Running Phase 3b (HC Playmaking)...")
-    pt3b = phase3b_passing(pt3a, tr_agg["TR_PPP_RATIO"], cfg)
+    pt3b = phase3b_passing(pt3a, tr_agg["TR_PPP_RATIO"], cfg, agg3a["CN_PPP_RATIO"])
+    sp_tot = pt3b[["est_ob_pm_plays", "est_cn_pm_plays", "est_tr_pm_plays"]].sum()
+    print(f"[OK]   Passing plays: {sp_tot.iloc[0]:.0f} on-ball, {sp_tot.iloc[1]:.0f} connective, "
+          f"{sp_tot.iloc[2]:.0f} transition; connective passes worth {agg3a['CN_PPP_RATIO']:.3f} on-ball passes")
     ob = onball_averages(pt1a, pt3b, cfg)
     print(f"[OK]   On-ball average: {ob['OB_AVG_PPP']:.4f} pts/play, TOV rate {ob['OB_TOV_RATE']:.4f}, "
           f"net {ob['OB_NET_PPP']:.4f}")
@@ -1738,6 +1792,12 @@ def main() -> int:
               f"they get league-average expected volume")
     print(f"[OK]   {vp.shape[0]} players")
     expected = {k: vol[vol["key"] == k].set_index("PLAYER_ID")["expected"] for k in vb.VOLUME_KEYS}
+    cn_plays = pt3b.set_index("PLAYER_ID")["est_cn_pm_plays"]
+    cn_plays.index = cn_plays.index.astype("int64")
+    expected["connective"] = vb.expected_one(df, cn_plays, positions, cfg, "connective")
+    pt3b = connective_pab(pt3b, ob, cfg, cfg["VOLUME_SHARE"]["connective"], expected["connective"])
+    print(f"[OK]   Connective passing PAB range [{pt3b['cn_playmaking_pab'].min():.1f}, "
+          f"{pt3b['cn_playmaking_pab'].max():.1f}]")
 
     # Phase 1b — needs the on-ball averages from Phase 3b.
     # Off-ball play types and putbacks: per-player baseline from expected plays. On-ball play types:

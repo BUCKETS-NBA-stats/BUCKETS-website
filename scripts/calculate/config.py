@@ -15,7 +15,19 @@ FT_AST_PLAYS_FIRST_SEASON   = "2024-25"
 AND1_IN_AST_PTS_LAST_SEASON = "2024-25"
 PTS_PER_FT_TRIP_DEFAULT     = 1.58     # points per shooting-foul trip after a missed shot, 2013-14 to 2025-26: 1.52-1.61
 PTS_PER_AND1_FT_DEFAULT     = 0.74     # points per and-one free throw, 2013-14 to 2025-26: 0.71-0.76
-PADDING_VOLUME      = 400      # Pseudo-observations for padded PPPA
+# Padded PPPA: this many plays at the league average. Chosen by the padding rule (predict each passer's
+# next season, 2013-14 to 2024-25; among paddings within one standard error of the best, resampling
+# players, the lightest, which keeps the most variation): docs/playmaking_methodology.md.
+PADDING_VOLUME      = 800
+# NBA.com's potential assists count the same basketball differently in three camera eras. Each era is
+# scaled so its potential assists per shot after a catch play (Synergy) match 2017-18 to 2023-24:
+# (last season of the era, factor) for the eras before, (first season, factor) for the era after.
+POTENTIAL_AST_EARLY = ("2016-17", 0.92)   # SportVU, 2013-14 to 2016-17
+POTENTIAL_AST_LATE  = ("2024-25", 0.94)   # from 2024-25 on
+# NBA.com recorded about half the usual free-throw assists in these seasons. His free-throw assist credit
+# uses his count times this, so the league's free-throw assists per foul trip after a missed shot match
+# 2016-17 and 2019-20; taking free throws out of NBA.com's assist points still uses NBA.com's count.
+FT_AST_CREDIT_SCALE = {"2017-18": 2.00, "2018-19": 2.07}
 HC_CLAMP_MAX        = 0.86859  # Upper bound for half-court scoring %
 HC_CLAMP_MIN        = 0.7234   # Lower bound for half-court scoring %
 
@@ -40,9 +52,10 @@ DRIBBLE_WORDS       = ("pullup", "stepback", "driving", "fadeaway", "turnaround"
 # Each passer's share of assisted points within one dribble (scripts/analysis/passer_dribble_share.py,
 # docs/passer_dribble_share_results.md): his share of assisted points on shots without a dribble word,
 # corrected for the arenas' scorekeepers (scripts/stage/passer_dribble.py), over the league's, padded
-# toward the league with this many assisted points. Before PASSER_DRIBBLE_FIRST_SEASON, passers' own
-# shares don't beat the league value once arenas are taken out, so every passer gets the league value.
-PASSER_DRIBBLE_PADDING      = 200
+# toward his predicted share (scripts/calculate/passer_share_model.py) with this many assisted points.
+# Before PASSER_DRIBBLE_FIRST_SEASON, passers' own shares can't be told apart from the arenas, so every
+# passer gets his predicted share.
+PASSER_DRIBBLE_PADDING      = 500
 PASSER_DRIBBLE_FIRST_SEASON = "2015-16"
 
 # Splitting the quality of shots set up by a pass between passer and shooter (same seasons;
@@ -68,10 +81,11 @@ TR_REG_HCPCT      = -215.8731256
 # Fitted on 2013-14 to 2025-26 player-seasons with 50+ on-ball plays, luck removed (up to three seasons of each
 # player's results, older seasons counting less), each counted by its possessions
 # (scripts/analysis/onball_volume_analysis.py).
-OB_VOLUME_CURVE = (0.5509, -0.8204, 0.4994, -0.1313)
+# On-ball plays are on-ball scoring plus on-ball passing only (connective passing is off-ball).
+OB_VOLUME_CURVE = (0.5749, -0.8839, 0.6355, -0.2032)
 # Share of his extra or missing on-ball plays due to him: slope of next season's excess on this season's,
 # players who change teams vs players who stay (same script).
-OB_VOLUME_SHARE = 0.93
+OB_VOLUME_SHARE = 0.91
 
 # Volume credit for off-ball play types, putbacks and transition
 # (docs/2026-12-03_baseline_refinement_plan.md, steps 3 and 5).
@@ -87,6 +101,9 @@ VOLUME_SHARE = {
     "cut":        0.75,
     "offrebound": 0.90,
     "transition": 0.80,
+    # connective passing: scripts/analysis/fit_connective_volume.py (covariance ratio, movers vs stayers;
+    # 0.75, uncertainty 0.17)
+    "connective": 0.75,
 }
 # Expected volume by position: cubic in the Basketball-Reference position index (1 = PG, 5 = C),
 # giving volume as a multiple of the league rate. Highest power first (numpy.poly1d order).
@@ -100,7 +117,13 @@ EXP_VOLUME_COEFS = {
     "cut":        ( 0.067676, -0.447100,  1.124679, -0.458188),
     "offrebound": ( 0.073378, -0.438675,  0.997558, -0.415029),
     "transition": (-0.035677,  0.299962, -0.937901,  2.131304),
+    # connective passing plays (scripts/analysis/fit_connective_volume.py)
+    "connective": (-0.020299,  0.263379, -0.938392,  1.845523),
 }
+# Connective passing quality relative to on-ball passing: league points per possession on catch plays not
+# set up by an on-ball pass over points per possession after an on-ball pass (Synergy). Measured each
+# season Synergy covers (passing_split.connective_ratio); this, their average, in the seasons after.
+CN_PPP_RATIO_DEFAULT = 0.968
 EXP_RATIO_FLOOR      = 0.05   # lowest expected volume, as a multiple of the league rate
 POSITION_MIN_POSS    = 600    # players with fewer possessions and no position index aren't warned about
 
@@ -228,6 +251,10 @@ def build_config(ctg_json_path: str) -> dict:
         "PTS_PER_FT_TRIP":             PTS_PER_FT_TRIP_DEFAULT,
         "PTS_PER_AND1_FT":             PTS_PER_AND1_FT_DEFAULT,
         "PADDING_VOLUME":      PADDING_VOLUME,
+        "POTENTIAL_AST_EARLY": POTENTIAL_AST_EARLY,
+        "POTENTIAL_AST_LATE":  POTENTIAL_AST_LATE,
+        "FT_AST_CREDIT_SCALE": FT_AST_CREDIT_SCALE,
+        "CN_PPP_RATIO_DEFAULT": CN_PPP_RATIO_DEFAULT,
         "XFG_FIRST_SEASON":    XFG_FIRST_SEASON,
         "XFG_PADDING_VOLUME":  XFG_PADDING_VOLUME,
         "XFG_FLOOR_PCTL":      XFG_FLOOR_PCTL,
@@ -258,3 +285,14 @@ def build_config(ctg_json_path: str) -> dict:
         # Season-specific (CTG)
         **load_ctg_constants(ctg_json_path),
     }
+
+
+def potential_ast_factor(season: str, cfg: dict | None = None) -> float:
+    """Scale for NBA.com's potential assists in this season's camera era (POTENTIAL_AST_EARLY/LATE)."""
+    early = (cfg or {}).get("POTENTIAL_AST_EARLY", POTENTIAL_AST_EARLY)
+    late = (cfg or {}).get("POTENTIAL_AST_LATE", POTENTIAL_AST_LATE)
+    if season <= early[0]:
+        return early[1]
+    if season >= late[0]:
+        return late[1]
+    return 1.0

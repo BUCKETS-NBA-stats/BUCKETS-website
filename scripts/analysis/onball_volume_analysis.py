@@ -16,7 +16,8 @@ Luck removal combines up to three seasons of a player's on-ball results (LUCK_WE
 predicting next season's gap, three seasons with these weights did as well as any number of seasons (1 to 5)
 or weights tried.
 
-On-ball plays = ISO, PnR ball handler, post-up and misc scoring plays + half-court passing plays.
+On-ball plays = ISO, PnR ball handler, post-up and misc scoring plays + on-ball passing plays (out of his
+isolation, pick-and-roll and post-ups; connective passing is an off-ball play, scripts/calculate/passing_split.py).
 Net value per play = (points + CTG_TOV_PENALTY * turnovers) / plays, actual passing points
 (not padded), so the luck removal sees the raw spread.
 
@@ -70,8 +71,9 @@ def season_frame(season: str) -> tuple[pd.DataFrame, dict]:
     df = bs.compute_scoring_share_of_tov(df)
     pt1a = {pt["slug"]: bs.phase1a_playtype(df, pt["slug"]) for pt in bs.PLAYTYPES}
     pt2, tr = bs.phase2_transition(df, cfg)
-    pt3a, _ = bs.phase3a_passing(df, pt1a, pt2, cfg)
-    pt3b = bs.phase3b_passing(pt3a, tr["TR_PPP_RATIO"], cfg)
+    bs.passing_config(cfg, season, cfg["PCT_AST_PTS_IN_PA"], df)
+    pt3a, agg3a = bs.phase3a_passing(df, pt1a, pt2, cfg)
+    pt3b = bs.phase3b_passing(pt3a, tr["TR_PPP_RATIO"], cfg, agg3a["CN_PPP_RATIO"])
     ob = bs.onball_averages(pt1a, pt3b, cfg)
     pt3b = bs.hc_playmaking_pab(pt3b, ob, cfg)
     pen = cfg["CTG_TOV_PENALTY"]
@@ -83,9 +85,9 @@ def season_frame(season: str) -> tuple[pd.DataFrame, dict]:
                          .rename(columns={"scoring_tovs": "tovs", "scoring_plays": "plays"}))
     sc = pd.concat(parts).groupby("PLAYER_ID", as_index=False).sum()
     sc = sc.rename(columns={"pts": "sc_pts", "tovs": "sc_tovs", "plays": "sc_plays"})
-    pm = pt3b[["PLAYER_ID", "est_hc_pm_pts", "hc_playmaking_tovs", "est_hc_pm_plays_final", "hc_playmaking_pab"]]
-    pm = pm.rename(columns={"est_hc_pm_pts": "pm_pts", "hc_playmaking_tovs": "pm_tovs",
-                            "est_hc_pm_plays_final": "pm_plays", "hc_playmaking_pab": "pm_pc_padded"})
+    pm = pt3b[["PLAYER_ID", "est_ob_pm_pts", "ob_playmaking_tovs", "est_ob_pm_plays", "ob_playmaking_pab"]]
+    pm = pm.rename(columns={"est_ob_pm_pts": "pm_pts", "ob_playmaking_tovs": "pm_tovs",
+                            "est_ob_pm_plays": "pm_plays", "ob_playmaking_pab": "pm_pc_padded"})
     m = sc.merge(pm, on="PLAYER_ID", how="outer").fillna(0.0)
     base = (df[["PLAYER_ID", "Player", "pbp__OffPoss"]].dropna(subset=["PLAYER_ID"])
             .drop_duplicates("PLAYER_ID").rename(columns={"pbp__OffPoss": "poss"}))

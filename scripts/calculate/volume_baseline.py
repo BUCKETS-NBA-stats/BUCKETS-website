@@ -79,3 +79,19 @@ def expected_plays(df_stg: pd.DataFrame, plays: dict[str, pd.Series], positions:
     tot_n = g["plays"].groupby(g["key"]).transform("sum")
     g["expected"] = (raw * tot_n / tot_raw.where(tot_raw > 0)).fillna(0.0)
     return g[["PLAYER_ID", "key", "plays", "expected", "position_index"]]
+
+
+def expected_one(df_stg: pd.DataFrame, plays: pd.Series, positions: pd.Series, cfg: dict, key: str) -> pd.Series:
+    """Expected plays for one key of EXP_VOLUME_COEFS (e.g. connective passing), as expected_plays():
+    position ratio x possessions, rescaled so the season's expected plays add up to its actual plays."""
+    stg = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").copy()
+    stg["PLAYER_ID"] = stg["PLAYER_ID"].astype("int64")
+    stg = stg.set_index("PLAYER_ID")
+    s = plays.copy()
+    s.index = s.index.astype("int64")
+    poss = stg["pbp__OffPoss"].reindex(s.index).fillna(0.0)
+    pos = positions.reindex(s.index)
+    ratio = np.clip(np.poly1d(cfg["EXP_VOLUME_COEFS"][key])(pos.to_numpy(float)), cfg["EXP_RATIO_FLOOR"], None)
+    ratio = np.where(pos.notna(), ratio, 1.0)
+    raw = pd.Series(ratio, index=s.index) * poss
+    return (raw * s.sum() / raw.sum()).fillna(0.0) if raw.sum() > 0 else raw * 0.0
