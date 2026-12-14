@@ -421,6 +421,18 @@ def main() -> None:
     else:
         print(f"[WARN] Missing {path_shots}; every passer gets the league share of assisted points within one dribble")
 
+    # ---- And-ones after his assists (play-by-play): trips and free throws made (build_season Phase 3a,
+    #      free throws in passing) ----
+    path_pft = os.path.join(raw_dir, "nba_pbp_passing_ft.parquet")
+    if os.path.exists(path_pft):
+        pft = pd.read_parquet(path_pft).groupby("PLAYER_ID")[["and1", "and1_ftm"]].sum()
+        df["pbp_ast__AND1"] = df[key].map(pft["and1"]).fillna(0.0)
+        df["pbp_ast__AND1_FTM"] = df[key].map(pft["and1_ftm"]).fillna(0.0)
+    else:
+        print(f"[WARN] Missing {path_pft}; no passer is credited with and-ones")
+        df["pbp_ast__AND1"] = 0.0
+        df["pbp_ast__AND1_FTM"] = 0.0
+
     # ---- Shot zones (NBA.com play-by-play; shot chart for older play-by-play) and shot kinds
     #      (NBA.com tracking), per player. Shot kinds carry forward from the previous staging if missing. ----
     if os.path.exists(path_shots):

@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 
@@ -440,6 +441,63 @@ def _sum_scoring_plays(pt1a: dict[str, pd.DataFrame], slugs: list[str]) -> pd.Se
     return combined.sum(axis=1)
 
 
+def ft_assists(passing: pd.DataFrame) -> pd.Series:
+    """NBA.com free-throw assists: passes to a teammate fouled on a missed shot within one dribble."""
+    return (passing["nba_pass__AST_ADJ"] - passing["nba_pass__AST"]
+            - passing["nba_pass__SECONDARY_AST"]).fillna(0.0).clip(lower=0.0)
+
+
+def ft_values(season: str, slug: str) -> dict:
+    """League points per shooting-foul trip after a missed shot and per and-one free throw, from the
+    season's play-by-play (nba_pbp_ft_values.json); the config defaults if it's missing."""
+    path = os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug, "nba_pbp_ft_values.json")
+    if not os.path.exists(path):
+        print(f"[WARN] Missing {path}; free throws in passing use the default league values")
+        return {}
+    with open(path, encoding="utf-8") as f:
+        v = json.load(f)
+    return {k: v[k] for k in ("PTS_PER_FT_TRIP", "PTS_PER_AND1_FT") if v.get(k)}
+
+
+def made_shot_ast_pts(st: pd.DataFrame, cfg: dict) -> pd.Series:
+    """
+    His NBA.com assist points on made shots: AST_PTS_CREATED less the free throws it holds, those of his
+    free-throw assists at the league's points per trip and, up to AND1_IN_AST_PTS_LAST_SEASON, his made
+    and-one free throws (play-by-play). st has one row per player.
+    """
+    and1_ftm = st["pbp_ast__AND1_FTM"].fillna(0.0) if "pbp_ast__AND1_FTM" in st else 0.0
+    and1_in = float(cfg["SEASON"] <= cfg["AND1_IN_AST_PTS_LAST_SEASON"])
+    return (st["nba_pass__AST_PTS_CREATED"].fillna(0.0) - ft_assists(st) * cfg["PTS_PER_FT_TRIP"]
+            - and1_in * and1_ftm).clip(lower=0.0)
+
+
+def passing_config(cfg: dict, season: str, pct: float, df_reg: pd.DataFrame | None = None) -> dict:
+    """Season, league free-throw values and PCT_AST_PTS_IN_PA restated over made-shot points, into cfg.
+    df_reg is the season's regular-season staging (read if not given)."""
+    if df_reg is None:
+        df_reg = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
+    cfg["SEASON"] = season
+    cfg.update(ft_values(season, "regular"))   # the playoffs have too few trips; they use the regular season's
+    cfg["PCT_AST_PTS_IN_PA"] = made_shot_pct(pct, df_reg, season, cfg)
+    return cfg
+
+
+def made_shot_pct(pct: float, df_reg: pd.DataFrame, season: str, cfg: dict) -> float:
+    """
+    PCT_AST_PTS_IN_PA is the league's assisted made-shot points within one dribble over NBA.com's assist
+    points, which also hold free throws: those of free-throw assists, and up to AND1_IN_AST_PTS_LAST_SEASON
+    the made and-one free throws. Passing points take the free throws out before applying the share,
+    so the share is restated over made-shot points (regular season, as PCT_AST_PTS_IN_PA is).
+    """
+    st = df_reg.drop_duplicates("PLAYER_ID")
+    total = st["nba_pass__AST_PTS_CREATED"].fillna(0.0).sum()
+    v = {**{k: cfg[k] for k in ("PTS_PER_FT_TRIP", "PTS_PER_AND1_FT")}, **ft_values(season, "regular")}
+    out = v["PTS_PER_FT_TRIP"] * ft_assists(st).sum()
+    if season <= cfg["AND1_IN_AST_PTS_LAST_SEASON"] and "pbp_ast__AND1_FTM" in st:
+        out += st["pbp_ast__AND1_FTM"].fillna(0.0).sum()
+    return min(pct * total / (total - out), 1.0) if total > out else pct
+
+
 def ast_pts_within_dribble(df_stg: pd.DataFrame, cfg: dict) -> pd.Series:
     """
     Each passer's share of his assisted points that came on shots within one dribble, by PLAYER_ID.
@@ -467,7 +525,7 @@ def ast_pts_within_dribble(df_stg: pd.DataFrame, cfg: dict) -> pd.Series:
     plain = st["pbp_ast__ADJ_PLAIN_PTS"].fillna(0.0)
     K = cfg["PASSER_DRIBBLE_PADDING"]
     ratio = (plain / (plain.sum() / pts.sum()) + K) / (pts + K)
-    ast = st["nba_pass__AST_PTS_CREATED"].fillna(0.0)
+    ast = made_shot_ast_pts(st, cfg) if "PTS_PER_FT_TRIP" in cfg else st["nba_pass__AST_PTS_CREATED"].fillna(0.0)
     if ast.sum() > 0:
         ratio = ratio * ast.sum() / (ast * ratio).sum()
     return (pct * ratio).clip(upper=1.0)
@@ -529,15 +587,13 @@ def phase3a_passing(
                  "nba_pass__AST_PTS_CREATED"]
     passing = df_stg.set_index("PLAYER_ID")[pass_cols].fillna(0.0)
 
-    base["ft_assist"] = (
-        passing["nba_pass__AST_ADJ"]
-        - passing["nba_pass__AST"]
-        - passing["nba_pass__SECONDARY_AST"]
-    ).clip(lower=0.0)
+    base["ft_assist"] = ft_assists(passing)
 
+    # Passes followed by a shooting foul on a missed shot are in NBA.com's potential assists up to the
+    # season before FT_AST_PLAYS_FIRST_SEASON; from then on they're added (free throws in passing, spec)
     base["playmaking_plays_ex_tov"] = (
         passing["nba_pass__POTENTIAL_AST"]
-        + base["ft_assist"] * cfg["PCT_FT_AST_NO_SHOT"]
+        + base["ft_assist"] * float(cfg["SEASON"] >= cfg["FT_AST_PLAYS_FIRST_SEASON"])
     )
 
     # His assisted points within one dribble, to match potential assists
@@ -546,9 +602,15 @@ def phase3a_passing(
     if rs is not None:   # playoffs: his regular-season share, used as it is
         base["ast_pts_share"] = (base.index.to_series().astype("int64").map(rs["ast_pts_share"])
                                  .fillna(base["ast_pts_share"]).to_numpy())
+    # Points: his made shots and and-ones within one dribble, plus his free-throw assists at the league's
+    # points per trip. NBA.com's assist points include the free throws of his free-throw assists (taken out
+    # at the league's points per trip) and, up to AND1_IN_AST_PTS_LAST_SEASON, his made and-one free throws.
+    st = df_stg.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+    and1 = st["pbp_ast__AND1"].reindex(base.index).fillna(0.0) if "pbp_ast__AND1" in st else 0.0
+    base["made_shot_ast_pts"] = made_shot_ast_pts(st, cfg).reindex(base.index).fillna(0.0)
     base["playmaking_pts"] = (
-        passing["nba_pass__AST_PTS_CREATED"] * base["ast_pts_share"]
-        + base["ft_assist"] * cfg["LG_AVG_PP_FT_AST"]
+        (base["made_shot_ast_pts"] + and1 * cfg["PTS_PER_AND1_FT"]) * base["ast_pts_share"]
+        + base["ft_assist"] * cfg["PTS_PER_FT_TRIP"]
     )
 
     # ── Transition values from Phase 2 ────────────────────────────────────────
@@ -1578,8 +1640,10 @@ def main() -> int:
     pct_ast_pts_in_pa = _pct_ast_data["values"]["PCT_AST_PTS_IN_PA"]
 
     cfg = build_config(ctg_path)
-    cfg["PCT_AST_PTS_IN_PA"] = pct_ast_pts_in_pa
-    cfg["SEASON"] = season
+    passing_config(cfg, season, pct_ast_pts_in_pa, df if season_type_slug == "regular" else None)
+    print(f"[INFO] Free throws in passing: {cfg['PTS_PER_FT_TRIP']:.3f} points per trip, "
+          f"{cfg['PTS_PER_AND1_FT']:.3f} per and-one free throw; one-dribble share "
+          f"{pct_ast_pts_in_pa:.4f} of assist points = {cfg['PCT_AST_PTS_IN_PA']:.4f} of made-shot points")
     playoffs = season_type_slug == "playoffs"
     rs_rates = None
     if playoffs:

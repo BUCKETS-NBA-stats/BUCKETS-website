@@ -86,7 +86,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/ingest/nba_pbpstats.py | PBPStats scoring + turnovers |
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
-| scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister |
+| scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister; and-ones after each passer's assists and the league's points per free-throw trip. Checks every game's shots and makes against the box score |
 | scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |

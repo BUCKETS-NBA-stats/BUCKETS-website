@@ -97,8 +97,7 @@ def compute_season(data_root: str, season: str, season_type: str = "Regular Seas
     with open(pct_path, encoding="utf-8") as f:
         pct = json.load(f)
     cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
-    cfg["PCT_AST_PTS_IN_PA"] = pct["values"]["PCT_AST_PTS_IN_PA"]
-    cfg["SEASON"] = season
+    bs.passing_config(cfg, season, pct["values"]["PCT_AST_PTS_IN_PA"], None if playoffs else df)
     rs = None
     if playoffs:   # as build_season.main: regular-season values per player, and his opponents' defences
         rs = pd.read_parquet(rates_path).set_index("PLAYER_ID")

@@ -1,8 +1,8 @@
 {
-  "generated_at_utc": "2026-12-13T18:54:07.079616+00:00",
-  "season": "2025-26",
-  "season_type": "Playoffs",
-  "staging_path": "assets/data/staging/2025-26__playoffs.parquet",
+  "generated_at_utc": "2026-12-14T04:29:49.044899+00:00",
+  "season": "2026-27",
+  "season_type": "Regular Season",
+  "staging_path": "assets/data/staging/2026-27__regular.parquet",
   "sources": [
     {
       "source_prefix": "nba_pass__",
@@ -23,30 +23,34 @@
     {
       "source_prefix": "nba_trk__",
       "missing_player_ids": [
-        200768,
-        1626204,
-        1629599,
-        1629618,
-        1631104,
-        1631120,
-        1641711,
-        1641747,
-        1642869
+        203486,
+        1631127,
+        1641723,
+        1641736,
+        1641759,
+        1642911,
+        1642927,
+        1643022,
+        1643265,
+        1643576,
+        1643640
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        200768,
-        1626204,
-        1629599,
-        1629618,
-        1631104,
-        1631120,
-        1641711,
-        1641747,
-        1642869
+        203486,
+        1631127,
+        1641723,
+        1641736,
+        1641759,
+        1642911,
+        1642927,
+        1643022,
+        1643265,
+        1643576,
+        1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 9
+      "missing_count": 11
     },
     {
       "source_prefix": "pbp__",

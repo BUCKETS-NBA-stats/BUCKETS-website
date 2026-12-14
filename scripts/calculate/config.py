@@ -5,8 +5,16 @@ import pandas as pd
 # ── Fixed constants (season-independent) ─────────────────────────────────────
 
 # Passing & playmaking
-PCT_FT_AST_NO_SHOT = 0.2      # Fraction of FT assists without a shot attempt
-LG_AVG_PP_FT_AST   = 1.7      # Average points per FT assist
+# Free throws in passing (docs/calculation_spec.md). An NBA.com free-throw assist is a pass to a teammate
+# fouled on a missed shot within one dribble; and-ones count as ordinary assists. NBA.com's assist points
+# include the free throws of free-throw assists, and the made and-one free throw up to
+# AND1_IN_AST_PTS_LAST_SEASON. Its potential assists include the fouled passes up to the season before
+# FT_AST_PLAYS_FIRST_SEASON; from then on they're added as passing plays. Free throws are valued at the
+# season's league points per trip (nba_pbp_ft_values.json); these are used if that file is missing.
+FT_AST_PLAYS_FIRST_SEASON   = "2024-25"
+AND1_IN_AST_PTS_LAST_SEASON = "2024-25"
+PTS_PER_FT_TRIP_DEFAULT     = 1.58     # points per shooting-foul trip after a missed shot, 2013-14 to 2025-26: 1.52-1.61
+PTS_PER_AND1_FT_DEFAULT     = 0.74     # points per and-one free throw, 2013-14 to 2025-26: 0.71-0.76
 PADDING_VOLUME      = 400      # Pseudo-observations for padded PPPA
 HC_CLAMP_MAX        = 0.86859  # Upper bound for half-court scoring %
 HC_CLAMP_MIN        = 0.7234   # Lower bound for half-court scoring %
@@ -215,8 +223,10 @@ def build_config(ctg_json_path: str) -> dict:
     """
     return {
         # Fixed
-        "PCT_FT_AST_NO_SHOT": PCT_FT_AST_NO_SHOT,
-        "LG_AVG_PP_FT_AST":   LG_AVG_PP_FT_AST,
+        "FT_AST_PLAYS_FIRST_SEASON":   FT_AST_PLAYS_FIRST_SEASON,
+        "AND1_IN_AST_PTS_LAST_SEASON": AND1_IN_AST_PTS_LAST_SEASON,
+        "PTS_PER_FT_TRIP":             PTS_PER_FT_TRIP_DEFAULT,
+        "PTS_PER_AND1_FT":             PTS_PER_AND1_FT_DEFAULT,
         "PADDING_VOLUME":      PADDING_VOLUME,
         "XFG_FIRST_SEASON":    XFG_FIRST_SEASON,
         "XFG_PADDING_VOLUME":  XFG_PADDING_VOLUME,

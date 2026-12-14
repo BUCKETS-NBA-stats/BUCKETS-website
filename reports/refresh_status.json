@@ -1,10 +1,10 @@
 {
-  "last_refresh_utc": "2026-12-13T18:54:07.080267+00:00",
-  "season": "2025-26",
-  "season_type": "Playoffs",
-  "staging_path": "assets/data/staging/2025-26__playoffs.parquet",
-  "rows": 230,
-  "cols": 588,
+  "last_refresh_utc": "2026-12-14T04:29:49.045444+00:00",
+  "season": "2026-27",
+  "season_type": "Regular Season",
+  "staging_path": "assets/data/staging/2026-27__regular.parquet",
+  "rows": 493,
+  "cols": 593,
   "ok": true,
   "carry_forward": {
     "nba_pass__missing": 0,

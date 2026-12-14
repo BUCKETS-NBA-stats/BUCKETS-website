@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-09T17:04:28.561918+00:00",
+  "generated_at_utc": "2026-12-14T04:06:18.071002+00:00",
   "season": "2014-15",
   "season_type": "Regular Season",
   "source": "playbyplayv3",
@@ -13,8 +13,10 @@
   "fga_match_rate": 1.0,
   "fga_within_tolerance_rate": 1.0,
   "fga_total_gap": 0.0,
-  "assisted_share_of_makes": 0.5802,
-  "assister_match_rate": 0.9879,
+  "games_fgm_off": 0,
+  "assisted_vs_box_ast": 0.997,
+  "assisted_share_of_makes": 0.5855,
+  "assister_match_rate": 0.997,
   "shots_with_tags": 0,
   "problems": [],
   "output": "C:/BUCKETS/dev/assets/data/raw/2014-15/regular/nba_pbp_shots.parquet"

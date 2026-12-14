@@ -96,7 +96,7 @@ def _run_pipeline(season: str):
     df = pd.read_parquet(staging_path)
     cfg = build_config(ctg_path)
     with open(pct_ast_path, encoding="utf-8") as f:
-        cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
+        bs.passing_config(cfg, season, json.load(f)["values"]["PCT_AST_PTS_IN_PA"], df)
 
     # Suppress [WARN] from ScoringShareOfTOV — expected for ~69 players without PBPStats
     import io as _io
@@ -282,7 +282,7 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
     est_tr_fin   = g3b("est_tr_pm_plays_final")
 
     _row(f"FT Assists  (= AST_Adj − AST − Secondary)",                ft_assist, 2)
-    _row(f"Playmaking Plays ex TOV  (= PotAST + FT×{cfg['PCT_FT_AST_NO_SHOT']})", pm_ex_tov, 2)
+    _row("Playmaking Plays ex TOV  (= PotAST, + FT assists from 2024-25)", pm_ex_tov, 2)
     _row("Playmaking TOVs  (= BadPass + BadPassOOB)",                  pm_tovs, 2)
     _row("Total Playmaking Plays  (= ex_TOV + TOVs)",                  tot_pm_plays, 2)
     print()
@@ -292,7 +292,7 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
     # ── POINTS & PPPA ─────────────────────────────────────────────────────────
     _section("INTERMEDIATE — POINTS & PPPA")
     pct        = cfg["PCT_AST_PTS_IN_PA"]
-    pp_ft      = cfg["LG_AVG_PP_FT_AST"]
+    pp_ft      = cfg["PTS_PER_FT_TRIP"]
     K          = cfg["PADDING_VOLUME"]
     pm_pts     = g3a("playmaking_pts")
     act_pppa   = g3a("actual_pppa")
@@ -307,7 +307,7 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
     tr_pad_pppa  = g3b("tr_padded_pppa")
 
     _row(f"PCT_AST_PTS_IN_PA  (season constant)",                      pct, 4)
-    _row(f"Playmaking Pts  (= AST_PTS×PCT + FT×{pp_ft})",             pm_pts, 4)
+    _row(f"Playmaking Pts  (= made-shot AST_PTS×share + FT×{pp_ft:.3f})", pm_pts, 4)
     print()
     _row("LG_AVG_PPPA  (season constant)",                             lg_pppa, 4)
     _row("Actual PPPA  (= Pts / Plays_ex_TOV)",                        act_pppa, 4)

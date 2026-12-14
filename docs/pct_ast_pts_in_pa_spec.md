@@ -11,6 +11,8 @@ Playmaking Plays = Potential_AST + FT_AST * PCT_FT_AST_NO_SHOT + Playmaking_TOVs
 PPPA = Playmaking Pts / Playmaking Plays
 ```
 
+*Note (2026-12): free throws in passing changed. NBA.com's free throws now come out of AST_PTS_Created before the share applies, and PCT_AST_PTS_IN_PA is restated over made-shot points in the season build. The value this script computes is unchanged. See docs/calculation_spec.md, "Free throws in passing".*
+
 ---
 
 ## Approach

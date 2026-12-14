@@ -36,9 +36,11 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 
 | Name | Value | Description |
 |------|-------|-------------|
-| PCT_FT_AST_NO_SHOT | 0.2 | Fraction of FT assists without a shot attempt |
-| LG_AVG_PP_FT_AST | 1.7 | Average points per FT assist |
-| PCT_AST_PTS_IN_PA | computed per season | Fraction of AST PTS Created from ≤1 dribble shots (computed per season from tracking shot data) |
+| FT_AST_PLAYS_FIRST_SEASON | 2024-25 | First season whose potential assists leave out passes followed by a shooting foul on a missed shot; from here on FT assists are added as passing plays |
+| AND1_IN_AST_PTS_LAST_SEASON | 2024-25 | Last season whose AST PTS Created include the made and-one free throw |
+| PTS_PER_FT_TRIP | per season, play-by-play (1.53–1.61) | League points per shooting-foul trip after a missed shot (2- and 3-shot trips): `nba_pbp_ft_values.json`, default 1.58 |
+| PTS_PER_AND1_FT | per season, play-by-play (0.71–0.76) | League points per and-one free throw: `nba_pbp_ft_values.json`, default 0.74 |
+| PCT_AST_PTS_IN_PA | computed per season | Fraction of AST PTS Created from ≤1 dribble shots (computed per season from tracking shot data), then restated over made-shot points (free throws in passing, below) |
 | LG_AVG_PPPA | `= SUM(Playmaking Pts) / SUM(Playmaking Plays ex TOV)` | League average points per playmaking action (computed from data) |
 | PADDING_VOLUME | 400 | Pseudo-observations for padded PPPA (seasons before XFG_FIRST_SEASON) |
 | XFG_FIRST_SEASON | 2025-26 | First season with NBA.com per-shot xFG; from here on padded PPPA uses the shot-quality target |
@@ -358,6 +360,12 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 - His share = PCT_AST_PTS_IN_PA × ratio, rescaled so the league's assisted points within one dribble stay PCT_AST_PTS_IN_PA of NBA.com's total, and never above 1. A passer with no play-by-play assisted points gets PCT_AST_PTS_IN_PA.
 - **Seasons.** From PASSER_DRIBBLE_FIRST_SEASON on, one half of a passer's games predicts the other half better than the league value does at this padding; before it, with arenas taken out, it doesn't, so every passer gets PCT_AST_PTS_IN_PA (`docs/passer_dribble_share_results.md`). In 2025-26 the share runs from 0.74 (5th percentile) to 0.90 (95th) for passers with 300+ assisted points. Big men are lowest: their passes often go to guards who then drive or pull up.
 
+**Free throws in passing.** A passing play is a pass that leads to a shot or a shooting foul within one dribble, or a bad pass. Fouls come in two kinds:
+- **And-ones** (fouled on a made shot): an ordinary assist and potential assist. Staging counts them per passer from the play-by-play (`pbp_ast__AND1`, `pbp_ast__AND1_FTM`: a made shot and a "1 of 1" free throw by the same shooter at the same moment). The free throw is valued at the league's PTS_PER_AND1_FT, so the shooter's free-throw shooting doesn't count for the passer.
+- **Fouled on a missed shot:** NBA.com's free-throw assist. It never includes and-ones (2025-26 game by game). Each is valued at the league's PTS_PER_FT_TRIP.
+- **What NBA.com's numbers hold** (checked game by game against the play-by-play, 2013-14 to 2025-26): potential assists include the fouled passes on missed shots up to 2023-24 but not from 2024-25 (team games: potential assists rise about 0.2 per such trip in 2022-23 and 2023-24, and not at all in 2024-25 and 2025-26). AST PTS Created include the free throws of free-throw assists in every season (about 1.5 per free-throw assist), and the made and-one free throw up to 2024-25. NBA.com also counted about half as many free-throw assists in 2017-18 and 2018-19; those seasons use its counts as they are.
+- So NBA.com's free throws come out of his assist points (free-throw assists at the league's points per trip, his made and-one free throws from the play-by-play) before his share within one dribble applies, and go back in at league values. PCT_AST_PTS_IN_PA is restated over made-shot points: `PCT_AST_PTS_IN_PA * Σ AST_PTS_Created / (Σ AST_PTS_Created − PTS_PER_FT_TRIP * Σ FT assist − Σ and-one FTM)`, regular season. The league trip values come from the season's own play-by-play (`scripts/ingest/nba_pbp_shots.py`); the playoffs use the regular season's (a playoffs has about 150 assisted and-ones, too few for a stable value).
+
 **Calculations (dependency order):**
 
 | Name | Formula | Description | Phase |
@@ -367,9 +375,10 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | Transition TOV Total | `[from Phase 2 TOV Total]` | Lookup | 3a |
 | Transition Playmaking TOVs | `[from Phase 2]` | Lookup | 3a |
 | HC Playmaking TOVs | `Playmaking TOVs - Transition Playmaking TOVs` | Half-court playmaking turnovers | 3a |
-| FT assist | `AST_Adj - AST - Secondary_AST` | Free-throw assists | 3a |
-| Playmaking Plays ex TOV | `Potential_AST + FT assist * PCT_FT_AST_NO_SHOT` | Playmaking plays excluding turnovers | 3a |
-| Playmaking Pts | `AST_PTS_Created * his share within one dribble + FT assist * LG_AVG_PP_FT_AST` | Total playmaking points (his share within one dribble, above, leaves out assisted points on shots after 2+ dribbles, which aren't potential assists) | 3a |
+| FT assist | `AST_Adj - AST - Secondary_AST` | Free-throw assists: passes to a teammate fouled on a missed shot within one dribble | 3a |
+| Playmaking Plays ex TOV | `Potential_AST`, `+ FT assist` from FT_AST_PLAYS_FIRST_SEASON | Playmaking plays excluding turnovers (free throws in passing, below) | 3a |
+| Made-shot AST PTS | `AST_PTS_Created - FT assist * PTS_PER_FT_TRIP - and-one FTM` (and-one FTM up to AND1_IN_AST_PTS_LAST_SEASON) | His assist points on made shots | 3a |
+| Playmaking Pts | `(Made-shot AST PTS + and-ones * PTS_PER_AND1_FT) * his share within one dribble + FT assist * PTS_PER_FT_TRIP` | Total playmaking points (his share within one dribble, above, leaves out assisted points on shots after 2+ dribbles, which aren't potential assists) | 3a |
 | Actual PPPA | `Playmaking Pts / Playmaking Plays ex TOV` | Actual points per playmaking action | 3a |
 | PPPA target | Before XFG_FIRST_SEASON: `LG_AVG_PPPA`. From XFG_FIRST_SEASON on: the passer's shot-quality estimate (below), rescaled so `SUM(PPPA target * Playmaking Plays ex TOV) / SUM(Playmaking Plays ex TOV) = LG_AVG_PPPA` | What actual PPPA is pulled toward | 3a |
 | PPPA (padded) | `(PPPA target * K + Playmaking Pts) / (Playmaking Plays ex TOV + K)`, K = PADDING_VOLUME before XFG_FIRST_SEASON, XFG_PADDING_VOLUME from it on | Stabilized PPPA estimate | 3a |
