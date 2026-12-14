@@ -1163,6 +1163,15 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         if ctx in ast_ctx:
             add_rates(f"{ctx} Assists", ast_ctx[ctx], has[ctx])
         add_rates(f"{ctx} Turnovers", tov[ctx], has[ctx])
+    # Scoring and Playmaking totals: Playmaking Turnovers are his bad passes (on-ball, connective and
+    # transition), Scoring Turnovers the rest of his turnovers in the three contexts
+    pm_tov = (base["ob_playmaking_tovs"] + base["cn_playmaking_tovs"]
+              + tr4["playmaking_tovs"].reindex(base.index).fillna(0.0))
+    all_tov = tov["On-ball"] + tov["Off-ball"] + tov["Transition"]
+    add_rates("Scoring Points", pts["On-ball"] + pts["Off-ball"] + pts["Transition"], has["Scoring"])
+    add_rates("Scoring Turnovers", all_tov - pm_tov, has["Scoring"])
+    add_rates("Playmaking Assists", ast, has["Playmaking"])
+    add_rates("Playmaking Turnovers", pm_tov, has["Playmaking"])
     # Makes can't pass attempts (staging keeps them in order; this guards rounding)
     shots = {}
     for slug in sz.SLUGS:
@@ -1594,13 +1603,16 @@ def phase6_assemble(
             .where(plays >= MIN_PLAYS_RORTG).where(mask)
         )
         cols[f"{label} creation usage"] = (plays / poss.clip(lower=1e-9)).where(mask)
+        if label.endswith("Playmaking"):
+            for rate, divisor in _ob_rates:
+                cols[f"{label} Plays/{rate}"] = (plays / divisor).where(mask)
 
     # Box-score stats, eFG%, TS% and shot zones by context
     chart: dict[str, pd.Series] | None = {} if chart_out is not None else None
     cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
         "On-ball": has_ob, "Off-ball": has_offb, "Off-ball: Partner": has_pt,
         "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Off-ball: Connect": has_cn,
-        "Transition": has_tr}, chart=chart))
+        "Transition": has_tr, "Scoring": has_any_cat, "Playmaking": has_ob | has_tr}, chart=chart))
     if chart_out is not None:
         keys = {k: cols[k] for k in ("Player", "Year", "Season type", "Tm")}
         chart_out["df"] = pd.DataFrame({**keys, **chart})

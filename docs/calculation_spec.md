@@ -592,7 +592,7 @@ Scoring and Playmaking together cover all six category PCs (On-ball + Partner + 
 | Transition Scoring | Transition PTS | `tr_sc_pc` (Phase 4) | Transition scoring plays |
 | Transition Playmaking | `tr_pm_pts` (Phase 4) | `tr_pm_pc` (Phase 4) | Transition playmaking plays |
 
-rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once).
+rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays.
 
 **Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 
@@ -601,6 +601,10 @@ rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the 
 | {context} Points | SUM(PTS) over the context's play types (free throws included). On-ball is his own scoring in ISO, PNRBH, Post-UP and Misc, plus his made free throws in no play type (technicals, `nba_ft__OUTSIDE_FTM`); points he set up are in Assists. Transition = transition PTS. His contexts add up to his box-score points. Free throws in no play type come from no play of his, so they aren't in PC or rPC |
 | On-ball / Off-ball: Connect / Transition Assists | His NBA.com assists × that kind's passing points / (on-ball + connective + transition passing points). Points rather than plays, since assists are made shots and points track them more closely than passes that might lead to a shot. With no passing points, the league's shares |
 | {context} Turnovers | SUM(Scoring TOVs) over the context's play types (Phase 1a). On-ball adds his on-ball bad passes (`ob_playmaking_tovs`); Off-ball: Connect is his connective bad passes (`cn_playmaking_tovs`), also in Off-ball; Transition is NBA.com's transition turnovers (`tov_total`, passes included) |
+| Scoring Points | On-ball + Off-ball + Transition Points: his box-score points. /g, /36, /75 |
+| Scoring Turnovers | On-ball + Off-ball + Transition Turnovers − Playmaking Turnovers: every turnover other than a bad pass. /g, /36, /75 |
+| Playmaking Assists | His NBA.com assists (On-ball + Off-ball: Connect + Transition Assists). /g, /36, /75 |
+| Playmaking Turnovers | His bad passes: `ob_playmaking_tovs` + `cn_playmaking_tovs` + Transition playmaking turnovers (Phase 4). /g, /36, /75 |
 | {context} eFG% | (SUM(FGM) + 0.5 × SUM(3PM)) / SUM(FGA) over the context's play types |
 | {context} TS% | SUM(PTS) / (2 × (SUM(FGA) + 0.44 × FTA)) over the context's play types. NBA.com gives free-throw points by play type but not attempts: made free throws in a play type are PTS − 2 × FGM − 3PM, and FTA = those made free throws / his season FT% (the league's if he made none). This assumes he shoots free throws equally well in every context. Technical free throws are in no play type, so they aren't in any context's TS%. Total TS% is his box score: PTS / (2 × (FGA + 0.44 × FTA)). Null under 5 true shooting attempts (FGA + 0.44 × FTA; `MIN_SHOTS`) |
 | Transition playmaking ratio | Transition playmaking plays / Transition Plays. On-ball playmaking ratio is est. HC playmaking plays / On-ball Plays |

@@ -1,7 +1,7 @@
 // Stat tables for the League, Player Career, Team, All-time leaders and Player Snapshot pages.
 //
 // Every stat column is defined once below (label, hover text, number format, colour scale). The
-// Data menu picks a view (Overall, On-ball, Off-ball, Transition), and each view is a list of
+// Data menu picks a view (Overall, On-ball, Off-ball, Transition, Scoring, Playmaking), and each view is a list of
 // column groups. A page supplies the columns that lead the table (Rk / Player / Tm / G and so on)
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
@@ -13,7 +13,7 @@
 // type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
 // that type's colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
-//   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition'
+//   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition' | 'scoring' | 'playmaking'
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 (function ($) {
@@ -94,7 +94,13 @@
 		space:      'Spot-Up and Off-screen plays',
 		crash:      'Basket cut and Putback plays',
 		connect:    'Connective passing: half-court passes other than out of his own ISO, PNR or Post-up',
-		transition: 'Scoring and playmaking plays in transition'
+		transition: 'Scoring and playmaking plays in transition',
+		scoring:    'His own shots, free throws and turnovers other than bad passes',
+		playmaking: 'His passes that lead to a shot or a shooting foul within one dribble, and his bad passes',
+		onballPass: 'Passes out of his own ISO, PNR or Post-up',
+		ts:         'True shooting %: points per shot, counting free throws',
+		scoreTov:   'Turnovers other than bad passes',
+		badPass:    'Bad-pass turnovers, including out of bounds'
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -188,6 +194,44 @@
 				C.playmakingPct('% of transition plays used for playmaking (vs. scoring)', 'Transition playmaking ratio')
 			] },
 			{ label: 'Box score', title: 'Transition plays only', cols: C.box('Transition') }
+		],
+		scoring: [
+			{ label: 'Scoring overall', title: TIP.scoring, cols: [
+				C.rpc('Scoring'), C.pc('Scoring'), C.cusg('Scoring'), C.rortg('Scoring')
+			] },
+			{ label: function (s) { return 'Scoring rPC' + s + ' by context'; }, cols: [
+				C.rpc('On-ball Scoring', 'On-ball', TIP.onball),
+				C.rpc('Off-ball: Partner', 'Partner', TIP.partner),
+				C.rpc('Off-ball: Space', 'Space', TIP.space),
+				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
+				C.rpc('Transition Scoring', 'Transi&shy;tion', TIP.transition)
+			] },
+			{ label: 'Box score', title: 'Scoring plays only', cols: [
+				C.pts('Scoring'),
+				col('pct', 'TS%', TIP.ts, 'Total TS%'),
+				boxStat('tov', 'Scoring', 'Turnovers', 'TOV', TIP.scoreTov),
+				C.plays('Scoring')
+			] }
+		],
+		playmaking: [
+			{ label: 'Playmaking overall', title: TIP.playmaking, cols: [
+				C.rpc('Playmaking'), C.pc('Playmaking'), C.cusg('Playmaking'), C.rortg('Playmaking')
+			] },
+			{ label: function (s) { return 'Playmaking rPC' + s + ' by context'; }, cols: [
+				C.rpc('On-ball Playmaking', 'On-ball', TIP.onballPass),
+				C.rpc('Off-ball: Connect', 'Connect', TIP.connect),
+				C.rpc('Transition Playmaking', 'Transi&shy;tion', TIP.transition)
+			] },
+			{ label: function (s) { return 'Playmaking plays' + s; }, cols: [
+				col('count', 'Total', TIP.plays, per('Playmaking Plays')),
+				col('count', 'On-ball', TIP.onballPass, per('On-ball Playmaking Plays')),
+				col('count', 'Connect', TIP.connect, per('Off-ball: Connect Plays')),
+				col('count', 'Transi&shy;tion', TIP.transition, per('Transition Playmaking Plays'))
+			] },
+			{ label: 'Box score', title: 'Playmaking plays only', cols: [
+				C.ast('Playmaking'),
+				boxStat('tov', 'Playmaking', 'Turnovers', 'TOV', TIP.badPass)
+			] }
 		]
 	};
 
