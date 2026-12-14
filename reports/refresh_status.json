@@ -1,9 +1,9 @@
 {
-  "last_refresh_utc": "2026-12-14T04:29:49.045444+00:00",
+  "last_refresh_utc": "2026-12-14T21:18:26.194031+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
-  "rows": 493,
+  "rows": 495,
   "cols": 593,
   "ok": true,
   "carry_forward": {
