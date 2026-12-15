@@ -252,11 +252,13 @@ for season, yr in SEASONS:
 #     doesn't list equals Synergy's. "to_date" seasons: no estimated row ends below Synergy's count.
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
-from scripts.calculate.config import FILL_SYNERGY  # noqa: E402
+from scripts.calculate.config import FILL_SYNERGY, FILL_SYNERGY_PLAYOFFS  # noqa: E402
 
 _K3 = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]
-for _s, _mode in FILL_SYNERGY.items():
-    _pt_path = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{_s}__regular__playtypes.parquet")
+_FILL = [(s, m, "regular", s) for s, m in FILL_SYNERGY.items()] + \
+        [(s, m, "playoffs", f"{s} Playoffs") for s, m in FILL_SYNERGY_PLAYOFFS.items()]
+for _s0, _mode, _slug, _s in _FILL:
+    _pt_path = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{_s0}__{_slug}__playtypes.parquet")
     if not os.path.exists(_pt_path):
         run_check("1", "1h", f"{_s} play-type table exists", False, _pt_path)
         continue
@@ -265,7 +267,7 @@ for _s, _mode in FILL_SYNERGY.items():
         _n_est = int((_pt["SOURCE"] == "filled").sum())
         run_check("1", "1h", f"{_s} no estimated play-type rows (Synergy archive season)", _n_est == 0,
                   f"{_n_est} rows estimated" if _n_est else "")
-        _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _s, "regular", "synergy_playtypes.parquet")
+        _raw = os.path.join(REPO_ROOT, "assets", "data", "raw", _s0, _slug, "synergy_playtypes.parquet")
         if os.path.exists(_raw):
             _syn = pd.read_parquet(_raw)
             _syn = _syn[_syn["PLAYER_ID"].notna()].astype({"PLAYER_ID": "int64"}).set_index(_K3)["POSS"]

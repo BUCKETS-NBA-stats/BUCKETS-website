@@ -11,6 +11,7 @@ seasons, FIT_SEASONS, where NBA.com counted the same things for real:
   - ASSISTS_ONLY_FACTOR: the same from his assists alone (seasons before SYNERGY_ONBALL_FIRST_SEASON).
   - CHANCES_PER_ASSIST: the league level each early season is set to, NBA.com's era-corrected shots after
     a pass per box-score assist, every player, CHECK_SEASONS pooled.
+  - CHANCES_PER_ASSIST_PLAYOFFS, FOULED_PER_TRIP_PLAYOFFS: the same from the playoffs, CHECK_SEASONS.
   - FOULED_PER_TRIP: fouled passes (free-throw assists as credited, so 2017-18 and 2018-19 scaled up) per
     shooting-foul trip after a missed shot in the play-by-play, CHECK_SEASONS pooled.
   - FOUL_FACTOR: fouled passes = c x his shooters' foul rate x his chances, fitted to NBA.com's free-throw
@@ -45,6 +46,21 @@ CHECK_SEASONS = [f"{y}-{str(y + 1)[2:]}" for y in range(2013, 2023)]
 MIN_AST = 100
 
 
+def playoff_levels() -> tuple[float, float]:
+    """NBA.com's playoff shots after a pass per box-score assist, and fouled passes per foul trip after a
+    missed shot, CHECK_SEASONS pooled (era-corrected and credited as in the regular season)."""
+    T = AST = FT = TRIPS = 0.0
+    for s in CHECK_SEASONS:
+        st = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{s}__playoffs.parquet"))
+        st = st.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
+        ft = (st["nba_pass__AST_ADJ"] - st["nba_pass__AST"] - st["nba_pass__SECONDARY_AST"]).fillna(0.0).clip(lower=0.0)
+        T += (st["nba_pass__POTENTIAL_AST"].fillna(0.0) * potential_ast_factor(s) - ft).sum()
+        AST += st["nba_trad__AST"].fillna(0.0).sum()
+        FT += ft.sum() * FT_AST_CREDIT_SCALE.get(s, 1.0)
+        TRIPS += ep.foul_trips(s, "playoffs")
+    return T / AST, FT / TRIPS
+
+
 def season_frame(season: str) -> pd.DataFrame:
     st = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
     st = st.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID")
@@ -65,6 +81,7 @@ def main() -> int:
     ALL["T"] = ALL["PA"] - ALL["FT_AST"]
     per_ast = ALL["T"].sum() / ALL["AST"].sum()
     fouled_per_trip = ALL["FT_CREDIT"].sum() / sum(ep.foul_trips(s) for s in CHECK_SEASONS)
+    po_ch, po_fo = playoff_levels()
     D = ALL[(ALL["AST"] >= MIN_AST) & (ALL["T"] > 0)].copy()
     F = D[D["season"].isin(FIT_SEASONS)]
     X = np.c_[F["ob_fga"] / F["T"], F["oth_c"] / F["T"]]
@@ -90,6 +107,7 @@ def main() -> int:
     model = {"ONBALL_FACTOR": round(float(a), 4), "OTHER_FACTOR": round(float(b), 4),
              "ASSISTS_ONLY_FACTOR": round(b1, 4), "FOUL_FACTOR": round(c, 4),
              "CHANCES_PER_ASSIST": round(float(per_ast), 4), "FOULED_PER_TRIP": round(float(fouled_per_trip), 4),
+             "CHANCES_PER_ASSIST_PLAYOFFS": round(po_ch, 4), "FOULED_PER_TRIP_PLAYOFFS": round(po_fo, 4),
              "FIT_SEASONS": FIT_SEASONS, "SHOOTER_TOPUP": ep.SHOOTER_TOPUP, "FOUL_TOPUP": ep.FOUL_TOPUP,
              "MIN_AST": MIN_AST,
              "TRANSITION_CS_FRACTION": round(float(np.mean(tr_cs)), 4),

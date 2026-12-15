@@ -681,8 +681,8 @@ def phase3a_passing(
 
     # ── Three-way split of passing plays (passing_split.py) ──────────────────
     # On-ball (out of his isolation, pick-and-roll and post-ups), transition, and connective (every
-    # other half-court pass): Synergy's counts where they exist, three separate predictions where not;
-    # the playoffs take his regular-season shares.
+    # other half-court pass): Synergy's counts where they exist, three separate predictions where not.
+    # The playoffs: Synergy's playoff counts where they exist (to 2021-22), his regular-season shares where not.
     st_idx = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
     st_idx.index = st_idx.index.astype("int64")
     tpm = base["total_playmaking_plays"].copy()
@@ -692,7 +692,11 @@ def phase3a_passing(
     if rs is not None:
         shares = rs[["share_onball", "share_transition", "share_connective"]].dropna()
         shares.columns = psplit.CATS
-        sp = psplit.split_from_shares(tpm, shares, tr_t, hc_t)
+        shares.index = shares.index.astype("int64")
+        if psplit.counted(cfg["SEASON"], "playoffs") is not None:
+            sp = psplit.split(cfg["SEASON"], "playoffs", st_idx, tpm, tr_t, hc_t, rs_shares=shares)
+        else:
+            sp = psplit.split_from_shares(tpm, shares, tr_t, hc_t)
     else:
         sp = psplit.split(cfg["SEASON"], "regular", st_idx, tpm, tr_t, hc_t)
     sp.index = base.index
@@ -987,6 +991,10 @@ def phase4_transition(
 
     # ── PRF and Total Plays ───────────────────────────────────────────────────
     df["transition_prf"] = df["playmaking_pts"] + df["pts"]
+    # Counts left a rounding error away from zero by scaling (a player with no transition plays) are zero:
+    # later steps divide by them
+    for c in ("scoring_plays", "playmaking_plays"):
+        df[c] = df[c].where(df[c].abs() > 1e-9, 0.0)
     df["total_plays"]    = df["scoring_plays"] + df["playmaking_plays"]
 
     # ── Transition Poss/100 ───────────────────────────────────────────────────
@@ -1160,7 +1168,9 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     if "nba_ft__OUTSIDE_FTM" in stg.columns:
         pts["On-ball"] = pts["On-ball"] + stg["nba_ft__OUTSIDE_FTM"].astype(float).fillna(0.0)
 
-    ast = stg["nba_pass__AST"].astype(float).fillna(0.0) if "nba_pass__AST" in stg.columns \
+    # The box score's assists in every season: NBA.com's passing table (from 2013-14) is the same count but
+    # misses a few games for about 60 players a season before 2025-26 (0.3-0.5% short)
+    ast = stg["nba_trad__AST"].astype(float).fillna(0.0) if "nba_trad__AST" in stg.columns \
         else pd.Series(0.0, index=base.index)
     # Split assists by passing points (assisted points): on-ball, connective and transition passing.
     pm = pd.DataFrame({"On-ball": base["est_ob_pm_pts"], "Off-ball: Connect": base["est_cn_pm_pts"],

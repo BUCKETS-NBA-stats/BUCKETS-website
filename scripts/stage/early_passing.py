@@ -135,6 +135,21 @@ def catch_foul_rate(sy: pd.DataFrame, topup: float = FOUL_TOPUP) -> pd.Series:
     return ((c["SF_POSS"] + add * lg) / (c["POSS"] + add).where(lambda x: x > 0)).fillna(lg)
 
 
+def playoff_shooter_rates(season: str) -> pd.Series:
+    """The playoffs: his regular-season make rate on each kind of shot (topped up as usual) x the playoffs'
+    league rate over the regular season's for that kind. A playoffs has too few shots per shooter to
+    measure his own rate (docs/playmaking_methodology.md: chosen as closest to NBA.com's real playoff
+    counts, 2013-14 to 2022-23)."""
+    rs, po = shots(season, "regular"), shots(season, "playoffs")
+    lg = lambda sh: sh[~sh["word"] & ~sh["putback"]].groupby("zone")["made"].mean()
+    ratio = (lg(po) / lg(rs)).fillna(1.0)
+    rt = shooter_rates(rs)
+    rt = rt * ratio.reindex(rt.index.get_level_values("zone")).to_numpy()
+    # shooters with playoff shots but none in the regular season: the playoffs' own rates
+    po_rt = shooter_rates(po)
+    return pd.concat([rt, po_rt[~po_rt.index.isin(rt.index)]]).clip(0.01, 1.0)
+
+
 def passer_inputs(season: str, box: pd.DataFrame, slug: str = "regular") -> pd.DataFrame:
     """
     Per passer (index PLAYER_ID) before the fitted factors:
@@ -146,17 +161,19 @@ def passer_inputs(season: str, box: pd.DataFrame, slug: str = "regular") -> pd.D
       all_c       chances on all his assists (box-score assists x chance_ast)
       foul_rate   his shooters' catch-play foul rate, weighted by chances
     box: one row per player with PLAYER_ID, AST, FGA (box score).
+    The playoffs: shooters' make rates from playoff_shooter_rates() and their foul rates from the regular
+    season (steadier); his on-ball counts from Synergy's playoff files.
     """
     box = box.drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
     box.index = box.index.astype("int64")
     sh = shots(season, slug)
-    rt = shooter_rates(sh)
+    rt = playoff_shooter_rates(season) if slug == "playoffs" else shooter_rates(sh)
     a = sh[(sh["made"] == 1) & sh["passer"].notna()].copy()
     a["passer"] = a["passer"].astype("int64")
     a = a.join(rt.rename("rate"), on=["shooter", "zone"])
     a["w"] = 1.0 / a["rate"].fillna(a["rate"].median())
     sy = synergy(season, slug)
-    fr = catch_foul_rate(sy)
+    fr = catch_foul_rate(synergy(season, "regular") if slug == "playoffs" else sy)
     a["f"] = a["shooter"].map(fr).fillna(fr.median())
     g = a.groupby("passer")
     n, S = g.size(), g["w"].sum()
@@ -188,9 +205,9 @@ def load_model(path: str = MODEL_PATH) -> dict:
         return json.load(fh)
 
 
-def foul_trips(season: str) -> float:
+def foul_trips(season: str, slug: str = "regular") -> float:
     """The season's shooting-foul trips after a missed shot (and-ones excluded), from the play-by-play."""
-    with open(os.path.join(_raw(season), "nba_pbp_ft_values.json"), encoding="utf-8") as fh:
+    with open(os.path.join(_raw(season, slug), "nba_pbp_ft_values.json"), encoding="utf-8") as fh:
         return float(json.load(fh)["trips"])
 
 
@@ -212,9 +229,11 @@ def pin_total(x: pd.Series, floor: pd.Series, target: float) -> pd.Series:
     return out
 
 
-def estimate(inp: pd.DataFrame, season: str, model: dict | None = None, pin: bool = True) -> pd.DataFrame:
+def estimate(inp: pd.DataFrame, season: str, model: dict | None = None, pin: bool = True,
+             slug: str = "regular") -> pd.DataFrame:
     """CHANCES (shots after his passes) and FOULED (fouled passes) by PLAYER_ID, for all players of a season
-    (inp from passer_inputs). pin=False leaves the fitted level (used when fitting)."""
+    (inp from passer_inputs). pin=False leaves the fitted level (used when fitting). The playoffs are set
+    to their own league level: NBA.com's playoff counts per assist and per foul trip, 2013-14 to 2022-23."""
     m = model or load_model()
     out = pd.DataFrame(index=inp.index)
     floor = m["ONBALL_FACTOR"] * inp["ob_fga"].fillna(0.0)
@@ -226,8 +245,9 @@ def estimate(inp: pd.DataFrame, season: str, model: dict | None = None, pin: boo
     fouled = (m["FOUL_FACTOR"] * fr * inp["all_c"]).fillna(0.0)
     if pin:
         ast = inp["AST"].fillna(0.0).sum()
-        ch = pin_total(ch, floor, m["CHANCES_PER_ASSIST"] * ast)
+        po = "_PLAYOFFS" if slug == "playoffs" else ""
+        ch = pin_total(ch, floor, m["CHANCES_PER_ASSIST" + po] * ast)
         if fouled.sum() > 0:
-            fouled = fouled * m["FOULED_PER_TRIP"] * foul_trips(season) / fouled.sum()
+            fouled = fouled * m["FOULED_PER_TRIP" + po] * foul_trips(season, slug) / fouled.sum()
     out["CHANCES"], out["FOULED"] = ch, fouled
     return out.fillna(0.0)

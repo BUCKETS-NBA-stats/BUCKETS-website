@@ -293,7 +293,8 @@ def player_figures(S: dict, player: str) -> dict:
     pm["opp"] = pm["opp_base"] * (_opp_k(S, S["pt3b"], S["pt3b"]["est_ob_pm_plays"], pid) - 1)
     if S["playoffs"]:   # padding target: his regular-season padded rate (the league's where he has none)
         rr = S["rs"]
-        pm["rs_rate"] = float(rr["pppa_padded"].get(pid, np.nan))
+        v = rr["pppa_padded"].get(pid, np.nan)   # blank for a player with no regular-season passing plays
+        pm["rs_rate"] = float(v) if pd.notna(v) else np.nan
         pm["rs_lg"] = float(rr["LG_AVG_PPPA"].iloc[0])
         start = pm["rs_rate"] if pd.notna(pm["rs_rate"]) else pm["rs_lg"]
         # × his opponent factor, then one number for the playoffs in general (the same for every passer)

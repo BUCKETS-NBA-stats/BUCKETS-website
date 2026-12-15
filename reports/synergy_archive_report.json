@@ -1900,5 +1900,347 @@
    }
   ],
   "other_team": []
+ },
+ "2007-08 playoffs": {
+  "dropped_rows": 1,
+  "dropped_plays": 0,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 184,
+  "by_match": {
+   "name_team": 181,
+   "fuzzy": 2,
+   "unmatched": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Mamadou Ndiaye",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "POSS": 6
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Gordon Giricek",
+    "TEAM_NAME": "Phoenix Suns",
+    "PLAYER_NAME": "Gordan Giricek"
+   },
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2014-15 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 191,
+  "by_match": {
+   "name_team": 190,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Luigi Datome",
+    "TEAM_NAME": "Boston Celtics",
+    "PLAYER_NAME": "Gigi Datome"
+   }
+  ],
+  "other_team": []
+ },
+ "2005-06 playoffs": {
+  "dropped_rows": 3,
+  "dropped_plays": 0,
+  "dropped": [
+   {
+    "SYNERGY_NAME": "Chris Mihm",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Lawrence Roberts",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   },
+   {
+    "SYNERGY_NAME": "Melvin Sanders",
+    "TEAM_NAME": "San Antonio Spurs",
+    "MATCH": "unmatched",
+    "PLAYER_NAME": NaN,
+    "PLAYS": 0.0,
+    "FGA": 0.0
+   }
+  ],
+  "player_team_rows": 185,
+  "by_match": {
+   "name_team": 179,
+   "unmatched": 3,
+   "override": 2,
+   "fuzzy": 1
+  },
+  "unmatched": [
+   {
+    "SYNERGY_NAME": "Chris Mihm",
+    "TEAM_NAME": "Los Angeles Lakers",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Lawrence Roberts",
+    "TEAM_NAME": "Memphis Grizzlies",
+    "POSS": 3
+   },
+   {
+    "SYNERGY_NAME": "Melvin Sanders",
+    "TEAM_NAME": "San Antonio Spurs",
+    "POSS": 3
+   }
+  ],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Vladamir Radmanovic",
+    "TEAM_NAME": "Los Angeles Clippers",
+    "PLAYER_NAME": "Vladimir Radmanovic"
+   }
+  ],
+  "other_team": []
+ },
+ "2006-07 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 174,
+  "by_match": {
+   "name_team": 171,
+   "fuzzy": 2,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "John Lucas",
+    "TEAM_NAME": "Houston Rockets",
+    "PLAYER_NAME": "John Lucas III"
+   },
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "Washington Wizards",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2008-09 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 191,
+  "by_match": {
+   "name_team": 187,
+   "override": 3,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "San Antonio Spurs",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2009-10 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 187,
+  "by_match": {
+   "name_team": 182,
+   "override": 4,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Roger Mason",
+    "TEAM_NAME": "San Antonio Spurs",
+    "PLAYER_NAME": "Roger Mason Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2010-11 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 179,
+  "by_match": {
+   "name_team": 176,
+   "override": 3
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2011-12 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 189,
+  "by_match": {
+   "name_team": 188,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2012-13 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 194,
+  "by_match": {
+   "name_team": 193,
+   "override": 1
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2013-14 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 187,
+  "by_match": {
+   "name_team": 187
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2015-16 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 207,
+  "by_match": {
+   "name_team": 207
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2016-17 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 206,
+  "by_match": {
+   "name_team": 205,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Chicago Bulls",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2017-18 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 192,
+  "by_match": {
+   "name_team": 192
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2018-19 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 201,
+  "by_match": {
+   "name_team": 201
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2019-20 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 193,
+  "by_match": {
+   "name_team": 193
+  },
+  "unmatched": [],
+  "fuzzy": [],
+  "other_team": []
+ },
+ "2020-21 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 218,
+  "by_match": {
+   "name_team": 217,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
+ },
+ "2021-22 playoffs": {
+  "dropped_rows": 0,
+  "dropped_plays": 0,
+  "dropped": [],
+  "player_team_rows": 202,
+  "by_match": {
+   "name_team": 201,
+   "fuzzy": 1
+  },
+  "unmatched": [],
+  "fuzzy": [
+   {
+    "SYNERGY_NAME": "Bobby Portis",
+    "TEAM_NAME": "Milwaukee Bucks",
+    "PLAYER_NAME": "Bobby Portis Jr."
+   }
+  ],
+  "other_team": []
  }
 }

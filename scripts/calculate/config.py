@@ -190,6 +190,9 @@ FILL_SYNERGY = {
     **{f"{y}-{str(y + 1)[2:]}": "full" for y in range(2005, 2023)},
     "2023-24": "to_date",
 }
+# The playoffs: the archive has every playoffs from 2005-06 to 2021-22, so they take Synergy's rows the same
+# way (NBA.com's play types start in 2013-14; earlier playoffs have only Synergy's).
+FILL_SYNERGY_PLAYOFFS = {f"{y}-{str(y + 1)[2:]}": "full" for y in range(2005, 2022)}
 
 
 def has_dribble_move(text: pd.Series) -> pd.Series:
@@ -208,6 +211,7 @@ def fill_config() -> dict:
         "FILL_HISTORY_WEIGHTS": FILL_HISTORY_WEIGHTS,
         "FILL_FT_OUTSIDE":     FILL_FT_OUTSIDE,
         "FILL_SYNERGY":        FILL_SYNERGY,
+        "FILL_SYNERGY_PLAYOFFS": FILL_SYNERGY_PLAYOFFS,
     }
 
 # Share of each half-court play type's NBA.com turnovers that are not bad passes. NBA.com files a play by

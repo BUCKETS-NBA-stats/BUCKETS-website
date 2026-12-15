@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-12-15T05:04:10.221460+00:00",
+  "season": "2011-12",
+  "season_type": "Playoffs",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 84,
+  "games_fetched": 84,
+  "fetched_this_run": 84,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 13240,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "games_fgm_off": 0,
+  "assisted_vs_box_ast": 1.0,
+  "assisted_share_of_makes": 0.5321,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2011-12/playoffs/nba_pbp_shots.parquet"
+}

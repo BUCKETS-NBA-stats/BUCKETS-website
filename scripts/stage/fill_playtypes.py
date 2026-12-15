@@ -324,7 +324,7 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
 
     # 1g: rows NBA.com doesn't list, from the Synergy archive
     K3 = ["PLAYER_ID", "TEAM_ID", "PLAY_TYPE"]
-    mode = cfg.get("FILL_SYNERGY", {}).get(season) if slug == "regular" else None
+    mode = cfg.get("FILL_SYNERGY" if slug == "regular" else "FILL_SYNERGY_PLAYOFFS", {}).get(season)
     floors = pd.DataFrame(columns=K3 + FLOORS)
     if mode:
         syn = synergy_rows(raw_dir)

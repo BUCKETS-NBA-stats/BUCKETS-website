@@ -8,7 +8,7 @@ BUCKETS is a custom NBA stats website hosted on GitHub Pages. The goal is to ful
 - **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub where Actions rebuild the combined CSV and deploy via GitHub Pages
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
 - **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` early each morning (registered by `scripts/local/create_scheduled_task.ps1`)
-- **Season types**: each season has a regular season and, from 2013-14, a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
+- **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
 NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play shots, shot chart before 2019-20,
@@ -81,7 +81,8 @@ Staging parquet: 591 columns covering all raw source data.
 ### Phase 6 — Early seasons (before camera tracking) — IN PROGRESS
 - Regular seasons 2005-06 to 2012-13 built: play types from the Synergy archive, passing estimated from assists and the play-by-play (scripts/stage/early_passing.py). docs/playmaking_methodology.md has the method season by season
 - Shot zones before 2013-14: Total only (the on-ball / off-ball zone split needs tracking)
-- Still to do: early playoffs, methodology page
+- Playoffs 2005-06 to 2012-13 built the same way, with Synergy's playoff play types and counts (also used for the 2013-14 to 2021-22 playoffs' split)
+- Still to do: methodology page
 
 ## Important Scripts
 | Script | Purpose |
@@ -96,7 +97,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |
 | scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
-| scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24: play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24, and for every row before 2013-14 (raw files needed to rebuild those seasons) |
+| scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24 (playoffs to 2021-22, with --playoffs): play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24, and for every row before 2013-14 (raw files needed to rebuild those seasons) |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/qa/check_synergy_archive.py | Checks the Synergy archive tables against NBA.com, season by season |

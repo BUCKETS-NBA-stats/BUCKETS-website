@@ -78,11 +78,11 @@ def counted(season: str, slug: str = "regular") -> pd.DataFrame | None:
     """Synergy's counts by PLAYER_ID: ob_fga, ob_tov, tr_ast, games, all_ast (its assists), fga (its shots
     in the 11 play types); and the league transition make rate as attribute tr_make. None when the season
     has no Synergy files."""
-    if slug != "regular" or season > SYNERGY_LAST_SEASON:
+    if season > SYNERGY_LAST_SEASON:
         return None
-    pp = os.path.join(_raw(season), "synergy_playtypes.parquet")
-    ap = os.path.join(_raw(season), "synergy_assists.parquet")
-    tp = os.path.join(_raw(season), "synergy_playtypes_team.parquet")
+    pp = os.path.join(_raw(season, slug), "synergy_playtypes.parquet")
+    ap = os.path.join(_raw(season, slug), "synergy_assists.parquet")
+    tp = os.path.join(_raw(season, slug), "synergy_playtypes_team.parquet")
     if not (os.path.exists(pp) and os.path.exists(ap) and os.path.exists(tp)):
         return None
     sy = pd.read_parquet(pp)
@@ -106,6 +106,9 @@ def counted(season: str, slug: str = "regular") -> pd.DataFrame | None:
     out = out.fillna(0.0)
     tt = pd.read_parquet(tp)
     tt = tt[tt["PLAY_TYPE"] == "Transition"]
+    if tt["FGA"].sum() <= 0:   # 2016-17 playoffs: no transition plays file; the regular season's rate
+        tt = pd.read_parquet(os.path.join(_raw(season), "synergy_playtypes_team.parquet"))
+        tt = tt[tt["PLAY_TYPE"] == "Transition"]
     out.attrs["tr_make"] = float(tt["FGM"].sum() / tt["FGA"].sum())
     return out
 
@@ -177,12 +180,14 @@ def predicted_shares(X: pd.DataFrame, model: dict) -> pd.DataFrame:
 # ── Split ─────────────────────────────────────────────────────────────────────
 
 def split(season: str, slug: str, st: pd.DataFrame, total: pd.Series, tr_tovs: pd.Series,
-          hc_tovs: pd.Series, model: dict | None = None) -> pd.DataFrame:
+          hc_tovs: pd.Series, model: dict | None = None, rs_shares: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Plays and bad passes in each category, by PLAYER_ID.
     st: staging, one row per player, indexed by PLAYER_ID. total: his passing plays (potential assists
     and bad passes). tr_tovs / hc_tovs: his transition / half-court bad passes.
     Returns columns ob_plays, tr_plays, cn_plays, ob_tovs, tr_tovs, cn_tovs, counted_frac.
+    The playoffs (slug "playoffs", Synergy's playoff counts): where a prediction is needed, his regular-season
+    shares (rs_shares, columns CATS; league shares where he has none) stand in for it.
     """
     total, tr_tovs, hc_tovs = _ids(total).fillna(0.0), _ids(tr_tovs), _ids(hc_tovs)
     idx = total.index
@@ -217,7 +222,10 @@ def split(season: str, slug: str, st: pd.DataFrame, total: pd.Series, tr_tovs: p
     onball_floor_only = cnt is not None and season < SYNERGY_ONBALL_FIRST_SEASON
     need_pred = (f < 1.0) | onball_floor_only
     pred = pd.DataFrame(np.nan, index=idx, columns=CATS)
-    if need_pred.any():
+    if need_pred.any() and rs_shares is not None:
+        pred = rs_shares.reindex(idx).fillna(rs_shares.mean())
+        pred = pred.div(pred.sum(axis=1), axis=0)
+    elif need_pred.any():
         model = model or load_model()
         X = features(season, slug, st, total)
         pred = predicted_shares(X, model)

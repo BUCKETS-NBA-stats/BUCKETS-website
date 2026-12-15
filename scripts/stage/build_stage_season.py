@@ -286,7 +286,9 @@ def early_team_totals(raw_dir: str) -> pd.DataFrame:
     s = fp.synergy_rows(raw_dir)
     t = s.groupby(["TEAM_ID", "PLAY_TYPE"], as_index=False)[["POSS", "PTS", "FGA", "FGM", "FG3M", "TOV"]].sum()
     team = pd.read_parquet(os.path.join(raw_dir, "synergy_playtypes_team.parquet"))
-    gp = team[team["PLAY_TYPE"] == "Overall"].groupby("TEAM_ID")["GP"].max()
+    # The playoff files have only the transition team file, with the same games count
+    gp_type = "Overall" if (team["PLAY_TYPE"] == "Overall").any() else "Transition"
+    gp = team[team["PLAY_TYPE"] == gp_type].groupby("TEAM_ID")["GP"].max()
     t["GP"] = t["TEAM_ID"].map(gp)
     t["EFG_PCT"] = ((t["FGM"] + 0.5 * t["FG3M"]) / t["FGA"].where(t["FGA"] > 0)).fillna(0.0)
     t["TOV_POSS_PCT"] = (t["TOV"] / t["POSS"].where(t["POSS"] > 0)).fillna(0.0)
@@ -382,9 +384,9 @@ def main() -> None:
         """Rows listed on an earlier day get the same ID matches as today's (and, in the playoffs, the
         same play-in treatment)."""
         rows = rows.assign(**{key: rows[key].replace(remap)}) if remap else rows
-        return playoff_rows(rows) if season_type_slug == "playoffs" else rows
+        return playoff_rows(rows) if season_type_slug == "playoffs" and not early else rows
 
-    if season_type_slug == "playoffs":
+    if season_type_slug == "playoffs" and not early:   # NBA.com play types (none before 2013-14)
         # NBA.com's playoff play types include play-in games (2019-20 and 2020-21): keep the teams that
         # played a playoff game, and the players in the playoff box score (Zach Collins, 2019-20, played
         # only Portland's play-in game). The same goes for rows listed on an earlier day.
@@ -471,7 +473,7 @@ def main() -> None:
     if early:
         box = pd.DataFrame({"PLAYER_ID": df_trad[key].astype("int64"), "AST": df_trad["AST"], "FGA": df_trad["FGA"]})
         inp = early_passing.passer_inputs(season, box, season_type_slug)
-        est = early_passing.estimate(inp, season)
+        est = early_passing.estimate(inp, season, slug=season_type_slug)
         df["early__CHANCES"] = df[key].map(est["CHANCES"]).fillna(0.0)
         df["early__FOULED"] = df[key].map(est["FOULED"]).fillna(0.0)
         df["early__ONBALL_SHOTS"] = df[key].map(inp["ob_fga"]).fillna(0.0)

@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-12-15T05:25:56.785578+00:00",
+  "season": "2006-07",
+  "season_type": "Playoffs",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 79,
+  "games_fetched": 79,
+  "fetched_this_run": 79,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 12236,
+  "fga_match_rate": 1.0,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 0.0,
+  "games_fgm_off": 0,
+  "assisted_vs_box_ast": 1.0,
+  "assisted_share_of_makes": 0.5699,
+  "assister_match_rate": 1.0,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2006-07/playoffs/nba_pbp_shots.parquet"
+}

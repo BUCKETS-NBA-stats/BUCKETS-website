@@ -132,9 +132,22 @@ def read_csv(z: zipfile.ZipFile, path: str) -> pd.DataFrame:
     return pd.read_csv(io.StringIO("\n".join(lines)))
 
 
-def find_file(z: zipfile.ZipFile, folder: str, part: str, level: str, suffix: str = "") -> str | None:
-    """The one file in this season's folder named "... Regular Season - {part} - {level} Offensive{suffix}.csv"."""
-    want = f"Regular Season - {part} - {level} Offensive{suffix}.csv"
+def archive_playoff_seasons(z: zipfile.ZipFile) -> dict[str, str]:
+    """{season: folder path inside the zip} for every playoffs folder under Synergy Playoff Scrapes."""
+    out = {}
+    for name in z.namelist():
+        if name.startswith("__MACOSX"):
+            continue
+        m = re.search(r"^(.*Synergy Playoff Scrapes/(\d\d-\d\d) Synergy Playoffs/)", name)
+        if m:
+            out[season_from_folder(m.group(2))] = m.group(1)
+    return dict(sorted(out.items()))
+
+
+def find_file(z: zipfile.ZipFile, folder: str, part: str, level: str, suffix: str = "",
+              kind: str = "Regular Season") -> str | None:
+    """The one file in this season's folder named "... {kind} - {part} - {level} Offensive{suffix}.csv"."""
+    want = f"{kind} - {part} - {level} Offensive{suffix}.csv"
     hits = [n for n in z.namelist() if n.startswith(folder) and n.endswith(want)]
     if len(hits) > 1:
         raise ValueError(f"more than one file for {want!r} in {folder}: {hits}")
@@ -148,10 +161,10 @@ def team_ids() -> dict[str, int]:
 
 # --- NBA.com roster for matching -------------------------------------------------------------
 
-def nba_roster(season: str, sleep: float) -> pd.DataFrame:
-    """NBA.com players by team that season, with names: PLAYER_ID, PLAYER_NAME, TEAM_ID, GP, MIN, AST,
-    FGA, PTS. Cached in nba_player_team_names.parquet (one request to NBA.com's game log)."""
-    out_dir = os.path.join(RAW_ROOT, season, "regular")
+def nba_roster(season: str, sleep: float, playoffs: bool = False) -> pd.DataFrame:
+    """NBA.com players by team that season (or its playoffs), with names: PLAYER_ID, PLAYER_NAME, TEAM_ID,
+    GP, MIN, AST, FGA, PTS. Cached in nba_player_team_names.parquet (one request to NBA.com's game log)."""
+    out_dir = os.path.join(RAW_ROOT, season, "playoffs" if playoffs else "regular")
     path = os.path.join(out_dir, "nba_player_team_names.parquet")
     if os.path.exists(path):
         return pd.read_parquet(path)
@@ -160,7 +173,8 @@ def nba_roster(season: str, sleep: float) -> pd.DataFrame:
 
     def _call() -> pd.DataFrame:
         return leaguegamelog.LeagueGameLog(
-            season=season, season_type_all_star="Regular Season", player_or_team_abbreviation="P",
+            season=season, season_type_all_star="Playoffs" if playoffs else "Regular Season",
+            player_or_team_abbreviation="P",
         ).get_data_frames()[0]
 
     log = with_retries(_call, f"NBA player game log {season}", attempts=5)
@@ -348,20 +362,35 @@ def play_pcts(d: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
-def read_season(z: zipfile.ZipFile, season: str, folder: str, tids: dict, matcher: Matcher):
+def read_season(z: zipfile.ZipFile, season: str, folder: str, tids: dict, matcher: Matcher,
+                playoffs: bool = False):
+    """Playoff files differ: no two/three split or Score% and FTA/FGA (threes are worked out from eFG%,
+    which is given to 0.1 points), the two transition files' names are swapped ("(1)" holds the plays),
+    and the only team file is transition."""
+    kind = "Playoffs" if playoffs else "Regular Season"
     frames = []
     for part, code in PLAYER_PLAY_FILES.items():
-        path = find_file(z, folder, part, "Player")
+        swap = playoffs and part == "Transition"
+        path = find_file(z, folder, part, "Player", "(1)" if swap else "", kind)
         if path is None:
             continue
-        d = tidy_player(read_csv(z, path), PLAY_COLS, tids, matcher, season)
+        raw = read_csv(z, path)
+        d = tidy_player(raw, {k: v for k, v in PLAY_COLS.items() if k in raw.columns}, tids, matcher, season)
+        for c in PLAY_COLS.values():
+            if c not in d:
+                d[c] = float("nan")
+        if playoffs:
+            efg = pd.to_numeric(raw["eFG%"], errors="coerce")
+            d["FG3M"] = (2 * (efg / 100 * d["FGA"] - d["FGM"])).round().clip(lower=0)
+            d["FG2M"] = d["FGM"] - d["FG3M"]
         d.insert(4, "PLAY_TYPE", code)
         frames.append(add_play_counts(d))
     plays = play_pcts(combine_stints(pd.concat(frames, ignore_index=True), ["PLAY_TYPE"], PLAY_SUM))
 
     frames = []
     for part, split in ASSIST_FILES.items():
-        path = find_file(z, folder, part, "Player", "(1)" if part == "Transition" else "")
+        one = part == "Transition" and not playoffs   # transition assists: "(1)" in the regular season only
+        path = find_file(z, folder, part, "Player", "(1)" if one else "", kind)
         if path is None:
             continue
         d = tidy_player(read_csv(z, path), ASSIST_COLS, tids, matcher, season)
@@ -378,14 +407,14 @@ def read_season(z: zipfile.ZipFile, season: str, folder: str, tids: dict, matche
 
     frames = []
     for part, code in TEAM_FILES.items():
-        path = find_file(z, folder, part, "Team")
+        path = find_file(z, folder, part, "Team", "", kind)
         if path is None:
             continue
         raw = read_csv(z, path)
         d = pd.DataFrame({"SEASON": season, "TEAM_NAME": raw["Team"], "TEAM_ID": raw["Team"].map(tids).astype("int64"),
                           "PLAY_TYPE": code})
         for src, dst in PLAY_COLS.items():
-            d[dst] = pd.to_numeric(raw[src], errors="coerce")
+            d[dst] = pd.to_numeric(raw[src], errors="coerce") if src in raw.columns else float("nan")
         # 2006-07's team files are per-game averages, not totals: about 100 plays a team, not 8,000
         d["PER_GAME_SOURCE"] = bool(d["POSS"].median() < 500)
         if d["PER_GAME_SOURCE"].iloc[0]:
@@ -396,8 +425,8 @@ def read_season(z: zipfile.ZipFile, season: str, folder: str, tids: dict, matche
     return plays, assists, team
 
 
-def write(df: pd.DataFrame, season: str, name: str) -> str:
-    out_dir = os.path.join(RAW_ROOT, season, "regular")
+def write(df: pd.DataFrame, season: str, name: str, playoffs: bool = False) -> str:
+    out_dir = os.path.join(RAW_ROOT, season, "playoffs" if playoffs else "regular")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, name)
     df.to_parquet(path + ".tmp", index=False)
@@ -410,10 +439,12 @@ def main() -> int:
     ap.add_argument("--zip", required=True, help="path to the Synergy archive zip")
     ap.add_argument("--seasons", nargs="*", help="e.g. 2013-14 (default: all in the archive)")
     ap.add_argument("--sleep", type=float, default=1.5, help="seconds between NBA.com requests")
+    ap.add_argument("--playoffs", action="store_true", help="read the playoffs files (Synergy Playoff Scrapes)")
     args = ap.parse_args()
+    po = args.playoffs
 
     z = zipfile.ZipFile(args.zip)
-    seasons = archive_seasons(z)
+    seasons = archive_playoff_seasons(z) if po else archive_seasons(z)
     if args.seasons:
         missing = sorted(set(args.seasons) - set(seasons))
         if missing:
@@ -425,16 +456,18 @@ def main() -> int:
 
     report = json.load(open(REPORT_PATH)) if os.path.exists(REPORT_PATH) else {}
     for season, folder in seasons.items():
-        roster = nba_roster(season, args.sleep)
-        nba_preseason(season, args.sleep)
+        roster = nba_roster(season, args.sleep, po)
+        if not po:
+            nba_preseason(season, args.sleep)
         matcher = Matcher(season, roster, syn_alias, nba_alias, overrides)
-        plays, assists, team = read_season(z, season, folder, tids, matcher)
+        plays, assists, team = read_season(z, season, folder, tids, matcher, po)
         rows = pd.concat([plays[["SYNERGY_NAME", "TEAM_NAME", "MATCH", "PLAYER_NAME", "POSS"]],
                           assists[["SYNERGY_NAME", "TEAM_NAME", "MATCH", "PLAYER_NAME", "POSS"]]])
         pairs = rows.groupby(["SYNERGY_NAME", "TEAM_NAME", "MATCH"], as_index=False).agg(
             PLAYER_NAME=("PLAYER_NAME", "first"), POSS=("POSS", "max"))
 
-        # Keep only players NBA.com lists on that team in the regular season. The rest are a few plays
+        # Keep only players NBA.com lists on that team in the regular season (the playoffs, for playoff
+        # files). The rest are a few plays
         # a season, mostly before 2009-10: about half are players who appeared only in that team's
         # preseason (Jason Collier, 2005-06), the rest plays Synergy put on the wrong player.
         on_team = set(zip(roster["PLAYER_ID"].astype("int64"), roster["TEAM_ID"].astype("int64")))
@@ -457,13 +490,13 @@ def main() -> int:
 
         for df, name in [(plays, "synergy_playtypes.parquet"), (assists, "synergy_assists.parquet"),
                          (team, "synergy_playtypes_team.parquet")]:
-            write(df, season, name)
-        if season in PARTIAL_SEASONS:
+            write(df, season, name, po)
+        if season in PARTIAL_SEASONS and not po:
             cov = coverage(season, team, args.sleep)
             write(cov, season, "synergy_coverage.parquet")
             print(f"[OK] {season}: Synergy covers {cov.MIN_COVERED.sum() / cov.MIN.sum():.1%} of minutes "
                   f"(games through {PARTIAL_SEASONS[season]})")
-        report[season] = {
+        report[f"{season} playoffs" if po else season] = {
             "dropped_rows": int(len(drop_list)), "dropped_plays": int(drop_list.PLAYS.sum()),
             "dropped": drop_list.to_dict("records"),
             "player_team_rows": int(len(pairs)),
@@ -473,9 +506,10 @@ def main() -> int:
             "other_team": pairs.loc[pairs.MATCH == "name_other_team",
                                     ["SYNERGY_NAME", "TEAM_NAME", "PLAYER_NAME"]].to_dict("records"),
         }
-        print(f"[OK] {season}: {len(plays)} play-type rows, {len(assists)} assist rows, {len(team)} team rows; "
-              f"matches {report[season]['by_match']}; dropped {len(drop_list)} player-team rows "
-              f"({int(drop_list.PLAYS.sum())} plays) not on NBA.com's regular-season roster")
+        rk = f"{season} playoffs" if po else season
+        print(f"[OK] {rk}: {len(plays)} play-type rows, {len(assists)} assist rows, {len(team)} team rows; "
+              f"matches {report[rk]['by_match']}; dropped {len(drop_list)} player-team rows "
+              f"({int(drop_list.PLAYS.sum())} plays) not on NBA.com's roster")
     os.makedirs(os.path.dirname(REPORT_PATH), exist_ok=True)
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1, ensure_ascii=False)
