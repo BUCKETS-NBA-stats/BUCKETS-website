@@ -87,9 +87,12 @@ def write_regular_rates(season: str, df: pd.DataFrame, pt3a: pd.DataFrame, agg3a
     out["LG_AVG_PPPA"] = agg3a["LG_AVG_PPPA"]
     out["TR_PPP_RATIO"] = tr_agg["TR_PPP_RATIO"]
     out["CN_PPP_RATIO"] = agg3a["CN_PPP_RATIO"]
-    tot = p3["total_playmaking_plays"].where(p3["total_playmaking_plays"] > 0)
+    # shares of his completed passes (the playoffs split his playoff completed passes the same way)
+    comp = {k: (p3[f"est_{k}_pm_plays"] - p3[f"{k}_playmaking_tovs"].fillna(0.0)).clip(lower=0.0) for k in ("ob", "tr", "cn")}
+    tot = (comp["ob"] + comp["tr"] + comp["cn"])
+    tot = tot.where(tot > 0)
     for c, k in (("onball", "ob"), ("transition", "tr"), ("connective", "cn")):
-        out[f"share_{c}"] = out["PLAYER_ID"].map(p3[f"est_{k}_pm_plays"] / tot)
+        out[f"share_{c}"] = out["PLAYER_ID"].map(comp[k] / tot)
     out["SQ_LEAGUE"] = shot_q[1] if shot_q is not None else np.nan
     path = rates_path(season)
     tmp = path + ".tmp"
@@ -554,6 +557,21 @@ def ast_pts_within_dribble(df_stg: pd.DataFrame, cfg: dict) -> pd.Series:
     return (pct * ratio).clip(upper=1.0)
 
 
+def bad_pass_evidence(df_stg: pd.DataFrame) -> pd.DataFrame:
+    """
+    His bad passes in his play types, by PLAYER_ID: ob = in his isolations, pick-and-rolls and post-ups;
+    all = in his half-court play types other than Misc (Misc possessions are unclassified, so their bad
+    passes are split like the rest). A play type's bad passes are its turnovers less the non-pass turnovers
+    split_hc_scoring_tovs spreads into it (the scoring side's estimate).
+    """
+    slugs = [p["slug"] for p in PLAYTYPES if p["slug"] != "misc"]
+    bad = pd.DataFrame({s: (df_stg[f"nba_pt_{s}__TOV"].fillna(0.0) - df_stg[f"hc_scoring_tovs__{s}"]).clip(lower=0.0)
+                        for s in slugs}, index=df_stg.index)
+    out = pd.DataFrame({"ob": bad[["iso", "prballhandler", "postup"]].sum(axis=1).to_numpy(),
+                        "all": bad.sum(axis=1).to_numpy()}, index=df_stg["PLAYER_ID"].astype("int64").to_numpy())
+    return out[~out.index.duplicated()]
+
+
 def phase3a_passing(
     df_stg: pd.DataFrame,
     pt1a: dict[str, pd.DataFrame],
@@ -689,16 +707,20 @@ def phase3a_passing(
     tpm.index = tpm.index.astype("int64")
     tr_t, hc_t = base["tr_playmaking_tovs"].copy(), base["hc_playmaking_tovs"].copy()
     tr_t.index, hc_t.index = tr_t.index.astype("int64"), hc_t.index.astype("int64")
+    fouled = base["ft_assist"].copy()
+    fouled.index = fouled.index.astype("int64")
+    ob_bad = bad_pass_evidence(df_stg)
     if rs is not None:
         shares = rs[["share_onball", "share_transition", "share_connective"]].dropna()
         shares.columns = psplit.CATS
         shares.index = shares.index.astype("int64")
         if psplit.counted(cfg["SEASON"], "playoffs") is not None:
-            sp = psplit.split(cfg["SEASON"], "playoffs", st_idx, tpm, tr_t, hc_t, rs_shares=shares)
+            sp = psplit.split(cfg["SEASON"], "playoffs", st_idx, tpm, tr_t, hc_t, rs_shares=shares,
+                              fouled=fouled, bad_evidence=ob_bad)
         else:
-            sp = psplit.split_from_shares(tpm, shares, tr_t, hc_t)
+            sp = psplit.split_from_shares(tpm, shares, tr_t, hc_t, bad_evidence=ob_bad)
     else:
-        sp = psplit.split(cfg["SEASON"], "regular", st_idx, tpm, tr_t, hc_t)
+        sp = psplit.split(cfg["SEASON"], "regular", st_idx, tpm, tr_t, hc_t, fouled=fouled, bad_evidence=ob_bad)
     sp.index = base.index
     base["est_ob_pm_plays"] = sp["ob_plays"]
     base["est_cn_pm_plays"] = sp["cn_plays"]
@@ -774,33 +796,38 @@ def phase3b_passing(
     """
     Phase 3b: points on each kind of passing play, from his one quality (padded PPPA).
 
-    His passing plays are split three ways in Phase 3a (passing_split.py). A transition pass is worth
-    TR_PPP_RATIO half-court passes and a connective pass CN_PPP_RATIO on-ball passes, so his points
-    per on-ball-equivalent play:
-        denom              = ob + cn * CN_PPP_RATIO + tr * TR_PPP_RATIO   (plays incl. bad passes)
-        est_actual_hc_pppa = playmaking_pts / denom
-        est_ob_pm_pts      = ob * est_actual_hc_pppa
-        est_cn_pm_pts      = cn * est_actual_hc_pppa * CN_PPP_RATIO
-        est_tr_pm_pts      = tr * est_actual_hc_pppa * TR_PPP_RATIO
-        hc_padded_pppa     = pppa_padded * playmaking_plays_ex_tov / denom   (on-ball passing)
-        cn_padded_pppa     = hc_padded_pppa * CN_PPP_RATIO
-        tr_padded_pppa     = hc_padded_pppa * TR_PPP_RATIO
+    His passing plays are split three ways in Phase 3a (passing_split.py), each with its bad passes. A
+    completed transition pass is worth TR_PPP_RATIO completed on-ball passes and a completed connective
+    pass CN_PPP_RATIO, so with completed passes ob_c, cn_c, tr_c (plays less bad passes) his points per
+    completed on-ball pass are:
+        denom              = ob_c + cn_c * CN_PPP_RATIO + tr_c * TR_PPP_RATIO
+        est_actual_hc_pppa = playmaking_pts / denom                       (per completed on-ball pass)
+        est_ob_pm_pts      = ob_c * est_actual_hc_pppa
+        est_cn_pm_pts      = cn_c * est_actual_hc_pppa * CN_PPP_RATIO
+        est_tr_pm_pts      = tr_c * est_actual_hc_pppa * TR_PPP_RATIO
+    The three add up to his points whatever his mix or his bad passes in each. The padded points
+    (pppa_padded * completed passes) are split the same way; the padded rates downstream use are per
+    passing play including bad passes (worth nothing), e.g. hc_padded_pppa = padded on-ball points / ob.
     est_hc_pm_plays_final / est_hc_pm_pts are on-ball + connective (the half court).
     """
     df = pt3a.copy()
     ob, cn, tr = df["est_ob_pm_plays"], df["est_cn_pm_plays"], df["est_tr_pm_plays"]
+    ob_c = (ob - df["ob_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
+    cn_c = (cn - df["cn_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
+    tr_c = (tr - df["tr_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
     df["est_tr_pm_plays_final"] = tr
     df["est_hc_pm_plays_final"] = ob + cn
-    denom = ob + cn * cn_ppp_ratio + tr * tr_ppp_ratio
+    denom = ob_c + cn_c * cn_ppp_ratio + tr_c * tr_ppp_ratio
     df["est_actual_hc_pppa"] = (df["playmaking_pts"] / denom).where(denom > 0, 0.0)
     df["est_actual_tr_pppa"] = df["est_actual_hc_pppa"] * tr_ppp_ratio
-    df["est_ob_pm_pts"] = ob * df["est_actual_hc_pppa"]
-    df["est_cn_pm_pts"] = cn * df["est_actual_hc_pppa"] * cn_ppp_ratio
-    df["est_tr_pm_pts"] = tr * df["est_actual_tr_pppa"]
+    df["est_ob_pm_pts"] = ob_c * df["est_actual_hc_pppa"]
+    df["est_cn_pm_pts"] = cn_c * df["est_actual_hc_pppa"] * cn_ppp_ratio
+    df["est_tr_pm_pts"] = tr_c * df["est_actual_tr_pppa"]
     df["est_hc_pm_pts"] = df["est_ob_pm_pts"] + df["est_cn_pm_pts"]
-    df["hc_padded_pppa"] = (df["pppa_padded"] * df["playmaking_plays_ex_tov"] / denom).where(denom > 0, 0.0)
-    df["cn_padded_pppa"] = df["hc_padded_pppa"] * cn_ppp_ratio
-    df["tr_padded_pppa"] = df["hc_padded_pppa"] * tr_ppp_ratio
+    x_pad = (df["pppa_padded"] * df["playmaking_plays_ex_tov"] / denom).where(denom > 0, 0.0)
+    df["hc_padded_pppa"] = (ob_c * x_pad / ob).where(ob > 0, x_pad)
+    df["cn_padded_pppa"] = (cn_c * x_pad * cn_ppp_ratio / cn).where(cn > 0, x_pad * cn_ppp_ratio)
+    df["tr_padded_pppa"] = (tr_c * x_pad * tr_ppp_ratio / tr).where(tr > 0, x_pad * tr_ppp_ratio)
     return df
 
 

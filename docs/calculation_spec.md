@@ -64,9 +64,12 @@ Season-specific values sourced from Cleaning the Glass. The numbers below are 20
 
 | Name | Value | Used in |
 |------|-------|---------|
-| ONBALL_SHOT_TO_PA | 0.958 | Synergy's shots after his passes out of isolation, pick-and-roll and post-ups count every shot; potential assists only those within one dribble |
+| ONBALL_SHOT_TO_PA | 0.883 | Synergy's shots after his passes out of isolation, pick-and-roll and post-ups count every shot; potential assists only those within one dribble (the chance count's on-ball factor, config/early_passing_model.json) |
+| Split basis | completed passes | Shares are of his completed passes; fouled passes split like shots after passes. Bad passes are added after: transition from NBA.com; half court split on-ball / connective by his play-type turnovers less their non-pass share (`build_season.bad_pass_evidence`; isolation, pick-and-roll and post-up over his half-court play types other than Misc), padded toward his expected share |
+| BAD_PASS_SPLIT_PADDING | 25 | His play-type bad-pass evidence padded toward his expected on-ball share: completed on-ball passes × q ÷ (that + completed connective passes), q = the league's on-ball over connective bad passes per completed pass (2.4–5.7 by season), set so the league's expected share matches its evidence. Lightest padding within one standard error of the best (35) at predicting next season's split, 2005-06 to 2025-26 |
 | SYNERGY_LAST_SEASON | 2023-24 | Last season with Synergy's counts (to March 20, 2024) |
-| Stretch | on-ball 1.33, transition 1.32, connective 1.11 | Predicted shares stretched around the league share so their spread matches the real split (fitted on 2020-21 to 2022-23, players with 300+ passing plays) |
+| Stretch | on-ball 1.35, transition 1.40, connective 1.34 | Predicted shares of completed passes stretched around the league share on the log-odds scale so their spread matches the real split (fitted on 2020-21 to 2022-23, players with 300+ completed passes) |
+| Floor | 0.07 | Each raw predicted share held within [0.07, 0.93] before the log-odds stretch: the lightest floor within one standard error of the best held-out share miss |
 
 ### On-ball volume part
 
@@ -336,11 +339,11 @@ The most complex phase. Computes playmaking value, splits it three ways (on-ball
 
 How his passing plays split:
 - **Seasons with Synergy (to SYNERGY_LAST_SEASON):** Synergy's counts. On-ball = shots after his passes out of isolation, pick-and-roll and post-ups (Synergy "with passes" less his own scoring) × ONBALL_SHOT_TO_PA, plus his bad passes there. Transition = his transition assists ÷ the league's make rate on transition shots. Connective = the rest. In 2023-24 Synergy stops on March 20: his split is Synergy's share for the part of his games it covers and the prediction for the rest.
-- **Other seasons:** three separate linear predictions (on-ball, transition, connective plays) from his play types, assists, rebounds, steals, fast-break assists in the play-by-play, position and NBA.com tracking (dribbles, front-court touches, passes, elbow touches, elbow and paint passes), each clamped at 0. Each share of his total is stretched around the league share (Stretch) and the three are scaled to add up to his total.
+- **Other seasons:** three separate linear predictions (on-ball, transition, connective plays) from his play types, assists, rebounds, steals, fast-break assists in the play-by-play, position and NBA.com tracking (dribbles, front-court touches, passes, elbow touches, elbow and paint passes), each clamped at 0. Each share is held within [Floor, 1 − Floor], stretched around the league share on the log-odds scale (Stretch), and the three are scaled to add up to his completed passes.
 - **Playoffs:** his regular-season shares (the league's where he has none).
 - Transition plays are never fewer than his transition bad passes; his other bad passes split between on-ball and connective in proportion to those plays (Synergy's on-ball bad passes where it counts them).
 
-**Quality by kind:** one padded PPPA per passer. A transition pass is worth TR_PPP_RATIO half-court passes, and a connective pass CN_PPP_RATIO on-ball passes: league points per possession on catch plays not set up by an on-ball pass over points per possession after an on-ball pass (Synergy, each season it covers; CN_PPP_RATIO_DEFAULT after).
+**Quality by kind:** one padded PPPA per passer. A completed transition pass is worth TR_PPP_RATIO completed half-court passes, and a completed connective pass CN_PPP_RATIO completed on-ball passes (bad passes are set apart first, in each kind): league points per possession on catch plays not set up by an on-ball pass over points per possession after an on-ball pass (Synergy, each season it covers; CN_PPP_RATIO_DEFAULT after).
 
 **Shot-quality estimate (from XFG_FIRST_SEASON on; `scripts/calculate/shot_quality.py`).** Padded PPPA pulls a passer's actual PPPA toward his own shot-quality estimate instead of the league average. The estimate is the expected points per attempt of the shots his passes created, from NBA.com's xFG on the shots he assisted:
 
@@ -400,11 +403,11 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | Total playmaking plays | `Playmaking Plays ex TOV + Playmaking TOVs` | | 3a |
 | est on-ball / connective / transition passing plays | Passing split (above); add up to Total playmaking plays | | 3a |
 | on-ball / connective bad passes | Passing split (above); add up to HC Playmaking TOVs | | 3a |
-| denom | `on-ball + connective * CN_PPP_RATIO + transition * TR_PPP_RATIO` (plays) | His passing plays in on-ball-pass units | 3b |
-| Est. Actual HC PPPA | `Playmaking Pts / denom` | Actual points per on-ball passing play | 3b |
-| Est. on-ball / connective / transition passing points | `plays * Est. Actual HC PPPA * (1, CN_PPP_RATIO, TR_PPP_RATIO)` | | 3b |
-| HC padded PPPA | `PPPA (padded) * Playmaking Plays ex TOV / denom` | Stabilized points per on-ball passing play. The denominator includes bad passes, so they count as plays worth nothing | 3b |
-| CN / TR padded PPPA | `HC padded PPPA * CN_PPP_RATIO`, `HC padded PPPA * TR_PPP_RATIO` | Connective (below) and transition (Phase 4) | 3b |
+| completed on-ball / connective / transition passes | `plays - bad passes` in each (transition bad passes: Phase 2) | | 3b |
+| denom | `completed on-ball + completed connective * CN_PPP_RATIO + completed transition * TR_PPP_RATIO` | His completed passes in on-ball-pass units: the ratios compare completed passes, so a context where he throws more bad passes doesn't get more points per completed pass | 3b |
+| Est. Actual HC PPPA | `Playmaking Pts / denom` | Actual points per completed on-ball pass | 3b |
+| Est. on-ball / connective / transition passing points | `completed passes * Est. Actual HC PPPA * (1, CN_PPP_RATIO, TR_PPP_RATIO)` | Add up to Playmaking Pts | 3b |
+| HC / CN / TR padded PPPA | `PPPA (padded) * Playmaking Plays ex TOV / denom * (1, CN_PPP_RATIO, TR_PPP_RATIO) * completed passes / plays` in each | Stabilized points per passing play in each kind, bad passes counted as plays worth nothing; add up (× plays) to his padded points | 3b |
 | ↓ | **OB_AVG_PPP, OB_TOV_RATE and OB_NET_PPP computed here (Computed parameters)** | | |
 | xTOV | `est on-ball passing plays * OB_TOV_RATE` | Expected turnovers | 3b |
 | On-ball padding adjustment | `est on-ball passing plays * SUM(HC padded PPPA * est on-ball passing plays - Est. on-ball passing points) / SUM(est on-ball passing plays)` | The league's net gain from padding, per on-ball passing play. We pull each passer toward the target, and the pulls don't cancel: passers with few passes, pulled most, are mostly below the target | 3b |

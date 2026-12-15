@@ -5,49 +5,50 @@
     "2022-23"
   ],
   "fit_min_plays": 50,
-  "onball_shot_to_pa": 0.958,
+  "onball_shot_to_pa": 0.8831,
   "coefs": {
     "onball": {
-      "const": -4.098113,
-      "pt Isolation": 0.260614,
-      "pt PRBallHandler": 0.29591,
-      "pt Postup": 0.263047,
-      "total": 0.1193,
-      "assists": 0.286979,
-      "dribbles": 0.008153,
-      "front-court touches": -0.018712,
-      "passes made": -0.022018
+      "const": -3.990535,
+      "pt Isolation": 0.236211,
+      "pt PRBallHandler": 0.27222,
+      "pt Postup": 0.2475,
+      "total": 0.211052,
+      "assists": 0.14924,
+      "dribbles": 0.006519,
+      "front-court touches": -0.01969,
+      "passes made": -0.020069
     },
     "transition": {
-      "const": 0.499479,
-      "fast-break assists": 2.122239,
-      "pt Transition": 0.010154,
-      "pt Transition TOV": 0.768716,
-      "total": 0.045161,
-      "DREB": -0.028895,
-      "STL": 0.018153,
-      "passes made": -0.000507
+      "const": 0.676714,
+      "fast-break assists": 2.209571,
+      "pt Transition": 0.019408,
+      "pt Transition TOV": 0.32942,
+      "total": 0.047844,
+      "DREB": -0.026447,
+      "STL": 0.00935,
+      "passes made": -0.000439
     },
     "connective": {
-      "const": 26.296265,
-      "total": 0.504114,
-      "pt Spotup": 0.121597,
-      "pt OffScreen": -0.167965,
-      "pt Handoff": 0.258212,
-      "pt Cut": 0.257754,
-      "pt PRRollman": 0.000573,
-      "position": -6.650884,
-      "elbow touches": -0.188768,
-      "elbow-touch passes": 0.55051,
-      "paint-touch passes": 0.174682,
-      "front-court touches": -0.044078,
-      "dribbles": -0.017407,
-      "passes made": 0.048846
+      "const": 26.160593,
+      "total": 0.460296,
+      "pt Spotup": 0.097179,
+      "pt OffScreen": -0.171498,
+      "pt Handoff": 0.189035,
+      "pt Cut": 0.219514,
+      "pt PRRollman": -0.037684,
+      "position": -6.572613,
+      "elbow touches": -0.139948,
+      "elbow-touch passes": 0.457146,
+      "paint-touch passes": 0.162581,
+      "front-court touches": -0.032731,
+      "dribbles": -0.015414,
+      "passes made": 0.043585
     }
   },
   "stretch": {
-    "onball": 1.3308,
-    "transition": 1.3189,
-    "connective": 1.1074
-  }
+    "onball": 1.3451,
+    "transition": 1.3968,
+    "connective": 1.3428
+  },
+  "floor": 0.07
 }

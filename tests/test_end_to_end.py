@@ -853,8 +853,9 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
     # few plays (Elfrid Payton 2024-25: -64 on 1.07 Off-ball: Space plays a game)
     # On-ball includes the on-ball volume charge, spread over his on-ball plays. Since connective passing
     # left on-ball plays, players who rarely have the ball have few, so it runs lower (Taurean Prince
-    # 2024-25: -71 on 1.0 on-ball plays a game)
-    lo = -100 if cat == "On-ball" else -70
+    # 2024-25: -71 on 1.0 on-ball plays a game). Transition: bad passes there are counted, and a few on 1-2
+    # plays a game swing it too (Jordan Goodwin 2024-25: -72 on 1.3 transition plays a game, 38 in all)
+    lo = -100 if cat == "On-ball" else -80 if cat == "Transition" else -70
     bad_lo = v[v < lo]
     bad_hi = v[v > 70]
     ok = len(bad_lo) == 0 and len(bad_hi) == 0

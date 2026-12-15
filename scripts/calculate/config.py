@@ -185,6 +185,10 @@ TRACKING_FIRST_SEASON = "2013-14"
 # Earlier seasons treat them as a minimum: the chance count works from assists, the three-way split predicts
 # the half-court part, and the one-dribble share model drops its on-ball input.
 SYNERGY_ONBALL_FIRST_SEASON = "2009-10"
+# His on-ball share of his half-court bad passes is padded toward his expected share by this many of his
+# play-type bad passes (passing_split._with_bad_passes): the lightest padding within one standard error of
+# the best at predicting next season's split, 2005-06 to 2025-26 (best 35).
+BAD_PASS_SPLIT_PADDING = 25
 
 FILL_SYNERGY = {
     **{f"{y}-{str(y + 1)[2:]}": "full" for y in range(2005, 2023)},
