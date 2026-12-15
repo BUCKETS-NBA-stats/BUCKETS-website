@@ -592,7 +592,7 @@ Scoring and Playmaking together cover all six category PCs (On-ball + Partner + 
 | Transition Scoring | Transition PTS | `tr_sc_pc` (Phase 4) | Transition scoring plays |
 | Transition Playmaking | `tr_pm_pts` (Phase 4) | `tr_pm_pc` (Phase 4) | Transition playmaking plays |
 
-rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays.
+rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays. Off-ball Scoring is Off-ball less Off-ball: Connect (Partner + Space + Crash: `pt_`, `sp_` and `cr_` PC, plays and rPC summed), with PC, rPC and Plays in /g, /36 and /75, rORTG and creation usage; On-ball Scoring + Off-ball Scoring + Transition Scoring = Scoring.
 
 **Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 

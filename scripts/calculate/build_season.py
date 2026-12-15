@@ -1615,20 +1615,25 @@ def phase6_assemble(
     for rate, divisor in _ob_rates:
         cols[f"On-ball Playmaking rPC/{rate}"] = (ob_pm_pab / divisor).where(has_ob)
 
-    # Scoring and playmaking parts of On-ball and Transition: PC, rPC (Transition; On-ball's are above),
-    # rORTG and creation usage. Each part's plays: On-ball scoring = his on-ball play types, playmaking =
-    # his on-ball passing plays; Transition the same split from Phase 4.
+    # Scoring and playmaking parts of On-ball and Transition, and Off-ball's scoring part: PC, rPC
+    # (On-ball's are above), rORTG and creation usage. Each part's plays: On-ball scoring = his on-ball play
+    # types, playmaking = his on-ball passing plays; Transition the same split from Phase 4; Off-ball
+    # Scoring = Partner + Space + Crash (Off-ball less Off-ball: Connect, which is all passing).
+    has_offsc = has_pt | has_sp | has_cr
     parts = [
         ("On-ball Scoring",       ob_pts.reindex(base.index).fillna(0.0), ob_sc_plays,
          ob_sc_pab, has_ob),
         ("On-ball Playmaking",    base["est_ob_pm_pts"], base["est_ob_pm_plays"], ob_pm_pab, has_ob),
         ("Transition Scoring",    base["tr_pts"], base["tr_scoring_plays"], base["tr_sc_pc"], has_tr),
         ("Transition Playmaking", base["tr_pm_pts"], base["tr_pm_plays"], base["tr_pm_pc"], has_tr),
+        ("Off-ball Scoring",      base["pt_prf"] + base["sp_prf"] + base["cr_prf"],
+         base["pt_plays"] + base["sp_plays"] + base["cr_plays"],
+         base["pt_pc"] + base["sp_pc"] + base["cr_pc"], has_offsc),
     ]
     for label, prf, plays, pc, mask in parts:
         for rate, divisor in _ob_rates:
             cols[f"{label} PC/{rate}"] = (prf / divisor).where(mask)
-        if label.startswith("Transition"):
+        if not label.startswith("On-ball"):
             for rate, divisor in _ob_rates:
                 cols[f"{label} rPC/{rate}"] = (pc / divisor).where(mask)
         cols[f"{label} rORTG"] = (
@@ -1636,7 +1641,7 @@ def phase6_assemble(
             .where(plays >= MIN_PLAYS_RORTG).where(mask)
         )
         cols[f"{label} creation usage"] = (plays / poss.clip(lower=1e-9)).where(mask)
-        if label.endswith("Playmaking"):
+        if label.endswith("Playmaking") or label == "Off-ball Scoring":
             for rate, divisor in _ob_rates:
                 cols[f"{label} Plays/{rate}"] = (plays / divisor).where(mask)
 

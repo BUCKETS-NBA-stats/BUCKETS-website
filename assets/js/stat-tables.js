@@ -441,8 +441,35 @@
 		}) };
 	}
 
+	// Off-ball scoring: Space, Crash and Partner, i.e. Off-ball less Connect (connective passing). Reads the
+	// "Off-ball Scoring ..." columns once the pipeline writes them (and then gets their colour scale);
+	// until then it works them out from Off-ball and Off-ball: Connect, uncoloured.
+	var OFF_SC = 'Off-ball Scoring', MIN_PLAYS_RORTG = 10;
+	function offballScoring() {
+		function less(stat) {
+			return function (r, s) {
+				var own = OFF_SC + stat(s);
+				if (own in r) return num(r, own);
+				var a = num(r, 'Off-ball' + stat(s)), b = num(r, 'Off-ball: Connect' + stat(s));
+				return a === null ? null : a - (b || 0);
+			};
+		}
+		var rpc = less(per(' rPC')), plays = less(per(' Plays'));
+		return [
+			col('rpc', per('rPC'), TIP.rpc, per(OFF_SC + ' rPC'), { value: rpc }),
+			col('pc', per('PC'), TIP.pc, per(OFF_SC + ' PC'), { value: less(per(' PC')) }),
+			col('pct', 'cUSG%', TIP.cusg, OFF_SC + ' creation usage',
+				{ value: less(function () { return ' creation usage'; }) }),
+			col('rortg', 'rORTG', TIP.rortg, OFF_SC + ' rORTG', { value: function (r) {
+				if ((OFF_SC + ' rORTG') in r) return num(r, OFF_SC + ' rORTG');
+				var v = rpc(r, '/75'), n = plays(r, '/75');
+				var total = n === null ? 0 : n * num(r, 'Possessions') / 75;
+				return v === null || !n || total < MIN_PLAYS_RORTG ? null : 100 * v / n;
+			} })
+		];
+	}
+
 	var offball = four('Off-ball');
-	var NONE = [null, null, null, null];
 
 	// groups: header over each run of columns; the column headers come from the first row's cells.
 	// noGroupRow: leave out the row of group headers (the groups still get their dividing lines).
@@ -453,7 +480,8 @@
 				{ label: 'Overall', cells: four('Total').concat(four('Scoring'), four('Playmaking')) },
 				{ label: 'On-ball', title: TIP.onball,
 				  cells: four('On-ball').concat(four('On-ball Scoring'), four('On-ball Playmaking')) },
-				{ label: 'Off-ball', title: TIP.offball, cells: offball.concat(offball, NONE) },
+				{ label: 'Off-ball', title: TIP.offball,
+				  cells: offball.concat(offballScoring(), four('Off-ball: Connect')) },
 				{ label: 'Transition', title: TIP.transition,
 				  cells: four('Transition').concat(four('Transition Scoring'), four('Transition Playmaking')) }
 			]
@@ -469,7 +497,7 @@
 			]
 		},
 		offball: {
-			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 4 }],
+			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 5 }],
 			rows: [
 				['Off-ball overall', 'Off-ball', TIP.offball],
 				['Space', 'Off-ball: Space', TIP.space],
@@ -477,8 +505,11 @@
 				['Partner', 'Off-ball: Partner', TIP.partner],
 				['Connect', 'Off-ball: Connect', TIP.connect]
 			].map(function (c) {
+				// Assists only on Off-ball overall and Connect (Space, Crash and Partner are scoring plays)
+				var ast = C.ast(c[1]);
+				if (c[1] !== 'Off-ball' && c[1] !== 'Off-ball: Connect') ast = $.extend({}, ast, { value: function () { return null; } });
 				return { label: c[0], title: c[2], cells: four(c[1]).concat(
-					C.pts(c[1]), C.tov(c[1]), C.plays(c[1]), ts(c[1])) };
+					C.pts(c[1]), ast, C.tov(c[1]), C.plays(c[1]), ts(c[1])) };
 			})
 		},
 		transition: {

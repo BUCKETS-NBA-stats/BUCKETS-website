@@ -58,7 +58,7 @@ def slug_of(key: str) -> str:
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
-N_COLS         = 336
+N_COLS         = 347
 N_CHART_COLS   = 181
 
 HAS_DATA_COLS = [
