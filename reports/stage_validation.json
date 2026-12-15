@@ -1,9 +1,9 @@
 {
-  "checked_at_utc": "2026-12-14T21:18:27.438556+00:00",
+  "checked_at_utc": "2026-12-15T09:02:06.197601+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
-  "rows": 495,
+  "rows": 498,
   "cols": 593,
   "ok": true,
   "problems": []
