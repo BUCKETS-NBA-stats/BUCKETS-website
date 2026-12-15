@@ -1,8 +1,8 @@
 {
-  "generated_at_utc": "2026-12-14T21:18:26.193462+00:00",
-  "season": "2026-27",
+  "generated_at_utc": "2026-12-15T01:26:57.902906+00:00",
+  "season": "2012-13",
   "season_type": "Regular Season",
-  "staging_path": "assets/data/staging/2026-27__regular.parquet",
+  "staging_path": "assets/data/staging/2012-13__regular.parquet",
   "sources": [
     {
       "source_prefix": "nba_pass__",
@@ -22,35 +22,11 @@
     },
     {
       "source_prefix": "nba_trk__",
-      "missing_player_ids": [
-        203486,
-        1631127,
-        1641723,
-        1641736,
-        1641759,
-        1642873,
-        1642911,
-        1643022,
-        1643265,
-        1643576,
-        1643640
-      ],
+      "missing_player_ids": [],
       "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [
-        203486,
-        1631127,
-        1641723,
-        1641736,
-        1641759,
-        1642873,
-        1642911,
-        1643022,
-        1643265,
-        1643576,
-        1643640
-      ],
+      "not_found_in_prev_player_ids": [],
       "carried_forward_count": 0,
-      "missing_count": 11
+      "missing_count": 0
     },
     {
       "source_prefix": "pbp__",

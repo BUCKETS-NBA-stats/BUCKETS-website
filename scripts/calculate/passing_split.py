@@ -19,6 +19,14 @@ didn't change in 2024-25), clamped at 0; each prediction's share of the three is
 league's so the shares vary as much as Synergy's real ones, then rescaled. Coefficients and stretch
 factors: config/passing_split_model.json (scripts/analysis/fit_passing_split.py).
 
+Synergy's counts are put on the box score's footing: his on-ball counts x his box-score shots / Synergy's
+(games the archive missed, 2005-06 to 2009-10), his transition assists x his box-score assists / Synergy's
+(Synergy kept its own assist count before 2010-11).
+
+Before SYNERGY_ONBALL_FIRST_SEASON Synergy's on-ball pass files count far fewer passes (config.py). There,
+transition is counted as above; the half court is split by the predictions (on-ball over on-ball plus
+connective), with his on-ball plays and bad passes never below Synergy's counts.
+
 2023-24: Synergy's files stop on March 20, 2024. Each share = f x counted share + (1 - f) x predicted
 share, f = his games in Synergy's files / his games.
 
@@ -38,14 +46,20 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from scripts.calculate.config import SYNERGY_ONBALL_FIRST_SEASON  # noqa: E402
+
 MODEL_PATH = os.path.join(REPO_ROOT, "config", "passing_split_model.json")
+PLAY_TYPES = ["Isolation", "PRBallHandler", "PRRollman", "Postup", "Spotup", "Handoff", "Cut", "OffScreen",
+              "OffRebound", "Misc", "Transition"]
 CATS = ["onball", "transition", "connective"]
 ONBALL = ["Isolation", "PRBallHandler", "Postup"]
 OFFBALL_PT = ["Spotup", "OffScreen", "Handoff", "Cut", "PRRollman"]
 SYNERGY_LAST_SEASON = "2023-24"
 # Synergy's counted shots after his on-ball passes, put on the potential-assist basis (shots within one
-# dribble): fitted with the chance count (docs/playmaking_methodology.md).
-ONBALL_SHOT_TO_PA = 0.958
+# dribble, at the 2017-18 to 2023-24 camera level): the chance count's on-ball factor, fitted on 2013-14 to
+# 2016-17 (scripts/analysis/fit_early_passing.py, config/early_passing_model.json).
+with open(os.path.join(REPO_ROOT, "config", "early_passing_model.json"), encoding="utf-8") as _fh:
+    ONBALL_SHOT_TO_PA = json.load(_fh)["ONBALL_FACTOR"]
 
 
 def _raw(season, slug="regular"):
@@ -61,8 +75,9 @@ def _ids(s: pd.Series) -> pd.Series:
 # ── Counted (Synergy) ─────────────────────────────────────────────────────────
 
 def counted(season: str, slug: str = "regular") -> pd.DataFrame | None:
-    """Synergy's counts by PLAYER_ID: ob_fga, ob_tov, tr_ast, games; and the league transition make
-    rate as attribute tr_make. None when the season has no Synergy files."""
+    """Synergy's counts by PLAYER_ID: ob_fga, ob_tov, tr_ast, games, all_ast (its assists), fga (its shots
+    in the 11 play types); and the league transition make rate as attribute tr_make. None when the season
+    has no Synergy files."""
     if slug != "regular" or season > SYNERGY_LAST_SEASON:
         return None
     pp = os.path.join(_raw(season), "synergy_playtypes.parquet")
@@ -80,9 +95,13 @@ def counted(season: str, slug: str = "regular") -> pd.DataFrame | None:
     games = sy.groupby(["PLAYER_ID", "TEAM_ID"])["GP"].max().groupby("PLAYER_ID").sum() if "TEAM_ID" in sy else \
         sy.groupby("PLAYER_ID")["GP"].max()
     a = pd.read_parquet(ap)
-    a = a[(a["SPLIT"] == "Transition") & a["PLAYER_ID"].notna()]
-    tr_ast = a.groupby(a["PLAYER_ID"].astype("int64"))["AST"].sum()
+    a = a[a["PLAYER_ID"].notna()]
+    by = a.groupby([a["PLAYER_ID"].astype("int64"), "SPLIT"])["AST"].sum().unstack(fill_value=0)
+    tr_ast = by["Transition"] if "Transition" in by else pd.Series(0.0, index=by.index)
+    all_ast = by["All"] if "All" in by else pd.Series(0.0, index=by.index)
+    sfga = g["FGA"][[t for t in PLAY_TYPES if t in g["FGA"]]].sum(axis=1)
     out = pd.DataFrame({"ob_fga": fga, "ob_tov": tov}).join(tr_ast.rename("tr_ast"), how="outer")
+    out = out.join(all_ast.rename("all_ast"), how="outer").join(sfga.rename("fga"), how="outer")
     out["games"] = games.reindex(out.index)
     out = out.fillna(0.0)
     tt = pd.read_parquet(tp)
@@ -178,6 +197,14 @@ def split(season: str, slug: str, st: pd.DataFrame, total: pd.Series, tr_tovs: p
         f = (c["games"] / gp).clip(0, 1).fillna(0.0) if gp is not None and season == SYNERGY_LAST_SEASON \
             else pd.Series(1.0, index=idx)
         f = f.where(total > 0, 0.0)
+        if season != SYNERGY_LAST_SEASON:   # on the box score's footing (module docstring)
+            box = lambda col: pd.to_numeric(st[col], errors="coerce").reindex(idx) if col in st else None
+            bf, ba = box("nba_trad__FGA"), box("nba_trad__AST")
+            if bf is not None:
+                cov = (bf / c["fga"].where(c["fga"] > 0)).clip(lower=1.0).fillna(1.0)
+                c["ob_fga"], c["ob_tov"] = c["ob_fga"] * cov, c["ob_tov"] * cov
+            if ba is not None:
+                c["tr_ast"] = c["tr_ast"] * (ba / c["all_ast"].where(c["all_ast"] > 0)).fillna(1.0)
         base = (total * f).where(total * f > 0)
         ob = ONBALL_SHOT_TO_PA * c["ob_fga"] + c["ob_tov"]
         tr = c["tr_ast"] / cnt.attrs["tr_make"] + tr_tovs * f
@@ -187,12 +214,20 @@ def split(season: str, slug: str, st: pd.DataFrame, total: pd.Series, tr_tovs: p
         obs["connective"] = 1.0 - obs["onball"] - obs["transition"]
         hc_base = (hc_tovs * f).where(hc_tovs * f > 0)
         obs_ob_tov_share = (c["ob_tov"] / hc_base).clip(0, 1).fillna(0.0)
-    need_pred = f < 1.0
+    onball_floor_only = cnt is not None and season < SYNERGY_ONBALL_FIRST_SEASON
+    need_pred = (f < 1.0) | onball_floor_only
     pred = pd.DataFrame(np.nan, index=idx, columns=CATS)
     if need_pred.any():
         model = model or load_model()
         X = features(season, slug, st, total)
         pred = predicted_shares(X, model)
+    if onball_floor_only:
+        # Transition counted; the half court split by the predictions, on-ball never below Synergy's count
+        hc_pred = (pred["onball"] / (pred["onball"] + pred["connective"]).where(lambda x: x > 0)).fillna(0.5)
+        hc_share = 1.0 - obs["transition"]
+        obs["onball"] = np.maximum(hc_pred * hc_share, obs["onball"]).clip(upper=hc_share)
+        obs["connective"] = hc_share - obs["onball"]
+        obs_ob_tov_share = np.maximum(obs_ob_tov_share, hc_pred)
     S = obs.mul(f, axis=0) + pred.fillna(0.0).mul(1.0 - f, axis=0)
     out = pd.DataFrame(index=idx)
     for c, k in (("onball", "ob"), ("transition", "tr"), ("connective", "cn")):
@@ -215,9 +250,10 @@ def split(season: str, slug: str, st: pd.DataFrame, total: pd.Series, tr_tovs: p
 
 def connective_ratio(season: str, default: float) -> float:
     """League points per possession on catch plays not set up by an on-ball pass, over points per
-    possession after an on-ball pass (Synergy); default in seasons without Synergy."""
+    possession after an on-ball pass (Synergy); default in seasons without Synergy or without full on-ball
+    pass files (before SYNERGY_ONBALL_FIRST_SEASON)."""
     pp = os.path.join(_raw(season), "synergy_playtypes.parquet")
-    if season > SYNERGY_LAST_SEASON or not os.path.exists(pp):
+    if season > SYNERGY_LAST_SEASON or season < SYNERGY_ONBALL_FIRST_SEASON or not os.path.exists(pp):
         return default
     g = pd.read_parquet(pp).groupby("PLAY_TYPE")[["POSS", "PTS"]].sum()
     if not all(t + "WithPasses" in g.index for t in ONBALL):

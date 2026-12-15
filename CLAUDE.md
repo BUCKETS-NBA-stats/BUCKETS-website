@@ -68,7 +68,7 @@ Staging parquet: 591 columns covering all raw source data.
 - scripts/calculate/build_season.py replaces the Google Sheets step entirely
 - All 13 seasons (2013-14 through 2025-26) rebuilt and validated
 - Daily pipeline now runs fully end-to-end: ingest → stage → calculate → master → deploy
-- Test suite: tests/test_end_to_end.py, about 4,900 checks in 10 sections: pipeline scripts, structural, identities, rate consistency, data gating, range sanity, master CSV, box-score stats and shot zones, parts and shot chart, player explainer reports. The daily job commits only if every check passes
+- Test suite: tests/test_end_to_end.py, about 6,900 checks in 10 sections: pipeline scripts, structural, identities, rate consistency, data gating, range sanity, master CSV, box-score stats and shot zones, parts and shot chart, player explainer reports. The daily job commits only if every check passes
 
 ### Phase 4 — Website improvements ✅ COMPLETE
 - Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All-time leaders, All-time peaks
@@ -77,6 +77,11 @@ Staging parquet: 591 columns covering all raw source data.
 ### Phase 5 — Playoffs ✅ COMPLETE
 - Full method for every playoffs from 2013-14, with a Season type menu on each stats page
 - The daily job builds the playoffs while they're on (scripts/local/playoffs_active.py)
+
+### Phase 6 — Early seasons (before camera tracking) — IN PROGRESS
+- Regular seasons 2005-06 to 2012-13 built: play types from the Synergy archive, passing estimated from assists and the play-by-play (scripts/stage/early_passing.py). docs/playmaking_methodology.md has the method season by season
+- Shot zones before 2013-14: Total only (the on-ball / off-ball zone split needs tracking)
+- Still to do: early playoffs, methodology page
 
 ## Important Scripts
 | Script | Purpose |
@@ -91,7 +96,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |
 | scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
-| scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24: play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24 (raw files needed to rebuild those seasons) |
+| scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24: play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24, and for every row before 2013-14 (raw files needed to rebuild those seasons) |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/qa/check_synergy_archive.py | Checks the Synergy archive tables against NBA.com, season by season |
@@ -108,7 +113,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
 | scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
-| tests/test_end_to_end.py | End-to-end validation suite (about 4,900 checks) |
+| tests/test_end_to_end.py | End-to-end validation suite (about 6,900 checks) |
 
 ## Name Resolution
 - NBA.com data joins on PLAYER_ID (numeric)

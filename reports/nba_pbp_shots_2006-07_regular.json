@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-12-14T23:52:44.433487+00:00",
+  "season": "2006-07",
+  "season_type": "Regular Season",
+  "source": "playbyplayv3",
+  "ok": true,
+  "games": 1230,
+  "games_fetched": 1230,
+  "fetched_this_run": 1230,
+  "failed_this_run": [],
+  "games_from_playbyplayv3": 0,
+  "shots": 196072,
+  "fga_match_rate": 0.9992,
+  "fga_within_tolerance_rate": 1.0,
+  "fga_total_gap": 5e-06,
+  "games_fgm_off": 0,
+  "assisted_vs_box_ast": 0.9996,
+  "assisted_share_of_makes": 0.5825,
+  "assister_match_rate": 0.9996,
+  "shots_with_tags": 0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2006-07/regular/nba_pbp_shots.parquet"
+}

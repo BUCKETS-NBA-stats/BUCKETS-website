@@ -16,6 +16,7 @@ if REPO_ROOT not in sys.path:
 from scripts.calculate import config as calc_config            # noqa: E402
 from scripts.calculate.volume_baseline import load_positions   # noqa: E402
 from scripts.stage import fill_playtypes as fp                 # noqa: E402
+from scripts.stage import early_passing                         # noqa: E402
 from scripts.stage import passer_dribble                        # noqa: E402
 from scripts.stage import shot_distances                        # noqa: E402
 
@@ -264,6 +265,34 @@ def take_out_play_in(df_pt: pd.DataFrame, df_pt_team: pd.DataFrame, team_games: 
     return df_pt, df_pt_team
 
 
+def early_inputs(df_trad: pd.DataFrame, raw_dir: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Seasons before TRACKING_FIRST_SEASON: no NBA.com passing tracking or play types. The passing
+    frame holds only who played (its tracking columns don't exist); play types all come from the
+    Synergy archive in the fill (FILL_SYNERGY "full"), so NBA.com's play-type rows are empty."""
+    df_pass = df_trad[["PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "TEAM_ABBREVIATION"]].copy()
+    cols = ["SEASON_ID", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_NAME", "PLAY_TYPE",
+            "TYPE_GROUPING", "PERCENTILE", "GP", "POSS_PCT", "PPP", "FG_PCT", "FT_POSS_PCT", "TOV_POSS_PCT",
+            "SF_POSS_PCT", "PLUSONE_POSS_PCT", "SCORE_POSS_PCT", "EFG_PCT", "POSS", "PTS", "FGM", "FGA", "FGMX"]
+    df_pt = pd.DataFrame({c: pd.Series(dtype="float64") for c in cols})
+    df_pt = df_pt.astype({"PLAYER_ID": "int64", "TEAM_ID": "int64", "PLAYER_NAME": "object",
+                          "TEAM_ABBREVIATION": "object", "PLAY_TYPE": "object"})
+    return df_pass, df_pt
+
+
+def early_team_totals(raw_dir: str) -> pd.DataFrame:
+    """Team play-type totals before TRACKING_FIRST_SEASON: Synergy's player rows summed by team and play
+    type (Synergy lists every player with a play). GP is the team's games in Synergy's data, so the fill
+    scales the totals up for games the archive is missing (2005-06 to 2009-10)."""
+    s = fp.synergy_rows(raw_dir)
+    t = s.groupby(["TEAM_ID", "PLAY_TYPE"], as_index=False)[["POSS", "PTS", "FGA", "FGM", "FG3M", "TOV"]].sum()
+    team = pd.read_parquet(os.path.join(raw_dir, "synergy_playtypes_team.parquet"))
+    gp = team[team["PLAY_TYPE"] == "Overall"].groupby("TEAM_ID")["GP"].max()
+    t["GP"] = t["TEAM_ID"].map(gp)
+    t["EFG_PCT"] = ((t["FGM"] + 0.5 * t["FG3M"]) / t["FGA"].where(t["FGA"] > 0)).fillna(0.0)
+    t["TOV_POSS_PCT"] = (t["TOV"] / t["POSS"].where(t["POSS"] > 0)).fillna(0.0)
+    return t
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", required=True)
@@ -283,9 +312,10 @@ def main() -> None:
 
     if not os.path.exists(path_trad):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_trad}. Run ingest first.")
-    if not os.path.exists(path_pass):
+    early = season < calc_config.TRACKING_FIRST_SEASON   # no camera tracking: Synergy play types, no passing
+    if not early and not os.path.exists(path_pass):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pass}. Run ingest first.")
-    if not os.path.exists(path_pt):
+    if not early and not os.path.exists(path_pt):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pt}. Run playtypes ingest first.")
     if not os.path.exists(path_pbp):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pbp}. Run pbpstats ingest first.")
@@ -293,8 +323,11 @@ def main() -> None:
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_ctg}. Run ctg_league_avgs ingest first.")
 
     df_trad = pd.read_parquet(path_trad)
-    df_pass = pd.read_parquet(path_pass)
-    df_pt   = pd.read_parquet(path_pt)
+    if early:
+        df_pass, df_pt = early_inputs(df_trad, raw_dir)
+    else:
+        df_pass = pd.read_parquet(path_pass)
+        df_pt   = pd.read_parquet(path_pt)
     df_pbp  = pd.read_parquet(path_pbp)
     with open(path_ctg, encoding="utf-8") as f:
         ctg_data = json.load(f)
@@ -329,11 +362,11 @@ def main() -> None:
     path_pt_team = os.path.join(raw_dir, "nba_playtypes_team.parquet")
     path_games = os.path.join(raw_dir, "nba_player_team_games.parquet")
     path_pos = os.path.join(raw_dir, "bbref_positions.parquet")
-    for pth in (path_pt_team, path_games):
+    for pth in ((path_games,) if early else (path_pt_team, path_games)):
         if not os.path.exists(pth):
             raise FileNotFoundError(f"Missing {pth}. Run playtypes ingest first.")
     team_games = pd.read_parquet(path_games)
-    df_pt_team = pd.read_parquet(path_pt_team)
+    df_pt_team = early_team_totals(raw_dir) if early else pd.read_parquet(path_pt_team)
     # NBA.com's play-type data occasionally files a player under another ID than its box score
     # (Milos Teodosic, 2017-18 and 2018-19): match those by name
     known_ids = set(df_trad[key])
@@ -432,6 +465,18 @@ def main() -> None:
         print(f"[WARN] Missing {path_pft}; no passer is credited with and-ones")
         df["pbp_ast__AND1"] = 0.0
         df["pbp_ast__AND1_FTM"] = 0.0
+
+    # ---- Before camera tracking: his passing plays estimated from the play-by-play and the Synergy archive
+    #      (scripts/stage/early_passing.py): shots after his passes and fouled passes ----
+    if early:
+        box = pd.DataFrame({"PLAYER_ID": df_trad[key].astype("int64"), "AST": df_trad["AST"], "FGA": df_trad["FGA"]})
+        inp = early_passing.passer_inputs(season, box, season_type_slug)
+        est = early_passing.estimate(inp, season)
+        df["early__CHANCES"] = df[key].map(est["CHANCES"]).fillna(0.0)
+        df["early__FOULED"] = df[key].map(est["FOULED"]).fillna(0.0)
+        df["early__ONBALL_SHOTS"] = df[key].map(inp["ob_fga"]).fillna(0.0)
+        print(f"[INFO] Early passing: {est['CHANCES'].sum():,.0f} shots after passes, {est['FOULED'].sum():,.0f} "
+              f"fouled passes (estimated)")
 
     # ---- Shot zones (NBA.com play-by-play; shot chart for older play-by-play) and shot kinds
     #      (NBA.com tracking), per player. Shot kinds carry forward from the previous staging if missing. ----

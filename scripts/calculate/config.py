@@ -19,6 +19,14 @@ PTS_PER_AND1_FT_DEFAULT     = 0.74     # points per and-one free throw, 2013-14 
 # next season, 2013-14 to 2024-25; among paddings within one standard error of the best, resampling
 # players, the lightest, which keeps the most variation): docs/playmaking_methodology.md.
 PADDING_VOLUME      = 800
+# Before TRACKING_FIRST_SEASON his passing plays and points are estimated (scripts/stage/early_passing.py),
+# so his rate is noisier: EARLY_PADDING_VOLUME plays at the league average, chosen by the same rule on the
+# estimate run on 2013-14 to 2023-24. Each passer's gap from the league average can then be stretched by
+# EARLY_STRETCH, fitted so the play-weighted spread of padded points per passing play matches full data's in
+# 2013-14 to 2022-23 (docs/playmaking_methodology.md). At paddings 800 and 700, with the early level set from
+# assists, the fit is 0.98: early-style passers already vary as much as full data, so no stretch.
+EARLY_PADDING_VOLUME = 700
+EARLY_STRETCH        = 1.0
 # NBA.com's potential assists count the same basketball differently in three camera eras. Each era is
 # scaled so its potential assists per shot after a catch play (Synergy) match 2017-18 to 2023-24:
 # (last season of the era, factor) for the eras before, (first season, factor) for the era after.
@@ -169,8 +177,17 @@ FILL_FT_OUTSIDE = ["technical"]
 #   "full":    the archive has the whole season; every row NBA.com doesn't list takes Synergy's numbers.
 #   "to_date": the archive stops part-way (2023-24: games through March 20, 2024). Synergy's counts are
 #              each row's minimum, and the estimate adds only the rest of the season.
+# First season with NBA.com's camera tracking (potential assists, play types, shot kinds). Earlier
+# seasons take play types from the Synergy archive and estimate passing (docs/playmaking_methodology.md)
+TRACKING_FIRST_SEASON = "2013-14"
+# Synergy's files of shots after passes out of isolation, pick-and-roll and post-ups count far fewer such
+# passes before this season (a recording change: on-ball shots per assist 0.35-0.43, then 0.67-0.85).
+# Earlier seasons treat them as a minimum: the chance count works from assists, the three-way split predicts
+# the half-court part, and the one-dribble share model drops its on-ball input.
+SYNERGY_ONBALL_FIRST_SEASON = "2009-10"
+
 FILL_SYNERGY = {
-    **{f"{y}-{str(y + 1)[2:]}": "full" for y in range(2013, 2023)},
+    **{f"{y}-{str(y + 1)[2:]}": "full" for y in range(2005, 2023)},
     "2023-24": "to_date",
 }
 
@@ -251,6 +268,9 @@ def build_config(ctg_json_path: str) -> dict:
         "PTS_PER_FT_TRIP":             PTS_PER_FT_TRIP_DEFAULT,
         "PTS_PER_AND1_FT":             PTS_PER_AND1_FT_DEFAULT,
         "PADDING_VOLUME":      PADDING_VOLUME,
+        "TRACKING_FIRST_SEASON": TRACKING_FIRST_SEASON,
+        "EARLY_PADDING_VOLUME": EARLY_PADDING_VOLUME,
+        "EARLY_STRETCH":       EARLY_STRETCH,
         "POTENTIAL_AST_EARLY": POTENTIAL_AST_EARLY,
         "POTENTIAL_AST_LATE":  POTENTIAL_AST_LATE,
         "FT_AST_CREDIT_SCALE": FT_AST_CREDIT_SCALE,

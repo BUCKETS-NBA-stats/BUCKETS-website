@@ -448,7 +448,10 @@ def _sum_scoring_plays(pt1a: dict[str, pd.DataFrame], slugs: list[str]) -> pd.Se
 
 
 def ft_assists(passing: pd.DataFrame) -> pd.Series:
-    """NBA.com free-throw assists: passes to a teammate fouled on a missed shot within one dribble."""
+    """NBA.com free-throw assists: passes to a teammate fouled on a missed shot within one dribble. Before
+    camera tracking, the estimated fouled passes (early__FOULED, scripts/stage/early_passing.py)."""
+    if "early__FOULED" in passing:
+        return passing["early__FOULED"].fillna(0.0).clip(lower=0.0)
     return (passing["nba_pass__AST_ADJ"] - passing["nba_pass__AST"]
             - passing["nba_pass__SECONDARY_AST"]).fillna(0.0).clip(lower=0.0)
 
@@ -471,6 +474,8 @@ def made_shot_ast_pts(st: pd.DataFrame, cfg: dict) -> pd.Series:
     free-throw assists at the league's points per trip and, up to AND1_IN_AST_PTS_LAST_SEASON, his made
     and-one free throws (play-by-play). st has one row per player.
     """
+    if "early__FOULED" in st:   # before camera tracking: assisted made-shot points from the play-by-play
+        return st["pbp_ast__PTS"].fillna(0.0)
     and1_ftm = st["pbp_ast__AND1_FTM"].fillna(0.0) if "pbp_ast__AND1_FTM" in st else 0.0
     and1_in = float(cfg["SEASON"] <= cfg["AND1_IN_AST_PTS_LAST_SEASON"])
     return (st["nba_pass__AST_PTS_CREATED"].fillna(0.0) - ft_assists(st) * cfg["PTS_PER_FT_TRIP"]
@@ -495,6 +500,8 @@ def made_shot_pct(pct: float, df_reg: pd.DataFrame, season: str, cfg: dict) -> f
     the made and-one free throws. Passing points take the free throws out before applying the share,
     so the share is restated over made-shot points (regular season, as PCT_AST_PTS_IN_PA is).
     """
+    if season < cfg["TRACKING_FIRST_SEASON"]:   # already over made-shot points (compute_pct_ast_pts.py)
+        return pct
     st = df_reg.drop_duplicates("PLAYER_ID")
     total = st["nba_pass__AST_PTS_CREATED"].fillna(0.0).sum()
     v = {**{k: cfg[k] for k in ("PTS_PER_FT_TRIP", "PTS_PER_AND1_FT")}, **ft_values(season, "regular")}
@@ -597,21 +604,27 @@ def phase3a_passing(
     )
 
     # ── Passing columns from NBA.com passing stats ────────────────────────────
-    pass_cols = ["nba_pass__AST_ADJ", "nba_pass__AST",
-                 "nba_pass__SECONDARY_AST", "nba_pass__POTENTIAL_AST",
-                 "nba_pass__AST_PTS_CREATED"]
+    early = cfg["SEASON"] < cfg["TRACKING_FIRST_SEASON"]
+    pass_cols = (["early__CHANCES", "early__FOULED"] if early else
+                 ["nba_pass__AST_ADJ", "nba_pass__AST", "nba_pass__SECONDARY_AST", "nba_pass__POTENTIAL_AST",
+                  "nba_pass__AST_PTS_CREATED"])
     passing = df_stg.set_index("PLAYER_ID")[pass_cols].fillna(0.0)
 
     base["ft_assist"] = ft_assists(passing)
 
     # Passes followed by a shooting foul on a missed shot are in NBA.com's potential assists up to the
     # season before FT_AST_PLAYS_FIRST_SEASON; from then on they're added (free throws in passing, spec)
-    # NBA.com's potential assists, scaled to one camera era (POTENTIAL_AST_EARLY/LATE in config.py)
-    base["potential_ast"] = passing["nba_pass__POTENTIAL_AST"] * potential_ast_factor(cfg["SEASON"], cfg)
-    base["playmaking_plays_ex_tov"] = (
-        base["potential_ast"]
-        + base["ft_assist"] * float(cfg["SEASON"] >= cfg["FT_AST_PLAYS_FIRST_SEASON"])
-    )
+    # NBA.com's potential assists, scaled to one camera era (POTENTIAL_AST_EARLY/LATE in config.py).
+    # Before camera tracking: the estimated shots after his passes plus his estimated fouled passes.
+    if early:
+        base["potential_ast"] = passing["early__CHANCES"]
+        base["playmaking_plays_ex_tov"] = base["potential_ast"] + base["ft_assist"]
+    else:
+        base["potential_ast"] = passing["nba_pass__POTENTIAL_AST"] * potential_ast_factor(cfg["SEASON"], cfg)
+        base["playmaking_plays_ex_tov"] = (
+            base["potential_ast"]
+            + base["ft_assist"] * float(cfg["SEASON"] >= cfg["FT_AST_PLAYS_FIRST_SEASON"])
+        )
 
     # His assisted points within one dribble, to match potential assists
     base["ast_pts_share"] = ast_pts_within_dribble(df_stg, cfg).reindex(base.index).fillna(cfg["PCT_AST_PTS_IN_PA"])
@@ -627,7 +640,8 @@ def phase3a_passing(
     base["made_shot_ast_pts"] = made_shot_ast_pts(st, cfg).reindex(base.index).fillna(0.0)
     base["playmaking_pts"] = (
         (base["made_shot_ast_pts"] + and1 * cfg["PTS_PER_AND1_FT"]) * base["ast_pts_share"]
-        + base["ft_assist"] * cfg["FT_AST_CREDIT_SCALE"].get(cfg["SEASON"], 1.0) * cfg["PTS_PER_FT_TRIP"]
+        + base["ft_assist"] * (1.0 if early else cfg["FT_AST_CREDIT_SCALE"].get(cfg["SEASON"], 1.0))
+        * cfg["PTS_PER_FT_TRIP"]
     )
 
     # ── Transition values from Phase 2 ────────────────────────────────────────
@@ -715,7 +729,7 @@ def phase3a_passing(
         padding = cfg["PADDING_VOLUME"]
     elif shot_quality is None:
         base["pppa_target"] = lg_avg_pppa
-        padding = cfg["PADDING_VOLUME"]
+        padding = cfg["EARLY_PADDING_VOLUME"] if early else cfg["PADDING_VOLUME"]
     else:
         est, est_lg = shot_quality
         x = pd.Series(est.reindex(base.index.astype("int64")).fillna(est_lg).to_numpy(), index=base.index)
@@ -726,6 +740,12 @@ def phase3a_passing(
     base["pppa_padded"] = (
         (base["pppa_target"] * padding + pts) / (plays + padding)
     ).where(plays > 0, 0.0)
+    if early and rs is None:
+        # Estimated plays and points: padding pulls passers together more than in full data, so each
+        # passer's gap from the league average is stretched (EARLY_STRETCH). The playoffs start from his
+        # regular-season padded rate, already stretched.
+        base["pppa_padded"] = (lg_avg_pppa + cfg["EARLY_STRETCH"] * (base["pppa_padded"] - lg_avg_pppa)
+                               ).where(plays > 0, 0.0)
 
     # Connective passing quality relative to on-ball passing (Synergy; the regular season's in the playoffs)
     cn_ratio = (float(rs["CN_PPP_RATIO"].iloc[0]) if rs is not None and "CN_PPP_RATIO" in rs
@@ -1219,15 +1239,18 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     ztab = sz.context_table(est, _CONTEXTS, min_zone_att=MIN_SHOTS).reindex(base.index)
     print(f"[INFO] Shot zones: estimated for {len(est['att'])} players; {est['short']} description minimums missed by more than half a shot ({est['short_shots']:.0f} shots in all)")
 
-    # Total: his real zone numbers (NBA.com)
+    # Total: his real zone numbers (NBA.com). Before camera tracking (no catch-and-shoot / pull-up numbers)
+    # there's no estimate to split zones by play type, so only Total is published.
     share = zin[[f"share_{z}" for z in sz.ZONE_KEYS]]
     share = share.div(share.sum(axis=1).where(share.sum(axis=1) > 0), axis=0)
+    no_tracking = zin[[f"{k}_{s}" for k in ("cs", "pu") for s in ("FG2A", "FG3A")]].isna().all().all()
     has_zone = share.notna().all(axis=1) & base.index.isin(est["att"].index)
+    has_total = share.notna().all(axis=1) & (has_zone | no_tracking)
     zfga = {bz: box(f"nba_zone__FGA_{bz}") for bz in sz.ZONE_KEYS}
     for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
-        cols[f"Total {z} shot share"] = share[f"share_{bz}"].where(has_zone)
+        cols[f"Total {z} shot share"] = share[f"share_{bz}"].where(has_total)
         fg = zin[f"fg_{bz}"] * (1.5 if z == "3PT" else 1.0)
-        cols[f"Total {z} eFG%"] = fg.where(zfga[bz] >= MIN_SHOTS).where(has_zone)
+        cols[f"Total {z} eFG%"] = fg.where(zfga[bz] >= MIN_SHOTS).where(has_total)
     for ctx in _CONTEXTS:
         for z in sz.ZONES:
             for kind in ("shot share", "eFG%"):
@@ -1239,7 +1262,7 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
         # Total: his real attempts by zone; catch-and-shoot share from the estimate over all play types
         ttab = sz.context_table(est, {"Total": sz.SLUGS}, min_zone_att=MIN_SHOTS).reindex(base.index)
         for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
-            chart[f"Total {z} FGA"] = zfga[bz].where(has_zone)
+            chart[f"Total {z} FGA"] = zfga[bz].where(has_total)
         for z in _CS_ZONES:
             chart[f"Total {z} catch-and-shoot %"] = ttab[f"Total {z} catch-and-shoot share"].where(has_zone)
         for ctx in _CONTEXTS:

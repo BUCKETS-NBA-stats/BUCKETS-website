@@ -18,6 +18,10 @@ from scripts.ingest.nba_policy import validate_player_totals_df  # noqa: E402
 
 T = TypeVar("T")
 
+# NBA.com's passing tracking (potential assists and the rest) starts in 2013-14; earlier seasons get
+# box-score totals only
+TRACKING_FIRST_SEASON = "2013-14"
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -144,6 +148,8 @@ def main() -> int:
             "fetch": lambda: fetch_passing_totals(season, season_type),
         },
     ]
+    if season < TRACKING_FIRST_SEASON:
+        sources = [s for s in sources if s["id"] != "nba_passing_totals"]
 
     manifest_files = []
 

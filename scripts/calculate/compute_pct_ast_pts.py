@@ -6,6 +6,12 @@ docs/pct_ast_pts_in_pa_spec.md.
 
 Runs once per season before build_season.py.
 Output: assets/data/raw/{season}/{slug}/pct_ast_pts_in_pa.json
+
+Seasons before TRACKING_FIRST_SEASON have no tracking shots or NBA.com play types (early_inputs): the play
+types are the season's filled table (Synergy, matched to the box score); transition's catch-and-shoot share
+is its first-camera-seasons average; points per catch-and-shoot and pull-up make follow how often that
+season's Synergy spot-up and isolation plus pick-and-roll makes were threes (config/early_passing_model.json).
+The share is then over assisted made-shot points from the play-by-play, which hold no free throws.
 """
 
 import argparse
@@ -91,6 +97,33 @@ def load_inputs(season: str, season_type_slug: str) -> dict:
     }
 
 
+def early_inputs(season: str, season_type_slug: str) -> dict:
+    """Inputs for a season before TRACKING_FIRST_SEASON (see the module docstring)."""
+    from scripts.stage import early_passing as ep
+    model = ep.load_model()
+    pt = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging",
+                                      f"{season}__{season_type_slug}__playtypes.parquet"))
+    pt_fgm = pt.groupby("PLAY_TYPE")["FGM"].sum().to_dict()
+    pt3 = pt.groupby("PLAY_TYPE")["FG3M"].sum()
+    sp = pt3["Spotup"] / pt_fgm["Spotup"]
+    cr = (pt3["Isolation"] + pt3["PRBallHandler"]) / (pt_fgm["Isolation"] + pt_fgm["PRBallHandler"])
+    cs3 = min(sp * model["CS_THREE_SHARE_TO_SPOTUP"], 1.0)
+    pu3 = min(cr * model["PU_THREE_SHARE_TO_CREATE"], 1.0)
+    sh = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "raw", season, season_type_slug,
+                                      "nba_pbp_shots.parquet"))
+    made = sh[pd.to_numeric(sh["made"], errors="coerce") == 1]
+    ast = made[made["assist_id"].notna()]
+    return {
+        # Only the three shares matter here: TOTAL_FGM and the counts are for the printout
+        "tracking": {"CS_FGM": 1000.0, "CS_FG3M": 1000.0 * cs3, "PU_FGM": 1000.0, "PU_FG3M": 1000.0 * pu3,
+                     "TOTAL_FGM": int(len(made))},
+        "pt_fgm": pt_fgm,
+        "total_ast_fgm": int(len(ast)),
+        "total_ast_pts": int((2 + ast["three"].astype(bool).astype(int)).sum()),
+        "transition_cs_fraction": model["TRANSITION_CS_FRACTION"],
+    }
+
+
 def compute(inputs: dict, verbose: bool = True) -> dict:
     trk          = inputs["tracking"]
     pt_fgm       = inputs["pt_fgm"]
@@ -128,6 +161,8 @@ def compute(inputs: dict, verbose: bool = True) -> dict:
     tr_fgm = pt_fgm.get("Transition", 0)
     transition_cs_fgm      = max(cs_gap, 0.0)
     transition_cs_fraction = transition_cs_fgm / tr_fgm if tr_fgm > 0 else 0.0
+    if "transition_cs_fraction" in inputs:      # seasons without tracking
+        transition_cs_fraction = inputs["transition_cs_fraction"]
     transition_non_cs      = 1.0 - transition_cs_fraction
     TRANSITION_DIST = (
         transition_cs_fraction,
@@ -288,7 +323,7 @@ def compute(inputs: dict, verbose: bool = True) -> dict:
         for col, est, actual in [
             ("CS",               est_CS,   CS_FGM),
             ("PU",               est_PU,   trk_PU_FGM),
-            ("LT10",             est_LT10, 54770),   # from tracking shots spec
+            ("LT10",             est_LT10, 54770),   # from tracking shots spec (not meaningful before tracking)
             ("Total (ex Other)", est_tot,  trk_ex_other),
         ]:
             d  = est - actual
@@ -301,9 +336,9 @@ def compute(inputs: dict, verbose: bool = True) -> dict:
         "PCT_AST_FGM_IN_PA":      round(PCT_AST_FGM_IN_PA, 6),
         "PCT_AST_PTS_IN_PA":      round(PCT_AST_PTS_IN_PA, 6),
         "validation": {
-            "transition_cs_sanity_ok": tr_sanity_ok,
-            "residual_size_ok":        residual_size_ok,
-            "ratio_sanity_ok":         ratio_sanity_ok,
+            "transition_cs_sanity_ok": bool(tr_sanity_ok),
+            "residual_size_ok":        bool(residual_size_ok),
+            "ratio_sanity_ok":         bool(ratio_sanity_ok),
         },
     }
 
@@ -323,7 +358,9 @@ def main() -> int:
     print(f"[INFO] Computing PCT_AST_PTS_IN_PA for {season} ({season_type})")
     print()
 
-    inputs = load_inputs(season, season_type_slug)
+    from scripts.calculate.config import TRACKING_FIRST_SEASON
+    early = season < TRACKING_FIRST_SEASON
+    inputs = early_inputs(season, season_type_slug) if early else load_inputs(season, season_type_slug)
     result = compute(inputs, verbose=True)
 
     pct = result["PCT_AST_PTS_IN_PA"]
@@ -346,11 +383,15 @@ def main() -> int:
         "season_type": season_type,
         "source":      "computed by scripts/calculate/compute_pct_ast_pts.py",
         "spec":        "docs/pct_ast_pts_in_pa_spec.md",
-        "inputs": {
+        "inputs": ({
+            "play_types":      f"assets/data/staging/{season}__{season_type_slug}__playtypes.parquet",
+            "play_by_play":    f"assets/data/raw/{season}/{season_type_slug}/nba_pbp_shots.parquet",
+            "model":           "config/early_passing_model.json",
+        } if early else {
             "tracking_shots":  f"assets/data/raw/{season}/{season_type_slug}/nba_tracking_shots.json",
             "play_types":      f"assets/data/raw/{season}/{season_type_slug}/nba_playtypes.parquet",
             "staging_parquet": f"assets/data/staging/{season}__{season_type_slug}.parquet",
-        },
+        }),
         "intermediate": {
             "transition_cs_fraction": result["transition_cs_fraction"],
             "residual_pct":           result["residual_pct"],

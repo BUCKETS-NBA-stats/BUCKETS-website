@@ -26,6 +26,9 @@ CHART_DIR  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart")
 CHART_CSV  = os.path.join(REPO_ROOT, "assets", "data", "shot-chart-combined.csv")
 
 SEASONS_RS = [
+    ("2005-06", "2006"), ("2006-07", "2007"), ("2007-08", "2008"),
+    ("2008-09", "2009"), ("2009-10", "2010"), ("2010-11", "2011"),
+    ("2011-12", "2012"), ("2012-13", "2013"),
     ("2013-14", "2014"), ("2014-15", "2015"), ("2015-16", "2016"),
     ("2016-17", "2017"), ("2017-18", "2018"), ("2018-19", "2019"),
     ("2019-20", "2020"), ("2020-21", "2021"), ("2021-22", "2022"),
@@ -182,8 +185,9 @@ for season, yr in SEASONS:
     run_check("1", "1a", f"{season} column count={N_COLS}", ok,
               f"got {len(df.columns)}" if not ok else "")
 
-    # 1b. No duplicate players (known exception: 2013-14 has two real players named Tony Mitchell)
-    KNOWN_DUPES = {"2013-14": {"Tony Mitchell"}}
+    # 1b. No duplicate players (known exceptions: two real players of the same name in one season)
+    KNOWN_DUPES = {"2007-08": {"Marcus Williams"}, "2008-09": {"Marcus Williams"},
+                   "2012-13": {"Chris Johnson"}, "2013-14": {"Tony Mitchell"}}
     dupes_mask = df["Player"].duplicated(keep=False)
     dupe_names = set(df.loc[dupes_mask, "Player"].tolist())
     unexpected_dupes = dupe_names - KNOWN_DUPES.get(season, set())
@@ -273,6 +277,14 @@ for _s, _mode in FILL_SYNERGY.items():
             _short = ((_syn.reindex(_lst.index).astype(float) - _lst).clip(lower=0)
                       .groupby(level=[0, 1]).sum())
             _base = _syn.reindex(_from.index).astype(float)
+            # Where his rows all come from the archive (every row before 2013-14), the fill scales them in
+            # proportion to his box score: up for games the archive missed and his remainder, down where the
+            # archive counted more plays than his box score holds. So each row is checked against Synergy's
+            # x one factor per player and team (his rows from the archive / Synergy's).
+            _pt_k = _from.index.droplevel(2)
+            _ratio = _from.groupby(level=[0, 1]).sum() / _base.groupby(level=[0, 1]).sum()
+            _only = ~_pt_k.isin(_lst.index.droplevel(2))
+            _base = _base * np.where(_only, _ratio.reindex(_pt_k).fillna(1.0).to_numpy(), 1.0)
             _allow = (np.maximum(3, 0.02 * _base.to_numpy())
                       + _short.reindex(_from.index.droplevel(2)).fillna(0.0).to_numpy())
             _err = (_from - _base).abs()
@@ -988,11 +1000,21 @@ for season, yr in SEASONS:
                   f"n_fail={n_fail}, e.g. {tot[mask][(tot[mask] - 100).abs() > 0.5].head(3).round(2).tolist()}"
                   if n_fail else "")
 
-    # 7e. Every player with play-type shots has zone columns (zone sources cover the season)
+    # 7e. Every player with play-type shots has zone columns (zone sources cover the season). Before camera
+    #     tracking (2013-14) only Total zones are published: no on-ball or off-ball zone columns.
     has_shots = f(df, "On-ball eFG%").notna() & (poss >= POSS_MIN)
-    no_zone = df[has_shots & f(df, "On-ball 3PT shot share").isna()]
-    run_check("7", "7e", f"{season} zone columns present for players with on-ball shots (Poss >= {POSS_MIN})",
-              len(no_zone) == 0, f"{len(no_zone)} missing: {no_zone['Player'].head(5).tolist()}" if len(no_zone) else "")
+    if season >= "2013-14":
+        no_zone = df[has_shots & f(df, "On-ball 3PT shot share").isna()]
+        run_check("7", "7e", f"{season} zone columns present for players with on-ball shots (Poss >= {POSS_MIN})",
+                  len(no_zone) == 0, f"{len(no_zone)} missing: {no_zone['Player'].head(5).tolist()}" if len(no_zone) else "")
+    else:
+        no_zone = df[has_shots & f(df, "Total 3PT shot share").isna()]
+        run_check("7", "7e", f"{season} Total zone columns present for players with shots (Poss >= {POSS_MIN})",
+                  len(no_zone) == 0, f"{len(no_zone)} missing: {no_zone['Player'].head(5).tolist()}" if len(no_zone) else "")
+        ctx_cols = [c for c in df.columns if c.endswith(("shot share", "ft eFG%", "3PT eFG%")) and not c.startswith("Total ")]
+        n_ctx = int(sum(f(df, c).notna().sum() for c in ctx_cols))
+        run_check("7", "7e", f"{season} no on-ball or off-ball zone columns (no tracking)", n_ctx == 0,
+                  f"{n_ctx} values" if n_ctx else "")
 
     # 7f. Ranges: shares in [0, 100], eFG% in [0, 150], counts >= 0
     share_cols = [col for col in df.columns if col.endswith(" shot share")] + ["Transition playmaking ratio"]

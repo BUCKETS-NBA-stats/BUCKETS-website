@@ -11,7 +11,8 @@ Predicts each passer's share of assisted points that came within one dribble, re
     to SYNERGY_LAST_SEASON, NBA.com's play types after), each shooter padded SHOOTER_PAD possessions toward
     the league.
   - how much of his passing came on the ball: Synergy's made shots after his passes out of isolation,
-    pick-and-roll and post-ups over Synergy's assists (seasons with Synergy only).
+    pick-and-roll and post-ups over Synergy's assists (seasons with Synergy's full on-ball pass files only:
+    SYNERGY_ONBALL_FIRST_SEASON to SYNERGY_LAST_SEASON).
 
 His zone mix, shooters' mix and on-ball share are padded toward the league's with K_MIX assisted points,
 so a passer with a handful of assists gets a prediction near the league's.
@@ -35,6 +36,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts.stage.shot_distances import exact_distance  # noqa: E402
+from scripts.calculate.config import SYNERGY_ONBALL_FIRST_SEASON  # noqa: E402
 
 MODEL_PATH = os.path.join(REPO_ROOT, "config", "passer_share_model.json")
 ZONES = ["rim", "short", "mid", "long", "corner3", "atb3"]
@@ -85,7 +87,7 @@ def onball_share(season: str) -> pd.Series | None:
     """Synergy's made shots after his on-ball passes over Synergy's assists, by passer (None without Synergy)."""
     sy = _synergy(season)
     ap = os.path.join(_raw(season, "regular"), "synergy_assists.parquet")
-    if sy is None or not os.path.exists(ap):
+    if sy is None or not os.path.exists(ap) or season < SYNERGY_ONBALL_FIRST_SEASON:
         return None
     g = sy.groupby(["PLAYER_ID", "PLAY_TYPE"])["FGM"].sum().unstack(fill_value=0)
     ob = 0.0
