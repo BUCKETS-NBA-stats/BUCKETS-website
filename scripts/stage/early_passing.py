@@ -26,8 +26,10 @@ Shots after his passes (NBA.com's potential assists without fouled passes):
 Fouled passes (a teammate fouled on a missed shot right after his pass; NBA.com's free-throw assists):
   - his shooters' Synergy foul rate on catch plays (cuts, rolls, spot-ups, off-screens, handoffs), topped
     up to FOUL_TOPUP possessions at the league rate, averaged over his assists weighted by their chances,
-    x his chances on all his assists, x FOUL_FACTOR (fitted as above); league total set the same way,
-    assists x FOULED_PER_ASSIST.
+    x his chances on all his assists, x FOUL_FACTOR (fitted as above). League total: the season's
+    shooting-foul trips after a missed shot (play-by-play) x FOULED_PER_TRIP, NBA.com's credited
+    free-throw assists per such trip in 2013-14 to 2022-23. Shooting fouls were more common in the early
+    seasons, so trips (not assists) are the anchor, as for 2017-18 and 2018-19's undercount.
 
 passer_inputs() works for any season with the play-by-play and the Synergy archive, so the factors are
 fitted on seasons with NBA.com's real counts. Factors: config/early_passing_model.json.
@@ -186,6 +188,12 @@ def load_model(path: str = MODEL_PATH) -> dict:
         return json.load(fh)
 
 
+def foul_trips(season: str) -> float:
+    """The season's shooting-foul trips after a missed shot (and-ones excluded), from the play-by-play."""
+    with open(os.path.join(_raw(season), "nba_pbp_ft_values.json"), encoding="utf-8") as fh:
+        return float(json.load(fh)["trips"])
+
+
 def pin_total(x: pd.Series, floor: pd.Series, target: float) -> pd.Series:
     """x rescaled so it sums to target, each value at least its floor (the others share the rest)."""
     x, floor = x.fillna(0.0), floor.fillna(0.0).reindex(x.index).fillna(0.0)
@@ -220,6 +228,6 @@ def estimate(inp: pd.DataFrame, season: str, model: dict | None = None, pin: boo
         ast = inp["AST"].fillna(0.0).sum()
         ch = pin_total(ch, floor, m["CHANCES_PER_ASSIST"] * ast)
         if fouled.sum() > 0:
-            fouled = fouled * m["FOULED_PER_ASSIST"] * ast / fouled.sum()
+            fouled = fouled * m["FOULED_PER_TRIP"] * foul_trips(season) / fouled.sum()
     out["CHANCES"], out["FOULED"] = ch, fouled
     return out.fillna(0.0)

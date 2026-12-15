@@ -9,9 +9,10 @@ seasons, FIT_SEASONS, where NBA.com counted the same things for real:
     config.potential_ast_factor) less his free-throw assists, by relative least squares, on passers with
     MIN_AST+ box-score assists.
   - ASSISTS_ONLY_FACTOR: the same from his assists alone (seasons before SYNERGY_ONBALL_FIRST_SEASON).
-  - CHANCES_PER_ASSIST, FOULED_PER_ASSIST: the league level each early season is set to, NBA.com's
-    era-corrected shots after a pass and fouled passes (free-throw assists as credited, so 2017-18 and
-    2018-19 scaled up) per box-score assist, every player, CHECK_SEASONS pooled.
+  - CHANCES_PER_ASSIST: the league level each early season is set to, NBA.com's era-corrected shots after
+    a pass per box-score assist, every player, CHECK_SEASONS pooled.
+  - FOULED_PER_TRIP: fouled passes (free-throw assists as credited, so 2017-18 and 2018-19 scaled up) per
+    shooting-foul trip after a missed shot in the play-by-play, CHECK_SEASONS pooled.
   - FOUL_FACTOR: fouled passes = c x his shooters' foul rate x his chances, fitted to NBA.com's free-throw
     assists by least squares weighted 1 / sqrt(count, at least 10).
   - For the league's share of assisted points within one dribble (compute_pct_ast_pts.py), the parts that
@@ -63,7 +64,7 @@ def main() -> int:
     ALL = pd.concat([season_frame(s) for s in CHECK_SEASONS], ignore_index=True)
     ALL["T"] = ALL["PA"] - ALL["FT_AST"]
     per_ast = ALL["T"].sum() / ALL["AST"].sum()
-    fouled_per_ast = ALL["FT_CREDIT"].sum() / ALL["AST"].sum()
+    fouled_per_trip = ALL["FT_CREDIT"].sum() / sum(ep.foul_trips(s) for s in CHECK_SEASONS)
     D = ALL[(ALL["AST"] >= MIN_AST) & (ALL["T"] > 0)].copy()
     F = D[D["season"].isin(FIT_SEASONS)]
     X = np.c_[F["ob_fga"] / F["T"], F["oth_c"] / F["T"]]
@@ -88,7 +89,7 @@ def main() -> int:
         pu3.append((trk["PU_FG3M"] / trk["PU_FGM"]) / (cr["FG3M"] / cr["FGM"]))
     model = {"ONBALL_FACTOR": round(float(a), 4), "OTHER_FACTOR": round(float(b), 4),
              "ASSISTS_ONLY_FACTOR": round(b1, 4), "FOUL_FACTOR": round(c, 4),
-             "CHANCES_PER_ASSIST": round(float(per_ast), 4), "FOULED_PER_ASSIST": round(float(fouled_per_ast), 4),
+             "CHANCES_PER_ASSIST": round(float(per_ast), 4), "FOULED_PER_TRIP": round(float(fouled_per_trip), 4),
              "FIT_SEASONS": FIT_SEASONS, "SHOOTER_TOPUP": ep.SHOOTER_TOPUP, "FOUL_TOPUP": ep.FOUL_TOPUP,
              "MIN_AST": MIN_AST,
              "TRANSITION_CS_FRACTION": round(float(np.mean(tr_cs)), 4),
