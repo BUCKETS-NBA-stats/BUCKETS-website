@@ -169,6 +169,15 @@ for _name in sorted(os.listdir(_ps1_dir)):
     run_check("0", "0a", f"scripts/local/{_name} is pure ASCII", len(_bad) == 0,
               f"non-ASCII bytes on line(s) {_bad[:10]}" if _bad else "")
 
+# 0b. Every page links the site's styles and scripts with a version tag that matches the file
+#     (scripts/site/stamp_assets.py): otherwise a browser can run a newly published page with the old
+#     styles and scripts it kept
+import subprocess as _sp
+_r = _sp.run([sys.executable, os.path.join(REPO_ROOT, "scripts", "site", "stamp_assets.py"), "--check"],
+             capture_output=True, text=True)
+run_check("0", "0b", "Pages' style and script links have current version tags (stamp_assets.py)",
+          _r.returncode == 0, " ".join(_r.stdout.split())[:300])
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SECTION 1 — STRUCTURAL CHECKS
@@ -1386,23 +1395,26 @@ if _ok and os.path.exists(MASTER_CSV) and os.path.exists(CHART_CSV):
                                                            and np.abs(np.subtract(_exp[c], _cr["ranges"][c])).max() > 1e-9]
         run_check("8", "8h", f"Colour scales ({_kind}): 2nd to 98th percentile of each column over "
                   f"{_colour_min:,}+ possession seasons", not _diff, f"differ: {_diff[:5]}")
-        # The Player Snapshot overview's percentiles: for each of its columns, the value at
-        # round(k / 100 x (n - 1)) of the sorted values (as shown) over the same seasons, k = 0-100
-        _pf = os.path.join(_SITE, f"percentiles{_sfx}.json")
+        # The Player Snapshot overview's scale (regular season; the playoffs use it too): each of its columns'
+        # lowest and highest value (as shown) over the same seasons, and its centre (0 for rPC, the median
+        # for creation usage)
+        _pf = os.path.join(_SITE, "overview-scale.json")
         ok = os.path.exists(_pf)
-        run_check("8", "8h", f"percentiles{_sfx}.json exists", ok)
-        if ok:
+        if not _sfx:
+            run_check("8", "8h", "overview-scale.json exists", ok)
+        if ok and not _sfx:
             with open(_pf, encoding="utf-8") as _f:
                 _pc = json.load(_f)
             _bad = [] if _pc["min_poss"] == _colour_min else ["min_poss"]
-            if set(_pc["cuts"]) != set(_bsd.OVERVIEW_COLUMNS):
+            if set(_pc["ranges"]) != set(_bsd.OVERVIEW_COLUMNS):
                 _bad.append("columns")
             for c in _bsd.OVERVIEW_COLUMNS:
                 v = np.sort(_bsc.round_like_page(_both.loc[_poss, c].astype(float), _bsc.digits(c)).dropna().to_numpy())
-                exp = [float(v[int(np.floor(k / 100 * (len(v) - 1) + 0.5))]) for k in range(101)]
-                if c in _pc["cuts"] and np.abs(np.subtract(exp, _pc["cuts"][c])).max() > 1e-9:
+                _at = lambda q: v[int(np.floor(q * (len(v) - 1) + 0.5))]
+                exp = [v[0], v[-1], 0.0 if "rPC" in c else _at(0.5)]
+                if c in _pc["ranges"] and np.abs(np.subtract(exp, _pc["ranges"][c])).max() > 1e-9:
                     _bad.append(c)
-            run_check("8", "8h", f"percentiles{_sfx}.json: each overview column's value at every percentile over "
+            run_check("8", "8h", f"overview-scale.json: each overview column's lowest, highest and centre over "
                       f"{_colour_min:,}+ possession seasons", not _bad, f"differ: {_bad[:5]}")
 
 # 8i. All-time peaks file (scripts/site/build_peaks.py): for each season type, one row per player with

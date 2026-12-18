@@ -259,19 +259,19 @@
 	}
 
 	function shade(v, kind, range) {
-		var lo = range.min, hi = range.max, scale = KINDS[kind].scale;
-		if (scale === 'up')   return mix(WHITE, GREEN,  (v - lo) / (hi - lo));
-		if (scale === 'down') return mix(WHITE, ORANGE, (v - lo) / (hi - lo));
+		var lo = range.min, hi = range.max, scale = KINDS[kind].scale, W = WHITE;
+		if (scale === 'up')   return mix(W, GREEN,  (v - lo) / (hi - lo));
+		if (scale === 'down') return mix(W, ORANGE, (v - lo) / (hi - lo));
 		// diverging-down: green below zero, white at zero, orange above
 		if (scale === 'diverging-down') {
-			if (lo >= 0) return mix(WHITE, ORANGE, (v - lo) / (hi - lo));
-			if (hi <= 0) return mix(GREEN, WHITE, (v - lo) / (hi - lo));
-			return v > 0 ? mix(WHITE, ORANGE, v / hi) : mix(WHITE, GREEN, v / lo);
+			if (lo >= 0) return mix(W, ORANGE, (v - lo) / (hi - lo));
+			if (hi <= 0) return mix(GREEN, W, (v - lo) / (hi - lo));
+			return v > 0 ? mix(W, ORANGE, v / hi) : mix(W, GREEN, v / lo);
 		}
 		// diverging: orange below zero, white at zero, green above
-		if (lo >= 0) return mix(WHITE, GREEN, (v - lo) / (hi - lo));
-		if (hi <= 0) return mix(ORANGE, WHITE, (v - lo) / (hi - lo));
-		return v > 0 ? mix(WHITE, GREEN, v / hi) : mix(WHITE, ORANGE, v / lo);
+		if (lo >= 0) return mix(W, GREEN, (v - lo) / (hi - lo));
+		if (hi <= 0) return mix(ORANGE, W, (v - lo) / (hi - lo));
+		return v > 0 ? mix(W, GREEN, v / hi) : mix(W, ORANGE, v / lo);
 	}
 
 	function paint(td, v, kind, range) {
@@ -634,10 +634,14 @@
 	 *  Player Snapshot overview                                           *
 	 * ------------------------------------------------------------------ */
 
-	// One row per stat: rPC in the page's unit, Volume as creation usage. Each bar shows his percentile
-	// among player-seasons with the colour scales' minimum of possessions in every season
-	// (percentiles.json: the value at each percentile 0-100, from scripts/site/build_site_data.py).
-	// gap: a line above the row.
+	// One row per stat: rPC in the page's unit, Volume as creation usage. Every bar starts from a line a
+	// third of the way along (ZERO): zero for rPC, the median season for creation usage. Above it the bar
+	// runs right, in a straight line up to the highest regular season with 1,000+ possessions at the right
+	// end; below it, left down to the lowest at the left end. The playoffs use the same scale
+	// (overview-scale.json, from scripts/site/build_site_data.py). A season with fewer possessions, or a
+	// playoff run, can go past an end: its bar stops there. The colour follows the bar's length: grey at the
+	// line, full green at the right end, full orange at the left, mixed so the eye reads halfway as halfway
+	// (OKLab). gap: a line above the row.
 	var OVERVIEW = [
 		{ label: 'Overall value', key: 'Total rPC', lead: true },
 		{ label: 'Volume', key: 'Total creation usage', usage: true },
@@ -649,32 +653,52 @@
 		{ label: 'Scoring', key: 'Scoring rPC', gap: true },
 		{ label: 'Playmaking', key: 'Playmaking rPC' }
 	];
-	var BOX = 22;                                    // width of the percentile box, px
-	var MID = [176, 181, 185];                       // bar colour at the 50th percentile
+	var MID = [176, 181, 185];                       // bar colour at the line
+	var ZERO = 1 / 3;                                // where the line sits along the bar
 
-	// His percentile from the values at percentiles 0-100: the middle of a run of equal values, else
-	// in proportion between the two around him. Shown 1-99.
-	function percentile(v, cuts) {
-		var lo = 0, hi = cuts.length - 1, p;
-		while (lo < cuts.length && cuts[lo] < v) lo++;
-		while (hi >= 0 && cuts[hi] > v) hi--;
-		if (lo <= hi) p = (lo + hi) / 2;
-		else if (hi < 0) p = 0;
-		else if (lo >= cuts.length) p = 100;
-		else p = hi + (v - cuts[hi]) / (cuts[lo] - cuts[hi]);
-		return Math.max(1, Math.min(99, Math.round(p)));
+	// Mix colours a and b (RGB 0-255), t of the way from a to b, in OKLab: steps that look even to the eye
+	function toLinear(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+	function fromLinear(c) {
+		c = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+		return Math.round(255 * Math.max(0, Math.min(1, c)));
+	}
+	function toLab(rgb) {
+		var r = toLinear(rgb[0]), g = toLinear(rgb[1]), b = toLinear(rgb[2]);
+		var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+		var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+		var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+		return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+		        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+		        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+	}
+	function fromLab(lab) {
+		var l = Math.pow(lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2], 3);
+		var m = Math.pow(lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2], 3);
+		var s = Math.pow(lab[0] - 0.0894841775 * lab[1] - 1.2914855480 * lab[2], 3);
+		return [fromLinear(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+		        fromLinear(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+		        fromLinear(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)];
+	}
+	function mixEven(a, b, t) {
+		var x = toLab(a), y = toLab(b);
+		t = Math.max(0, Math.min(1, t));
+		return fromLab([0, 1, 2].map(function (i) { return x[i] + t * (y[i] - x[i]); }));
 	}
 
-	function barColour(p) {
-		return p < 50 ? mix(ORANGE, MID, p / 50) : mix(MID, GREEN, (p - 50) / 50);
+	// Where v falls along the bar, 0-1, on a column's scale [lowest, highest, centre]
+	function along(v, sc) {
+		var t = v >= sc[2] ? ZERO + (1 - ZERO) * (v - sc[2]) / (sc[1] - sc[2])
+		                   : ZERO - ZERO * (sc[2] - v) / (sc[2] - sc[0]);
+		return Math.max(0, Math.min(1, t));
 	}
 
 	// note: text (or a promise of it) for the card's footer, e.g. the date the data runs to; none if empty
 	var overviewDrawn = 0;
 	function overview(el, row, unit, type, note) {
-		var draw = ++overviewDrawn, s = SUFFIX[unit], t = TYPES[typeOf(type)];
-		fetchJSON('site/percentiles' + t.sfx + '.json').then(function (pct) {
+		var draw = ++overviewDrawn, s = SUFFIX[unit];
+		fetchJSON('site/overview-scale.json').then(function (scale) {
 			if (draw !== overviewDrawn) return;          // a later choice has overtaken this one
+			var zeroLine = '<div class="ov-zero" style="left:' + (100 * ZERO).toFixed(2) + '%"></div>';
 			var games = parseInt(row.Games, 10);
 			// The season links to the League page, the team to the Team page
 			var h = '<div class="ov-head"><div><div class="ov-name">' + row.Player + '</div><div class="ov-sub">' +
@@ -683,23 +707,23 @@
 				' &middot; ' + games + (games === 1 ? ' game' : ' games') + '</div></div>' +
 				'<div class="ov-title">Offensive creation</div></div>';
 			OVERVIEW.forEach(function (r) {
-				var key = r.usage ? r.key : r.key + s, v = num(row, key), cuts = pct.cuts[key];
+				var key = r.usage ? r.key : r.key + s, v = num(row, key);
+				var ends = scale.ranges[key];
 				var stat = r.usage ? 'cUSG' : 'rPC' + s;
 				h += '<div class="ov-row' + (r.lead ? ' ov-lead' : '') + (r.gap ? ' ov-gap' : '') + '">' +
 					'<div class="ov-label">' + r.label + '</div>';
-				if (v === null || !cuts) {
-					h += '<div class="ov-track"></div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
+				if (v === null || !ends) {
+					h += '<div class="ov-track">' + zeroLine + '</div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
 						stat + '</span></div></div>';
 					return;
 				}
-				var p = percentile(v, cuts), c = barColour(p), col = 'rgb(' + c.join(',') + ')';
-				var ink = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.6 ? '#3d4449' : '#ffffff';
-				// The box's centre runs from half a box in from the start of the track to half a box from
-				// its end, so the bars all start at the same place; the bar runs to the box's centre
-				var at = 'calc((100% - ' + BOX + 'px) * ' + (p / 100) + ' + ' + (BOX / 2) + 'px)';
-				h += '<div class="ov-track"><div class="ov-fill" style="width:' + at + ';background:' + col + '"></div>' +
-					'<div class="ov-badge" style="left:' + at + ';background:' + col + ';color:' + ink + '">' + p +
-					'</div></div><div class="ov-value">' + (r.usage ? format(v, 'pct') : (v > 0 ? '+' : '') + v.toFixed(2)) +
+				// Colour by length: how far along its side of the line the bar reaches
+				var at = along(v, ends), a = Math.min(at, ZERO), b = Math.max(at, ZERO);
+				var c = at >= ZERO ? mixEven(MID, GREEN, (at - ZERO) / (1 - ZERO)) : mixEven(MID, ORANGE, (ZERO - at) / ZERO);
+				h += '<div class="ov-track"><div class="ov-fill" style="left:' + (100 * a).toFixed(1) + '%;width:' +
+					(100 * (b - a)).toFixed(1) + '%;background:rgb(' + c.join(',') + ')"></div>' + zeroLine +
+					'</div><div class="ov-value">' +
+					(r.usage ? format(v, 'pct') : (v > 0 ? '+' : '') + v.toFixed(2)) +
 					'<span class="ov-stat">' + stat + '</span></div></div>';
 			});
 			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div></div>' +

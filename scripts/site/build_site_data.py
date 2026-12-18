@@ -19,10 +19,13 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
                                           Columns where lo == hi have none.
-    assets/data/site/percentiles.json     {"min_poss": .., "cuts": {column: [101 values]}}: for the Player
-                                          Snapshot's overview, the value at each percentile 0-100 of each
-                                          OVERVIEW_COLUMNS column, over the same player-seasons as the
-                                          colour scales (rounded values, as the page shows them)
+    assets/data/site/overview-scale.json  {"min_poss": .., "ranges": {column: [lo, hi, centre]}}: the
+                                          Player Snapshot overview's scale for each OVERVIEW_COLUMNS column,
+                                          over the regular season's colour-scale player-seasons (rounded
+                                          values, as the page shows them): the lowest and highest value (the
+                                          bar's two ends) and its centre (the line the bars start from: 0 for
+                                          rPC, the median for creation usage). Regular season only: the
+                                          playoffs' overview uses it too
 e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
 """
 
@@ -49,7 +52,9 @@ SEASON_TYPES = {
 }
 
 
-# The Player Snapshot's overview: each row's percentile among player-seasons with the colour minimum
+# The Player Snapshot's overview: each row's bar starts from its centre (0 for rPC, the median for creation
+# usage) and runs to the right up to the highest regular season with the colour minimum of possessions, or to
+# the left down to the lowest (the playoffs' overview uses the same scale)
 OVERVIEW_COLUMNS = ["Total creation usage"] + [
     f"{c} rPC/{u}" for c in ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
                              "Transition", "Scoring", "Playmaking") for u in ("g", "36", "75")]
@@ -79,15 +84,18 @@ def colour_ranges(frames: list[pd.DataFrame], poss: pd.Series, min_poss: float) 
     return out
 
 
-def percentile_cuts(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
-    """The value at each percentile 0-100 of each OVERVIEW_COLUMNS column over rows with min_poss+
-    possessions (the value at round(k / 100 * (n - 1)) in the sorted list, as colour_ranges picks them)."""
+def overview_scale(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
+    """For each OVERVIEW_COLUMNS column over rows with min_poss+ possessions: [lowest, highest, centre (0 for
+    rPC, the median for creation usage, picked as colour_ranges picks percentiles)]."""
     ok = df["Possessions"] >= min_poss
     out = {}
     for col in OVERVIEW_COLUMNS:
         vals = df.loc[ok, col].dropna().astype(float).sort_values().to_numpy()
-        if len(vals):
-            out[col] = [float(vals[math.floor(k / 100 * (len(vals) - 1) + 0.5)]) for k in range(101)]
+        if not len(vals) or vals[0] >= vals[-1]:
+            continue
+        at = lambda q: float(vals[math.floor(q * (len(vals) - 1) + 0.5)])
+        centre = at(0.5) if "rPC" not in col else 0.0
+        out[col] = [float(vals[0]), float(vals[-1]), centre]
     return out
 
 
@@ -157,21 +165,22 @@ def main() -> int:
         ranges = colour_ranges([m, sh], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
                    os.path.join(site_dir, f"colour-ranges{sfx}.json"))
-        cuts = percentile_cuts(m, st["colour_min_poss"])
-        missing = [c for c in OVERVIEW_COLUMNS if c not in cuts]
-        if missing:
-            print(f"[ERROR] No values for the overview's percentiles ({kind}): {missing}")
-            return 1
-        write_json({"min_poss": st["colour_min_poss"], "cuts": cuts},
-                   os.path.join(site_dir, f"percentiles{sfx}.json"))
+        if not sfx:
+            scale = overview_scale(m, st["colour_min_poss"])
+            missing = [c for c in OVERVIEW_COLUMNS if c not in scale]
+            if missing:
+                print(f"[ERROR] No scale for the overview: {missing}")
+                return 1
+            write_json({"min_poss": st["colour_min_poss"], "ranges": scale},
+                       os.path.join(site_dir, "overview-scale.json"))
 
         last = seasons[-1] + sfx
         print(f"[OK]   Written ({kind}): league-table-site{sfx}.csv "
               f"({os.path.getsize(os.path.join(out_dir, f'league-table-site{sfx}.csv')) / 1e6:.1f} MB), "
               f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots), "
               f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
-              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB), "
-              f"percentiles{sfx}.json ({size(f'percentiles{sfx}.json') * 1e3:.0f} KB)")
+              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)"
+              + ("" if sfx else f", overview-scale.json ({size('overview-scale.json') * 1e3:.1f} KB)"))
     return 0
 
 

@@ -111,6 +111,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type) |
 | scripts/site/build_peaks.py | All-time peaks file |
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
+| scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
 | scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
@@ -132,6 +133,7 @@ Staging parquet: 591 columns covering all raw source data.
 ## Common Issues
 - Git push/pull confusion: prod auto-commits daily; always pull before working in dev
 - update.ps1 must stay pure ASCII (Windows PowerShell 5.1); after changing it, pull prod right away
+- After changing any file in assets/css or assets/js, run scripts/site/stamp_assets.py: tests/test_end_to_end.py (0b) fails if a page's version tag is out of date
 - A failed daily run discards its uncommitted outputs; the run log (logs/update.log) has the error, and rerunning tests/test_end_to_end.py shows which checks failed
 - Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the player explainer checks need every season's raw files)
 - GitHub Actions "canceled" runs: normal when multiple commits push quickly

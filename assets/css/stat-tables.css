@@ -204,7 +204,7 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 	}
 }
 
-/* Player Snapshot overview: one bar per stat, his percentile in the box (stat-tables.js, OVERVIEW) */
+/* Player Snapshot overview: one bar per stat from a line at zero, worst season at the left end, best at the right (stat-tables.js, OVERVIEW) */
 .overview-card {
 	width: 100%;
 	max-width: 400px;
@@ -254,6 +254,11 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 .ov-row + .ov-row {
 	border-top: 1px solid #f0f1f2;
 }
+@media (max-width: 480px) {      /* a phone: narrower label and value columns, so the bars get more room */
+	.ov-row { grid-template-columns: 68px 1fr 82px; }
+	.ov-track { margin: 0 8px 0 2px; }
+	.ov-stat { width: 30px; margin-left: 3px; }
+}
 .ov-row.ov-gap {
 	border-top: 1px solid #c9ced2;
 }
@@ -273,24 +278,15 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 }
 .ov-fill {
 	position: absolute;
-	left: 0;
 	top: 0;
 	bottom: 0;
 }
-.ov-badge {
+.ov-zero {                     /* the line every bar starts from: zero rPC, the median creation usage */
 	position: absolute;
-	top: 50%;
-	transform: translate(-50%, -50%);
-	width: 22px;
-	height: 20px;
-	border-radius: 4px;
-	border: 2px solid #fff;
-	box-sizing: border-box;
-	font-size: 0.62em;
-	font-weight: 600;
-	display: flex;
-	align-items: center;
-	justify-content: center;
+	top: -3px;
+	bottom: -3px;
+	width: 1px;
+	background: #7d8387;
 }
 .ov-value {
 	font-size: 0.85em;
