@@ -19,6 +19,10 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
                                           Columns where lo == hi have none.
+    assets/data/site/percentiles.json     {"min_poss": .., "cuts": {column: [101 values]}}: for the Player
+                                          Snapshot's overview, the value at each percentile 0-100 of each
+                                          OVERVIEW_COLUMNS column, over the same player-seasons as the
+                                          colour scales (rounded values, as the page shows them)
 e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
 """
 
@@ -45,6 +49,12 @@ SEASON_TYPES = {
 }
 
 
+# The Player Snapshot's overview: each row's percentile among player-seasons with the colour minimum
+OVERVIEW_COLUMNS = ["Total creation usage"] + [
+    f"{c} rPC/{u}" for c in ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+                             "Transition", "Scoring", "Playmaking") for u in ("g", "36", "75")]
+
+
 def read_full(path: str) -> pd.DataFrame:
     return pd.read_csv(path, keep_default_na=False, na_values=[""], low_memory=False,
                        dtype={k: str for k in KEYS}, float_precision="round_trip")
@@ -66,6 +76,18 @@ def colour_ranges(frames: list[pd.DataFrame], poss: pd.Series, min_poss: float) 
             lo, hi = at(COLOUR_TRIM), at(1 - COLOUR_TRIM)
             if lo < hi:
                 out[col] = [lo, hi]
+    return out
+
+
+def percentile_cuts(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
+    """The value at each percentile 0-100 of each OVERVIEW_COLUMNS column over rows with min_poss+
+    possessions (the value at round(k / 100 * (n - 1)) in the sorted list, as colour_ranges picks them)."""
+    ok = df["Possessions"] >= min_poss
+    out = {}
+    for col in OVERVIEW_COLUMNS:
+        vals = df.loc[ok, col].dropna().astype(float).sort_values().to_numpy()
+        if len(vals):
+            out[col] = [float(vals[math.floor(k / 100 * (len(vals) - 1) + 0.5)]) for k in range(101)]
     return out
 
 
@@ -135,13 +157,21 @@ def main() -> int:
         ranges = colour_ranges([m, sh], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
                    os.path.join(site_dir, f"colour-ranges{sfx}.json"))
+        cuts = percentile_cuts(m, st["colour_min_poss"])
+        missing = [c for c in OVERVIEW_COLUMNS if c not in cuts]
+        if missing:
+            print(f"[ERROR] No values for the overview's percentiles ({kind}): {missing}")
+            return 1
+        write_json({"min_poss": st["colour_min_poss"], "cuts": cuts},
+                   os.path.join(site_dir, f"percentiles{sfx}.json"))
 
         last = seasons[-1] + sfx
         print(f"[OK]   Written ({kind}): league-table-site{sfx}.csv "
               f"({os.path.getsize(os.path.join(out_dir, f'league-table-site{sfx}.csv')) / 1e6:.1f} MB), "
               f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots), "
               f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
-              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)")
+              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB), "
+              f"percentiles{sfx}.json ({size(f'percentiles{sfx}.json') * 1e3:.0f} KB)")
     return 0
 
 

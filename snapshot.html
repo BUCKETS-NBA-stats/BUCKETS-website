@@ -21,6 +21,9 @@
 		<!-- Papa Parse CSV parser -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
+		<!-- html2canvas: the overview's Save picture button -->
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
 		<link rel="stylesheet" href="assets/css/stat-tables.css" />
 	</head>
 	<body class="is-preload">
@@ -42,53 +45,49 @@
 								</header>
 
 							<h2 class="snapshot-heading">Player Snapshot</h2>
-							<p class="snapshot-subhead"><span id="seasonLine"></span> &middot; <a id="careerLink" href="player.html"></a></p>
-							<h5 class="data-through" style="display:none"></h5>
+							<div id="estNote"></div>
 
-							<!-- Controls -->
-							<div class="row top-controls">
-								<div class="col-sm-6 custom-controls">
-									<div>
-										<label for="playerSelect">Player: </label>
-										<select id="playerSelect" style="width:250px;"></select>
+							<!-- The overview, with the menus to its right (above it on a phone) -->
+							<div class="snapshot-top">
+								<div class="snapshot-graphic">
+									<div id="overview" class="overview-card"></div>
+									<div class="overview-buttons">
+										<button id="savePicture" style="display:none">Save picture</button>
+										<button id="copyLink">Copy Link</button>
 									</div>
-									<div>
-										<label for="typeSelect">Season type:</label>
-										<select id="typeSelect">
-											<option value="regular" selected>Regular season</option>
-											<option value="playoffs">Playoffs</option>
-										</select>
+								</div>
+								<div class="snapshot-menus">
+									<div class="snapshot-player">
+										<div class="m-player">
+											<select id="playerSelect" aria-label="Player" style="width:100%;"></select>
+										</div>
+										<a id="careerLink" href="player.html">Career</a><span id="estMark"></span>
 									</div>
-									<div>
-										<label for="yearSelect">Season: </label>
-										<select id="yearSelect"></select>
+									<div class="snapshot-row">
+										<div class="m-season">
+											<select id="yearSelect" aria-label="Season"></select>
+										</div>
+										<div class="m-type">
+											<select id="typeSelect" aria-label="Season type">
+												<option value="regular" data-short="Regular" selected>Regular season</option>
+												<option value="playoffs">Playoffs</option>
+											</select>
+										</div>
+										<div class="m-unit">
+											<select id="statUnitSelect" aria-label="Units">
+												<option value="per game" data-short="Per game" selected>per game</option>
+												<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+												<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+											</select>
+										</div>
 									</div>
-									<div>
-										<label for="statUnitSelect">Units:</label>
-										<select id="statUnitSelect">
-											<option value="per game" selected>per game</option>
-											<option value="per 36 minutes">per 36 minutes</option>
-											<option value="per 75 possessions">per 75 possessions</option>
-										</select>
-									</div>
-									<div class="flex-spacer"></div>
-									<button id="copyLink" class="copy-link">Copy Link</button>
+									<p class="snapshot-facts" id="seasonLine"></p>
 								</div>
 							</div>
-							<div id="estNote"></div>
 
 							<div class="table-container" style="overflow-x: auto;">
 								<h3>Summary</h3>
-								<table id="summaryTable" class="snapshot-table"></table>
-
-								<h3>On-ball</h3>
-								<table id="onballTable" class="snapshot-table"></table>
-
-								<h3>Off-ball</h3>
-								<table id="offballTable" class="snapshot-table"></table>
-
-								<h3>Transition</h3>
-								<table id="transitionTable" class="snapshot-table"></table>
+								<table id="contextsTable" class="snapshot-table"></table>
 
 								<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
 								<table id="shotsTable" class="snapshot-table"></table>
@@ -161,8 +160,7 @@
 				$(function () {
 					var T = BucketsTables;
 					var DEFAULT_PLAYER = 'LeBron James';
-					var TABLES = { summary: '#summaryTable', onball: '#onballTable', offball: '#offballTable',
-					              transition: '#transitionTable', shots: '#shotsTable' };
+					var TABLES = { contexts: '#contextsTable', shots: '#shotsTable' };
 					// site/index.json: each player's seasons with the type's minimum of possessions (the same
 					// seasons as the Player Career page)
 					var index = { seasons: [], players: {} };
@@ -199,23 +197,27 @@
 					function redraw() {
 						var unit = $('#statUnitSelect').val();
 						var playoffs = type === 'playoffs';
-						$('#careerLink').attr('href', T.careerURL(player, type)).text(player + ' career');
+						$('#careerLink').attr('href', T.careerURL(player, type));
+						$('#estMark').empty();
 						if (!row) {
 							$('#seasonLine').text('No ' + (playoffs ? 'playoff runs' : 'seasons') + ' with ' + minPoss() +
 								'+ possessions');
 							$.each(TABLES, function (key, el) { $(el).empty(); });
 							$('#estNote').empty();
+							$('#overview').empty();
+							$('#savePicture').hide();
 							return;
 						}
 						var mark = BucketsEst.mark(player, season);
-						$('#seasonLine').html([
-							'<a href="league.html?' + $.param(T.withType({ season: season }, type)) + '">' +
-								season + (playoffs ? ' Playoffs' : '') + '</a>',
-							T.teamLink(row.Tm, season, type),
-							parseInt(row.Games, 10) + ' games',
-							Math.round(parseFloat(row.Possessions)).toLocaleString('en-US') + ' possessions'
-						].join(' &middot; ') + mark);
+						// Season, team and games are on the overview card; the mark (partly estimated) goes after
+						// the career link
+						$('#seasonLine').empty();
+						$('#estMark').html(mark);
 						$('#estNote').html(mark ? BucketsEst.note() : '');
+						// The date the data runs to, on the card, for the latest season only
+						var latest = season === index.seasons[index.seasons.length - 1];
+						T.overview('#overview', row, unit, type, latest ? window.BucketsDataThrough : null);
+						$('#savePicture').show();
 						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit); });
 						document.title = player + ' ' + season + (playoffs ? ' playoffs' : '') + ' snapshot';
 					}
@@ -244,6 +246,19 @@
 						}, type);
 					}
 
+					// On a phone the season type and units menus show short names (data-short), so the season,
+					// season type and units menus fit side by side
+					var phone = window.matchMedia('(max-width: 480px)');
+					function menuNames() {
+						$('#typeSelect option, #statUnitSelect option').each(function () {
+							var o = $(this);
+							if (!o.data('long')) o.data('long', o.text());
+							o.text(phone.matches && o.data('short') ? o.data('short') : o.data('long'));
+						});
+					}
+					menuNames();
+					phone.addEventListener('change', menuNames);
+
 					$('#typeSelect').val(type);
 					loadPlayers();
 
@@ -254,6 +269,11 @@
 						player = $(this).val() || DEFAULT_PLAYER;
 						fillSeasons();
 						show();
+					});
+					$('#savePicture').on('click', function () {
+						T.savePicture(document.getElementById('overview'),
+							player + ' ' + season + (type === 'playoffs' ? ' playoffs' : '') + ' overview',
+							new URL(T.snapshotURL(player, season, type), window.location.href).href);
 					});
 					$('#copyLink').on('click', function () {
 						T.copyLink('snapshot.html', T.withType({ player: player, season: season }, type));

@@ -59,7 +59,7 @@ PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
 N_COLS         = 363
-N_CHART_COLS   = 185
+N_CHART_COLS   = 237
 
 HAS_DATA_COLS = [
     "Has data? All", "Has data? Any category",
@@ -1225,6 +1225,21 @@ for season, yr in SEASONS:
     same = len(ch) == len(df) and (ch[CHART_KEYS].to_numpy() == df[CHART_KEYS].to_numpy()).all()
     run_check("8", "8d", f"{season} shot chart rows match the season CSV", bool(same))
 
+    # 8d2. FG%, 3PT FG%, FT% in [0, 100]; 3PT FG% is the 3PT zone's eFG% / 1.5; free-throw attempts not negative
+    _ch_names = list(dict.fromkeys(["Total"] + list(CONTEXTS) + ["Off-ball"]
+                                   + [p for g in PLAYTYPE_GROUPS.values() for p in g]))
+    bad = 0
+    for nm in _ch_names:
+        for c in (f"{nm} FG%", f"{nm} 3PT FG%") + (("Total FT%",) if nm == "Total" else ()):
+            v = f(ch, c)
+            bad += int(((v < 0) | (v > 100)).sum())
+        bad += int((f(ch, f"{nm} FTA") < -1e-9).sum())
+        e3 = f(ch, f"{nm} 3PT eFG%") if f"{nm} 3PT eFG%" in ch.columns else f(df, f"{nm} 3PT eFG%")
+        g3 = f(ch, f"{nm} 3PT FG%")
+        bad += int(((g3 - e3 / 1.5).abs() > 1e-6).sum()) + int((g3.isna() != e3.isna()).sum())
+    run_check("8", "8d2", f"{season} FG%, 3PT FG% (= 3PT eFG% / 1.5), FT% in range, FTA not negative", bad == 0,
+              f"n_bad={bad}")
+
     # 8e. A context's attempts in each zone are its play types' attempts
     for ctx, pts in PLAYTYPE_GROUPS.items():
         worst = 0.0
@@ -1278,6 +1293,9 @@ import importlib.util as _ilu
 _spec = _ilu.spec_from_file_location("build_site_csv", os.path.join(REPO_ROOT, "scripts", "site", "build_site_csv.py"))
 _bsc = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(_bsc)
+_spec = _ilu.spec_from_file_location("build_site_data", os.path.join(REPO_ROOT, "scripts", "site", "build_site_data.py"))
+_bsd = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_bsd)
 _KEYS = {"Player": str, "Year": str, "Season type": str, "Tm": str}
 _SITE = os.path.join(REPO_ROOT, "assets", "data", "site")
 
@@ -1368,6 +1386,24 @@ if _ok and os.path.exists(MASTER_CSV) and os.path.exists(CHART_CSV):
                                                            and np.abs(np.subtract(_exp[c], _cr["ranges"][c])).max() > 1e-9]
         run_check("8", "8h", f"Colour scales ({_kind}): 2nd to 98th percentile of each column over "
                   f"{_colour_min:,}+ possession seasons", not _diff, f"differ: {_diff[:5]}")
+        # The Player Snapshot overview's percentiles: for each of its columns, the value at
+        # round(k / 100 x (n - 1)) of the sorted values (as shown) over the same seasons, k = 0-100
+        _pf = os.path.join(_SITE, f"percentiles{_sfx}.json")
+        ok = os.path.exists(_pf)
+        run_check("8", "8h", f"percentiles{_sfx}.json exists", ok)
+        if ok:
+            with open(_pf, encoding="utf-8") as _f:
+                _pc = json.load(_f)
+            _bad = [] if _pc["min_poss"] == _colour_min else ["min_poss"]
+            if set(_pc["cuts"]) != set(_bsd.OVERVIEW_COLUMNS):
+                _bad.append("columns")
+            for c in _bsd.OVERVIEW_COLUMNS:
+                v = np.sort(_bsc.round_like_page(_both.loc[_poss, c].astype(float), _bsc.digits(c)).dropna().to_numpy())
+                exp = [float(v[int(np.floor(k / 100 * (len(v) - 1) + 0.5))]) for k in range(101)]
+                if c in _pc["cuts"] and np.abs(np.subtract(exp, _pc["cuts"][c])).max() > 1e-9:
+                    _bad.append(c)
+            run_check("8", "8h", f"percentiles{_sfx}.json: each overview column's value at every percentile over "
+                      f"{_colour_min:,}+ possession seasons", not _bad, f"differ: {_bad[:5]}")
 
 # 8i. All-time peaks file (scripts/site/build_peaks.py): for each season type, one row per player with
 #     his seasons that count (the League table's minimum of possessions) best first, and his best span

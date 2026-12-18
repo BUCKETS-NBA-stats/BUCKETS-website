@@ -16,6 +16,8 @@
 //   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition' | 'scoring' | 'playmaking'
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
+//   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
+//   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
 (function ($) {
 	'use strict';
 
@@ -74,7 +76,10 @@
 		rortg: { digits: 1, scale: 'diverging', sign: true },
 		count: { digits: 1, scale: 'up' },
 		fga:   { digits: 0, scale: 'up' },             // season totals, whole shots
-		tov:   { digits: 1, scale: 'down' }        // more turnovers shade orange
+		tov:   { digits: 1, scale: 'down' },       // more turnovers shade orange
+		rplays: { digits: 1, scale: 'diverging', sign: true },
+		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // rTS, rPassEff: percentage points
+		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' }   // fewer turnovers (below 0) shade green
 	};
 
 	var TIP = {
@@ -99,7 +104,12 @@
 		onballPass: 'Passes out of his own ISO, PNR or Post-up',
 		ts:         'True shooting %: points per shot, counting free throws',
 		scoreTov:   'Turnovers other than bad passes',
-		badPass:    'Bad-pass turnovers, including out of bounds'
+		badPass:    'Bad-pass turnovers, including out of bounds',
+		drivers:    'What drives rPC: how many plays he ran, how efficiently he shot and passed, and how often he turned it over',
+		rplays:     "Plays minus the plays we expect: an average player's share on the ball, his position's off the ball and in transition",
+		rts:        'How efficiently he shot, relative to the context and what we would expect for his volume (true shooting % points)',
+		rpass:      'How efficiently he passed, relative to the context and what we would expect for his volume (true shooting % points)',
+		rtov:       "His turnover rate minus the context's: negative means fewer turnovers than expected"
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -252,6 +262,12 @@
 		var lo = range.min, hi = range.max, scale = KINDS[kind].scale;
 		if (scale === 'up')   return mix(WHITE, GREEN,  (v - lo) / (hi - lo));
 		if (scale === 'down') return mix(WHITE, ORANGE, (v - lo) / (hi - lo));
+		// diverging-down: green below zero, white at zero, orange above
+		if (scale === 'diverging-down') {
+			if (lo >= 0) return mix(WHITE, ORANGE, (v - lo) / (hi - lo));
+			if (hi <= 0) return mix(GREEN, WHITE, (v - lo) / (hi - lo));
+			return v > 0 ? mix(WHITE, ORANGE, v / hi) : mix(WHITE, GREEN, v / lo);
+		}
 		// diverging: orange below zero, white at zero, green above
 		if (lo >= 0) return mix(WHITE, GREEN, (v - lo) / (hi - lo));
 		if (hi <= 0) return mix(ORANGE, WHITE, (v - lo) / (hi - lo));
@@ -398,32 +414,44 @@
 	 *  same scale as that column on the other pages.                     *
 	 * ------------------------------------------------------------------ */
 
-	function four(ctx) { return [C.rpc(ctx), C.pc(ctx), C.cusg(ctx), C.rortg(ctx)]; }
-
-	var ONBALL_SHARE = col('pct', 'Share', "Estimated % of team's on-ball plays used", 'On-ball share');
-	function playmakingRatio(ctx, title) {
-		return C.playmakingPct(title, ctx + ' playmaking ratio');
+	// The drivers of rPC (docs/calculation_spec.md, "What drives rPC")
+	var DRIVER = {
+		rplays: function (ctx) { return col('rplays', per('rPlays'), TIP.rplays, per(ctx + ' rPlays')); },
+		rts:    function (ctx) { return col('rpct', 'rTS', TIP.rts, ctx + ' rTS'); },
+		rpass:  function (ctx) { return col('rpct', 'rPassEff', TIP.rpass, ctx + ' rPE'); },
+		rtov:   function (ctx) { return col('rtov', 'rTOV', TIP.rtov, ctx + ' rTOV'); }
+	};
+	// One row of the snapshot's main table: value (rPC, cUSG%, rORTG), then the drivers. ts / pass: the
+	// context whose rTS / rPassEff the row shows, or null for none (Space and Crash have no passing).
+	function contextRow(label, ctx, title, ts, pass, children) {
+		return { label: label, title: title, children: children, cells: [
+			C.rpc(ctx), C.cusg(ctx), C.rortg(ctx),
+			DRIVER.rplays(ctx), ts ? DRIVER.rts(ts) : null, pass ? DRIVER.rpass(pass) : null, DRIVER.rtov(ctx)
+		] };
 	}
-	function ts(ctx) {
-		return col('pct', 'TS%', 'True shooting %', ctx + ' TS%');
-	}
 
-	// Shot chart: field goal attempts (season total) and eFG% over all shots, then from each
-	// distance, then the share of shots that were catch-and-shoot. The FGA, catch-and-shoot and
-	// play-type columns, and Total eFG%, come from the shot chart file (BucketsTables.loadSeason with
-	// shotChart); the contexts' eFG% is in the season file. Distances for contexts and play types are
-	// estimates. Catch-and-shoot % is by context only, so play-type rows leave it blank.
+	// Shot chart: field goal attempts (season total) and FG% over all shots, free throws, then FGA and FG%
+	// from each distance, then the share of shots that were catch-and-shoot. FG% from a two-point distance
+	// is its eFG% (the same number for twos). Free-throw attempts for contexts and play types are
+	// estimates (their free throws made over his season FT%); FT% is his box score, on the Overall row
+	// only. These come from the shot chart file (BucketsTables.loadSeason with shotChart), the contexts'
+	// distance columns from the season file. Distances for contexts and play types are estimates.
+	// Catch-and-shoot % is by context only, so play-type rows leave it blank.
 	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
 		var cells = [
 			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA'),
-			col('pct', 'eFG%', 'Effective field goal %', name + ' eFG%')
+			col('pct', 'FG%', 'Field goal %', name + ' FG%'),
+			col('fga', 'FTA', name === 'Total' ? 'Free-throw attempts, season total'
+				: 'Free-throw attempts, season total (estimated: free throws made / his FT%)', name + ' FTA'),
+			name === 'Total' ? col('pct', 'FT%', 'Free-throw %', 'Total FT%') : null
 		];
 		DISTANCES.forEach(function (d) {
 			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
 				name + ' ' + d[0] + ' FGA'));
-			cells.push(col('pct', 'eFG%', 'Effective field goal % from ' + d[1], name + ' ' + d[0] + ' eFG%'));
+			cells.push(col('pct', 'FG%', 'Field goal % from ' + d[1],
+				name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%')));
 		});
 		if (!catchShoot) return cells.concat([null, null]);
 		return cells.concat([
@@ -438,87 +466,27 @@
 		}) };
 	}
 
-	// Off-ball scoring: Space and Crash, i.e. Off-ball less Connect (connective passing). Reads the
-	// "Off-ball Scoring ..." columns once the pipeline writes them (and then gets their colour scale);
-	// until then it works them out from Off-ball and Off-ball: Connect, uncoloured.
-	var OFF_SC = 'Off-ball Scoring', MIN_PLAYS_RORTG = 10;
-	function offballScoring() {
-		function less(stat) {
-			return function (r, s) {
-				var own = OFF_SC + stat(s);
-				if (own in r) return num(r, own);
-				var a = num(r, 'Off-ball' + stat(s)), b = num(r, 'Off-ball: Connect' + stat(s));
-				return a === null ? null : a - (b || 0);
-			};
-		}
-		var rpc = less(per(' rPC')), plays = less(per(' Plays'));
-		return [
-			col('rpc', per('rPC'), TIP.rpc, per(OFF_SC + ' rPC'), { value: rpc }),
-			col('pc', per('PC'), TIP.pc, per(OFF_SC + ' PC'), { value: less(per(' PC')) }),
-			col('pct', 'cUSG%', TIP.cusg, OFF_SC + ' creation usage',
-				{ value: less(function () { return ' creation usage'; }) }),
-			col('rortg', 'rORTG', TIP.rortg, OFF_SC + ' rORTG', { value: function (r) {
-				if ((OFF_SC + ' rORTG') in r) return num(r, OFF_SC + ' rORTG');
-				var v = rpc(r, '/75'), n = plays(r, '/75');
-				var total = n === null ? 0 : n * num(r, 'Possessions') / 75;
-				return v === null || !n || total < MIN_PLAYS_RORTG ? null : 100 * v / n;
-			} })
-		];
-	}
-
-	var offball = four('Off-ball');
-
 	// groups: header over each run of columns; the column headers come from the first row's cells.
 	// noGroupRow: leave out the row of group headers (the groups still get their dividing lines).
 	var SNAPSHOT = {
-		summary: {
-			groups: [{ label: 'Overall', size: 4 }, { label: 'Scoring', size: 4 }, { label: 'Playmaking', size: 4 }],
+		contexts: {
+			groups: [{ label: '', size: 3 }, { label: 'Drivers', title: TIP.drivers, size: 4 }],
 			rows: [
-				{ label: 'Overall', cells: four('Total').concat(four('Scoring'), four('Playmaking')) },
-				{ label: 'On-ball', title: TIP.onball,
-				  cells: four('On-ball').concat(four('On-ball Scoring'), four('On-ball Playmaking')) },
-				{ label: 'Off-ball', title: TIP.offball,
-				  cells: offball.concat(offballScoring(), four('Off-ball: Connect')) },
-				{ label: 'Transition', title: TIP.transition,
-				  cells: four('Transition').concat(four('Transition Scoring'), four('Transition Playmaking')) }
-			]
-		},
-		onball: {
-			noGroupRow: true,
-			groups: [{ size: 2 }, { size: 5 }],
-			rows: [
-				{ label: 'On-ball', title: TIP.onball, cells: [
-					ONBALL_SHARE,
-					playmakingRatio('On-ball', '% of on-ball plays used for playmaking (vs. scoring)')
-				].concat(C.box('On-ball'), ts('On-ball')) }
-			]
-		},
-		offball: {
-			groups: [{ label: 'Overall', size: 4 }, { label: 'Box score', size: 5 }],
-			rows: [
-				['Off-ball overall', 'Off-ball', TIP.offball],
-				['Space', 'Off-ball: Space', TIP.space],
-				['Crash', 'Off-ball: Crash', TIP.crash],
-				['Connect', 'Off-ball: Connect', TIP.connect]
-			].map(function (c) {
-				// Assists only on Off-ball overall and Connect (Space and Crash are scoring plays)
-				var ast = C.ast(c[1]);
-				if (c[1] !== 'Off-ball' && c[1] !== 'Off-ball: Connect') ast = $.extend({}, ast, { value: function () { return null; } });
-				return { label: c[0], title: c[2], cells: four(c[1]).concat(
-					C.pts(c[1]), ast, C.tov(c[1]), C.plays(c[1]), ts(c[1])) };
-			})
-		},
-		transition: {
-			noGroupRow: true,
-			groups: [{ size: 1 }, { size: 5 }],
-			rows: [
-				{ label: 'Transition', title: TIP.transition, cells: [
-					playmakingRatio('Transition', '% of transition plays used for playmaking (vs. scoring)')
-				].concat(C.box('Transition'), ts('Transition')) }
+				contextRow('Overall', 'Total', null, 'Total', 'Total'),
+				contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball'),
+				contextRow('Off-ball', 'Off-ball', TIP.offball, 'Off-ball', 'Off-ball: Connect', [
+					contextRow('Space', 'Off-ball: Space', TIP.space, 'Off-ball: Space', null),
+					contextRow('Crash', 'Off-ball: Crash', TIP.crash, 'Off-ball: Crash', null),
+					contextRow('Connect', 'Off-ball: Connect', TIP.connect, null, 'Off-ball: Connect')
+				]),
+				contextRow('Transition', 'Transition', TIP.transition, 'Transition', 'Transition'),
+				contextRow('Scoring', 'Scoring', TIP.scoring, 'Total', null),
+				contextRow('Playmaking', 'Playmaking', TIP.playmaking, null, 'Total')
 			]
 		},
 		shots: {
-			groups: [{ label: 'Total', size: 2 }].concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
+			groups: [{ label: 'Total', size: 2 }, { label: 'Free throws', size: 2 }]
+				.concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
 				.concat({ label: 'Catch & shoot %', size: 2 }),
 			rows: [
 				{ label: 'Overall', cells: shotCells('Total', true) },
@@ -662,6 +630,104 @@
 		}).then(ready).then(done);
 	}
 
+	/* ------------------------------------------------------------------ *
+	 *  Player Snapshot overview                                           *
+	 * ------------------------------------------------------------------ */
+
+	// One row per stat: rPC in the page's unit, Volume as creation usage. Each bar shows his percentile
+	// among player-seasons with the colour scales' minimum of possessions in every season
+	// (percentiles.json: the value at each percentile 0-100, from scripts/site/build_site_data.py).
+	// gap: a line above the row.
+	var OVERVIEW = [
+		{ label: 'Overall value', key: 'Total rPC', lead: true },
+		{ label: 'Volume', key: 'Total creation usage', usage: true },
+		{ label: 'On ball', key: 'On-ball rPC', gap: true },
+		{ label: 'Space', key: 'Off-ball: Space rPC' },
+		{ label: 'Crash', key: 'Off-ball: Crash rPC' },
+		{ label: 'Connect', key: 'Off-ball: Connect rPC' },
+		{ label: 'Transition', key: 'Transition rPC' },
+		{ label: 'Scoring', key: 'Scoring rPC', gap: true },
+		{ label: 'Playmaking', key: 'Playmaking rPC' }
+	];
+	var BOX = 22;                                    // width of the percentile box, px
+	var MID = [176, 181, 185];                       // bar colour at the 50th percentile
+
+	// His percentile from the values at percentiles 0-100: the middle of a run of equal values, else
+	// in proportion between the two around him. Shown 1-99.
+	function percentile(v, cuts) {
+		var lo = 0, hi = cuts.length - 1, p;
+		while (lo < cuts.length && cuts[lo] < v) lo++;
+		while (hi >= 0 && cuts[hi] > v) hi--;
+		if (lo <= hi) p = (lo + hi) / 2;
+		else if (hi < 0) p = 0;
+		else if (lo >= cuts.length) p = 100;
+		else p = hi + (v - cuts[hi]) / (cuts[lo] - cuts[hi]);
+		return Math.max(1, Math.min(99, Math.round(p)));
+	}
+
+	function barColour(p) {
+		return p < 50 ? mix(ORANGE, MID, p / 50) : mix(MID, GREEN, (p - 50) / 50);
+	}
+
+	// note: text (or a promise of it) for the card's footer, e.g. the date the data runs to; none if empty
+	var overviewDrawn = 0;
+	function overview(el, row, unit, type, note) {
+		var draw = ++overviewDrawn, s = SUFFIX[unit], t = TYPES[typeOf(type)];
+		fetchJSON('site/percentiles' + t.sfx + '.json').then(function (pct) {
+			if (draw !== overviewDrawn) return;          // a later choice has overtaken this one
+			var games = parseInt(row.Games, 10);
+			// The season links to the League page, the team to the Team page
+			var h = '<div class="ov-head"><div><div class="ov-name">' + row.Player + '</div><div class="ov-sub">' +
+				'<a href="league.html?' + $.param(withType({ season: row.Year }, type)) + '">' + row.Year +
+				(typeOf(type) === 'playoffs' ? ' Playoffs' : '') + '</a> &middot; ' + teamLink(row.Tm, row.Year, type) +
+				' &middot; ' + games + (games === 1 ? ' game' : ' games') + '</div></div>' +
+				'<div class="ov-title">Offensive creation</div></div>';
+			OVERVIEW.forEach(function (r) {
+				var key = r.usage ? r.key : r.key + s, v = num(row, key), cuts = pct.cuts[key];
+				var stat = r.usage ? 'cUSG' : 'rPC' + s;
+				h += '<div class="ov-row' + (r.lead ? ' ov-lead' : '') + (r.gap ? ' ov-gap' : '') + '">' +
+					'<div class="ov-label">' + r.label + '</div>';
+				if (v === null || !cuts) {
+					h += '<div class="ov-track"></div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
+						stat + '</span></div></div>';
+					return;
+				}
+				var p = percentile(v, cuts), c = barColour(p), col = 'rgb(' + c.join(',') + ')';
+				var ink = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.6 ? '#3d4449' : '#ffffff';
+				// The box's centre runs from half a box in from the start of the track to half a box from
+				// its end, so the bars all start at the same place; the bar runs to the box's centre
+				var at = 'calc((100% - ' + BOX + 'px) * ' + (p / 100) + ' + ' + (BOX / 2) + 'px)';
+				h += '<div class="ov-track"><div class="ov-fill" style="width:' + at + ';background:' + col + '"></div>' +
+					'<div class="ov-badge" style="left:' + at + ';background:' + col + ';color:' + ink + '">' + p +
+					'</div></div><div class="ov-value">' + (r.usage ? format(v, 'pct') : (v > 0 ? '+' : '') + v.toFixed(2)) +
+					'<span class="ov-stat">' + stat + '</span></div></div>';
+			});
+			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div></div>' +
+				'<div class="ov-brand">BUCKETS</div></div>';
+			$(el).html(h);
+			Promise.resolve(note).then(function (text) {
+				if (draw === overviewDrawn && text) $(el).find('.ov-note').text(text);
+			});
+		});
+	}
+
+	// Save the overview card el as a PNG named name.png, with link (the page's address) written in its footer
+	function savePicture(el, name, link) {
+		html2canvas(el, { scale: 3, backgroundColor: '#ffffff', onclone: function (doc) {
+			var card = doc.getElementById(el.id), foot = card.querySelector('.ov-foot-text');
+			$(card).addClass('ov-saved');
+			// Easy to read and type: no https://, + for spaces, the address and the player-season on two lines
+			var at = link ? link.replace(/^https?:\/\//, '').replace(/%20/g, '+').split('?') : [];
+			if (foot && at.length) $(foot).append($('<div class="ov-link">').append(
+				$('<div>').text(at[0]), at[1] ? $('<div>').text('?' + at[1]) : null));
+		} }).then(function (canvas) {
+			var a = document.createElement('a');
+			a.download = name.replace(/[^\w-]+/g, '-') + '.png';
+			a.href = canvas.toDataURL('image/png');
+			a.click();
+		});
+	}
+
 	// "Copy Link" buttons: copy this page's URL with the given query parameters
 	function copyLink(page, params) {
 		// relative to this page, so it works when the site lives in a folder (GitHub Pages)
@@ -716,6 +782,8 @@
 		snapshotURL: snapshotURL,
 		careerURL: careerURL,
 		teamLink: teamLink,
-		snapshot: snapshot
+		snapshot: snapshot,
+		overview: overview,
+		savePicture: savePicture
 	};
 })(jQuery);

@@ -1176,8 +1176,9 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             same way. Passes = passing plays less bad passes. Pass value = padded passing points +
             CTG_TOV_PENALTY x receiver turnovers, as in rPC; the baseline is passes x the league's pass
             value per pass in the group, less the volume part.
-    rTOV  = (expected turnovers - his turnovers) / plays. His turnovers: scoring turnovers and bad passes
-            (not receiver turnovers); expected: each group's plays x its league rate of the same.
+    rTOV  = (his turnovers - expected turnovers) / plays: negative is fewer than expected. His turnovers:
+            scoring turnovers and bad passes (not receiver turnovers); expected: each group's plays x its
+            league rate of the same.
     rPlays = plays - expected plays. On-ball: the equal share (onball_volume.py) per 75 x his possessions,
             split between scoring and passing by the league's shares for the Scoring and Playmaking views;
             off-ball play types, connective passing and transition: rPC's expected plays for his position
@@ -1314,7 +1315,7 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             out[f"{c} rPE"] = ((d["V"] - d["Bp"]) / (2 * d["Dp"])).where(
                 d["n_p"] - d["b"] >= MIN_PLAYS_RORTG).where(mask)
         n = d["n_s"] + d["n_p"]
-        out[f"{c} rTOV"] = ((d["x_s"] + d["x_p"] - d["t_s"] - d["b"]) / n).where(n >= MIN_PLAYS_RORTG).where(mask)
+        out[f"{c} rTOV"] = ((d["t_s"] + d["b"] - d["x_s"] - d["x_p"]) / n).where(n >= MIN_PLAYS_RORTG).where(mask)
         r = n - d["e_s"] - d["e_p"]
         for rate, divisor in rates:
             out[f"{c} rPlays/{rate}"] = (r / divisor).where(mask)
@@ -1489,7 +1490,8 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     Roll/Pop counts as rolls in Crash and pops in Space (roll_pop_parts): its parts are in pt1b and df_stg.
 
     chart: if given, filled with the shot chart file's columns (season FGA and catch-and-shoot share by
-           zone for each context, FGA and eFG% by zone for each play type).
+           zone for each context, FGA and eFG% by zone for each play type; FG%, 3PT FG% and FTA for Total,
+           each context and each play type; Total FT%).
 
     Args:
         base: phase6 player base (index PLAYER_ID) with gp, min, poss, est_hc_pm_plays_final,
@@ -1576,10 +1578,13 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     ftm_box, fta_box = box("nba_trad__FTM"), box("nba_trad__FTA")
     lg_ft = ftm_box.sum() / fta_box.sum() if fta_box.sum() > 0 else 0.75
     ft_pct = (ftm_box / fta_box).where((fta_box > 0) & (ftm_box > 0)).fillna(lg_ft)
+    def ft_made(slug: str) -> pd.Series:
+        """Free throws made in a play type: its points less 2 x FGM less 3PM."""
+        return (stg_col(slug, "PTS").fillna(0.0) - 2 * shots[slug][1] - shots[slug][2]).clip(lower=0.0)
     for ctx, slugs in _CONTEXTS.items():
         p = sum(stg_col(s, "PTS").fillna(0.0) for s in slugs)
         fga = sum(shots[s][0] for s in slugs)
-        ftm = sum((stg_col(s, "PTS").fillna(0.0) - 2 * shots[s][1] - shots[s][2]).clip(lower=0.0) for s in slugs)
+        ftm = sum(ft_made(s) for s in slugs)
         tsa = fga + 0.44 * ftm / ft_pct
         cols[f"{ctx} TS%"] = (p / (2 * tsa)).where(tsa >= MIN_SHOTS).where(has[ctx])
     tsa = box("nba_trad__FGA") + 0.44 * fta_box
@@ -1638,6 +1643,26 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
             a, m, m3 = shots[slug]
             chart[f"{lab} FGA"] = a
             chart[f"{lab} eFG%"] = ((m + 0.5 * m3) / a).where(a >= MIN_SHOTS)
+        # FG% (blank under MIN_SHOTS attempts) and free-throw attempts: Total from the box score; contexts
+        # and play types from their makes, and their free throws made over his season FT% (as for TS%).
+        # Technical free throws are in no play type, so the contexts' attempts don't add up to Total's.
+        chart["Total FG%"] = (box("nba_trad__FGM") / fga_box).where(fga_box >= MIN_SHOTS)
+        chart["Total FTA"] = fta_box
+        chart["Total FT%"] = (ftm_box / fta_box).where(fta_box >= MIN_SHOTS)
+        groups = {**{ctx: slugs for ctx, slugs in _CONTEXTS.items()},
+                  **{lab: [slug] for slug, lab in _PLAYTYPE_LABELS.items()}}
+        for name, slugs in groups.items():
+            a = sum(shots[s][0] for s in slugs)
+            fg = (sum(shots[s][1] for s in slugs) / a).where(a >= MIN_SHOTS)
+            fta = sum(ft_made(s) for s in slugs) / ft_pct
+            if name in _CONTEXTS:
+                fg, fta = fg.where(has[name]), fta.where(has[name])
+            chart[f"{name} FG%"] = fg
+            chart[f"{name} FTA"] = fta
+        # 3PT FG%: the 3PT zone's eFG% / 1.5 (the shot table shows FG% by zone; for twos it's eFG%)
+        chart["Total 3PT FG%"] = cols["Total 3PT eFG%"] / 1.5
+        for ctx in _CONTEXTS:
+            chart[f"{ctx} 3PT FG%"] = cols[f"{ctx} 3PT eFG%"] / 1.5
         ptab = sz.context_table(est, {lab: [s] for s, lab in _PLAYTYPE_LABELS.items()},
                                 min_zone_att=MIN_SHOTS).reindex(base.index)
         for lab in _PLAYTYPE_LABELS.values():
@@ -1645,6 +1670,7 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
                 chart[f"{lab} {z} FGA"] = ptab[f"{lab} {z} FGA"].where(has_zone)
             for z in sz.ZONES:
                 chart[f"{lab} {z} eFG%"] = ptab[f"{lab} {z} eFG%"].where(has_zone)
+            chart[f"{lab} 3PT FG%"] = chart[f"{lab} 3PT eFG%"] / 1.5
     return cols
 
 
