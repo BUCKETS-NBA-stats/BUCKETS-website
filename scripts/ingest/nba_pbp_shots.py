@@ -445,14 +445,15 @@ def main() -> int:
             path = os.path.join(game_dir, f"{g}.csv")
             if os.path.exists(path):
                 a = pd.read_csv(path, dtype={"game_id": str})
-                if ("source" not in a or (a["source"] != "playbyplayv3").all()) and cut_short(a, g):
-                    todo.append(g)
+                if len(a) == 0 or (("source" not in a or (a["source"] != "playbyplayv3").all()) and cut_short(a, g)):
+                    todo.append(g)   # an empty file: saved before its play-by-play was posted
     if args.max_games is not None:
         todo = todo[:args.max_games]
     print(f"[INFO] {season} {season_type}: {len(games)} games, {len(todo)} to fetch from {source}", flush=True)
 
     fetched = fails = 0
     failed: list[str] = []
+    pending: list[str] = []
     for gid in todo:
         try:
             try:
@@ -464,6 +465,12 @@ def main() -> int:
                 if not rosters:
                     rosters = fetch_rosters(season, season_type)
                 a = fetch_v3(gid, rosters.get(gid, {}))
+                if live and cut_short(a, gid):
+                    # neither feed matches the box score yet (a game just played, its play-by-play not
+                    # fully posted): leave it unsaved so the next run fetches it again
+                    pending.append(gid)
+                    print(f"[INFO] {gid}: play-by-play not complete on either feed yet; left for the next run", flush=True)
+                    continue
         except Exception as e:
             fails += 1
             failed.append(gid)
@@ -533,7 +540,7 @@ def main() -> int:
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "season": season, "season_type": season_type, "source": source,
         "ok": not problems, "games": int(len(games)), "games_fetched": int(len(have)),
-        "fetched_this_run": int(fetched), "failed_this_run": failed, "games_from_playbyplayv3": from_v3,
+        "fetched_this_run": int(fetched), "failed_this_run": failed, "pending_this_run": pending, "games_from_playbyplayv3": from_v3,
         "shots": int(len(shots)), "fga_match_rate": round(fga_match, 4), "fga_within_tolerance_rate": round(fga_close, 4),
         "fga_total_gap": round(fga_total_gap, 6), "games_fgm_off": len(fgm_off),
         "assisted_vs_box_ast": round(float(ast_game.sum() / box_ast.sum()), 4) if len(ast_game) else None,
