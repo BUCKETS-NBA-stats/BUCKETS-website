@@ -14,6 +14,7 @@ from scripts.calculate.config import build_config, NONPASS_TOV_SHARE, potential_
 import scripts.calculate.passer_share_model as psm
 import scripts.calculate.passing_split as psplit
 import scripts.calculate.volume_baseline as vb
+import scripts.stage.fill_playtypes as fpt
 import scripts.calculate.onball_volume as ov
 import scripts.calculate.shot_quality as sq
 import scripts.calculate.passer_shooter_split as pss
@@ -30,8 +31,8 @@ PLAYTYPES = [
     {"slug": "prballhandler", "name": "PNRBH",       "category": "on_ball"},
     {"slug": "postup",        "name": "Post-Up",      "category": "on_ball"},
     {"slug": "misc",          "name": "Misc",         "category": "on_ball"},
-    {"slug": "prrollman",     "name": "Roll and Pop", "category": "partner"},
-    {"slug": "handoff",       "name": "Handoff",      "category": "partner"},
+    {"slug": "prrollman",     "name": "Roll and Pop", "category": "crash and space"},
+    {"slug": "handoff",       "name": "Handoff",      "category": "space"},
     {"slug": "spotup",        "name": "Spot-Up",      "category": "space"},
     {"slug": "offscreen",     "name": "Off-Screen",   "category": "space"},
     {"slug": "cut",           "name": "Open Rim",     "category": "crash"},
@@ -1088,10 +1089,10 @@ def phase4_transition(
 # ── Playtype slug groups (used by Phase 5 and Phase 6) ───────────────────────
 
 _ON_BALL_SLUGS    = ["iso", "prballhandler", "postup", "misc"]
-_PARTNER_SLUGS    = ["prrollman", "handoff"]
-_SPACE_SLUGS      = ["spotup", "offscreen"]
-_CRASH_SLUGS      = ["cut", "offrebound"]
-_ALL_SCORING_SLUGS = _ON_BALL_SLUGS + _PARTNER_SLUGS + _SPACE_SLUGS + _CRASH_SLUGS
+# Roll/Pop is calculated as one play type and shown as two (roll_pop_parts): rolls in Crash, pops in Space
+_SPACE_SLUGS      = ["spotup", "offscreen", "handoff", sz.POP]
+_CRASH_SLUGS      = ["cut", "offrebound", sz.ROLL]
+_ALL_SCORING_SLUGS = _ON_BALL_SLUGS + ["prrollman", "handoff", "spotup", "offscreen", "cut", "offrebound"]
 
 
 # ── Phase 6 ──────────────────────────────────────────────────────────────────
@@ -1121,8 +1122,7 @@ def _rates(base: pd.DataFrame, raw_col: str, gp: pd.Series, mins: pd.Series,
 # Contexts for the box-score and shot-zone columns: output label -> play type slugs
 _CONTEXTS = {
     "On-ball":           _ON_BALL_SLUGS,
-    "Off-ball":          _PARTNER_SLUGS + _SPACE_SLUGS + _CRASH_SLUGS,
-    "Off-ball: Partner": _PARTNER_SLUGS,
+    "Off-ball":          _SPACE_SLUGS + _CRASH_SLUGS,
     "Off-ball: Space":   _SPACE_SLUGS,
     "Off-ball: Crash":   _CRASH_SLUGS,
     "Transition":        [TRANSITION_SLUG],
@@ -1132,14 +1132,139 @@ _CONTEXTS = {
 # Play-type names in the shot chart file (transition is a context of its own)
 _PLAYTYPE_LABELS = {
     "iso": "ISO", "prballhandler": "PnR ball handler", "postup": "Post-up", "misc": "Misc",
-    "prrollman": "Roll/Pop", "handoff": "Handoff", "spotup": "Spot-up", "offscreen": "Off-screen",
+    sz.ROLL: "Roll", sz.POP: "Pop", "handoff": "Handoff", "spotup": "Spot-up", "offscreen": "Off-screen",
     "cut": "Cut", "offrebound": "Putbacks",
 }
 _CS_ZONES = ["16 ft-3PT", "3PT"]          # zones with a catch-and-shoot share in the shot chart file
 
 
+def synergy_fg3a(raw_dir: str) -> pd.DataFrame:
+    """Each player's 3PA in each play type (index PLAYER_ID, columns play-type slugs), from the Synergy
+    archive (synergy_playtypes.parquet; run scripts/ingest/synergy_archive.py if it's missing)."""
+    s = pd.read_parquet(os.path.join(raw_dir, "synergy_playtypes.parquet"))
+    s = s[s["PLAY_TYPE"].isin(fpt.API_TO_SLUG) & s["PLAYER_ID"].notna()]
+    return (s.groupby([s["PLAYER_ID"].astype("int64"), s["PLAY_TYPE"].map(fpt.API_TO_SLUG)])["FG3A"]
+            .sum().unstack())
+
+
+def zone_estimate(stg: pd.DataFrame, raw_dir: str) -> tuple[pd.DataFrame, dict, dict]:
+    """
+    Shot-zone estimate (shot_zones.py) for the players in stg (staging, one row per player, index PLAYER_ID),
+    with Roll/Pop's shots split into rolls and pops (shot_zones.split_roll_pop).
+    Returns (zin, est, est_rp): the estimate's inputs (index as stg), its result, and the estimate the
+    Roll/Pop split uses. From camera tracking on, est_rp is est. Before it (no tracking in the season) est is
+    empty, and est_rp is the same estimate with each player's catch-and-shoot and pull-up counts taken as
+    typical for his play types (shot_zones.typical_tracking) and his 3PA in each play type from Synergy.
+    Only the Roll/Pop split uses it; the shot chart's zones by play type wait for tracking.
+    """
+    def stg_col(slug: str, stat: str) -> pd.Series:
+        c = f"nba_pt_{slug}__{stat}"
+        return stg[c].astype(float) if c in stg.columns else pd.Series(float("nan"), index=stg.index)
+
+    zin = pd.DataFrame(index=stg.index)
+    for slug in sz.SLUGS:
+        zin[f"fga_{slug}"] = stg_col(slug, "FGA")
+        zin[f"fgm_{slug}"] = stg_col(slug, "FGM")
+        zin[f"fg3m_{slug}"] = stg_col(slug, "FG3M")
+    sz.zone_inputs(stg, zin)
+    for k in ("cs", "pu"):
+        for st in ("FG2A", "FG2M", "FG3A", "FG3M"):
+            zin[f"{k}_{st}"] = stg.get(f"nba_trk__{k}_{st}", pd.Series(float("nan"), index=stg.index))
+    zin = zin.astype(float)
+    est = sz.split_roll_pop(sz.estimate(zin))
+    if zin[sz._KCOLS].notna().any().any():
+        return zin, est, est
+    zr = zin.copy()
+    f3a = synergy_fg3a(raw_dir)
+    for s in sz.SLUGS:
+        zr[f"fg3a_{s}"] = f3a[s].reindex(zr.index) if s in f3a.columns else float("nan")
+    zr[sz._KCOLS] = sz.typical_tracking(zr)
+    return zin, est, sz.split_roll_pop(sz.estimate(zr))
+
+
+def _pop_fractions(est: dict, zin: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """
+    Each player's pops as a share of his Roll/Pop attempts, and of its two-point makes (index as zin).
+    From the shot-zone estimate; a player without one gets the season's share over the players with one.
+    """
+    att, mk = est["att"], est["mk"]
+    a_r, a_p = att[sz.ROLL].sum(axis=1), att[sz.POP].sum(axis=1)
+    m_r, m_p = mk[sz.ROLL].sum(axis=1), mk[sz.POP].drop(columns="3PT").sum(axis=1)
+    fa = (a_p / (a_r + a_p)).reindex(zin.index)
+    fm = (m_p / (m_r + m_p)).reindex(zin.index)
+    fa = fa.fillna(a_p.sum() / max((a_r + a_p).sum(), 1e-9))
+    fm = fm.fillna(m_p.sum() / max((m_r + m_p).sum(), 1e-9))
+    return fa, fm
+
+
+def roll_pop_parts(rp: pd.DataFrame, est: dict, zin: pd.DataFrame, stg: pd.DataFrame,
+                   cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """
+    Roll/Pop, calculated as one play type (Phase 1b), split into rolls (shown in Crash) and pops (shown in
+    Space). Spec: docs/calculation_spec.md, "Roll and Pop".
+
+    Shots:  his Roll/Pop attempts and two-point makes split by his pops' share in the shot-zone estimate
+            (_pop_fractions); every three is a pop. Kept within attempts: pops get at least his 3PM, and
+            neither part more makes than attempts.
+    Points: pops get the points from their shots; rolls the rest (their shots and every free throw).
+    Plays:  pops get their shots and their share of his turnovers (by shots); rolls the rest (their
+            shots, their turnovers and every free-throw trip).
+    Value:  one baseline per play for both (the player chooses whether to roll or pop): each part's
+            baseline points and expected turnovers are his Roll/Pop ones times its share of his plays,
+            so rolls + pops = Roll/Pop in points, plays, turnovers and pab.
+
+    Args:
+        rp:  Phase 1b output for prrollman.
+        est, zin: zone_estimate output.
+        stg: staging, one row per player, index PLAYER_ID.
+    Returns (roll, pop, shots): roll and pop are rp's layout for PLAYER_ID, pts, scoring_plays,
+        scoring_tovs, pab (and listed); shots has staging-style columns nba_pt_{roll,pop}__{FGA,FGM,FG3M,PTS}
+        indexed by PLAYER_ID.
+    """
+    pen = cfg["CTG_TOV_PENALTY"]
+    pid = pd.Index(rp["PLAYER_ID"].astype("int64"), name="PLAYER_ID")
+
+    def col(stat: str) -> np.ndarray:
+        c = f"nba_pt_prrollman__{stat}"
+        v = stg[c] if c in stg.columns else pd.Series(0.0, index=stg.index)
+        return v.astype(float).reindex(pid).fillna(0.0).to_numpy()
+
+    a = col("FGA")
+    m = np.minimum(col("FGM"), a)
+    m3 = np.minimum(col("FG3M"), m)
+    m2 = m - m3
+    fa, fm = _pop_fractions(est, zin)
+    pop_a = np.clip(a * fa.reindex(pid).fillna(0.0).to_numpy(), m3, a)
+    pop_m2 = np.clip(m2 * fm.reindex(pid).fillna(0.0).to_numpy(), 0.0, pop_a - m3)
+    pop_m2 = np.maximum(pop_m2, m2 - (a - pop_a))          # roll makes can't pass roll attempts
+
+    num = lambda c: rp[c].astype(float).fillna(0.0).to_numpy()
+    pts, n, tovs = num("pts"), num("scoring_plays"), num("scoring_tovs")
+    pop_pts = np.minimum(2 * pop_m2 + 3 * m3, np.maximum(pts, 0.0))
+    pop_tov = tovs * np.divide(pop_a, a, out=np.zeros_like(a), where=a > 0)
+    pop_n = np.clip(pop_a + pop_tov, 0.0, np.maximum(n, 0.0))
+    w = np.divide(pop_n, n, out=np.zeros_like(n), where=n > 0)
+    baseline = pts + num("tov_penalty") - num("pab")
+    pop_pab = pop_pts + (pop_tov - num("xTOVs") * w) * pen - baseline * w
+
+    keep = ["PLAYER_ID"] + (["listed"] if "listed" in rp.columns else [])
+    pop = rp[keep].copy()
+    pop["pts"], pop["scoring_plays"], pop["scoring_tovs"], pop["pab"] = pop_pts, pop_n, pop_tov, pop_pab
+    roll = rp[keep].copy()
+    roll["pts"], roll["scoring_plays"] = pts - pop_pts, n - pop_n
+    roll["scoring_tovs"], roll["pab"] = tovs - pop_tov, num("pab") - pop_pab
+
+    shots = pd.DataFrame({
+        f"nba_pt_{sz.ROLL}__FGA": a - pop_a, f"nba_pt_{sz.ROLL}__FGM": m2 - pop_m2,
+        f"nba_pt_{sz.ROLL}__FG3M": 0.0, f"nba_pt_{sz.ROLL}__PTS": pts - pop_pts,
+        f"nba_pt_{sz.POP}__FGA": pop_a, f"nba_pt_{sz.POP}__FGM": pop_m2 + m3,
+        f"nba_pt_{sz.POP}__FG3M": m3, f"nba_pt_{sz.POP}__PTS": pop_pts,
+    }, index=pid)
+    return roll, pop, shots
+
+
 def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[str, pd.DataFrame],
-                           pt4: pd.DataFrame, has: dict[str, pd.Series],
+                           pt4: pd.DataFrame, has: dict[str, pd.Series], zin: pd.DataFrame, est: dict,
                            chart: dict[str, pd.Series] | None = None) -> dict[str, pd.Series]:
     """
     Box-score stats, eFG% and shot zones by context. Spec: docs/calculation_spec.md,
@@ -1157,7 +1282,9 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
                type are its points less 2 x FGM less 3PM; attempts are those over his season FT%
                (NBA.com gives none by play type). Technical free throws are in no play type, so not here.
                Total TS% is his box score. Blank under MIN_SHOTS (FGA + 0.44 x FTA).
-    Shot zones: shot_zones.py. eFG% in a zone is blank under MIN_SHOTS attempts there.
+    Shot zones: shot_zones.py (zin, est: zone_estimate). eFG% in a zone is blank under MIN_SHOTS attempts
+               there.
+    Roll/Pop counts as rolls in Crash and pops in Space (roll_pop_parts): its parts are in pt1b and df_stg.
 
     chart: if given, filled with the shot chart file's columns (season FGA and catch-and-shoot share by
            zone for each context, FGA and eFG% by zone for each play type).
@@ -1231,7 +1358,7 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     add_rates("Playmaking Turnovers", pm_tov, has["Playmaking"])
     # Makes can't pass attempts (staging keeps them in order; this guards rounding)
     shots = {}
-    for slug in sz.SLUGS:
+    for slug in dict.fromkeys(sz.SLUGS + [sz.ROLL, sz.POP]):
         a = stg_col(slug, "FGA").fillna(0.0)
         m = stg_col(slug, "FGM").fillna(0.0).clip(upper=a)
         shots[slug] = (a, m, stg_col(slug, "FG3M").fillna(0.0).clip(upper=m))
@@ -1262,17 +1389,6 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     )
 
     # ── Shot zones ───────────────────────────────────────────────────────────
-    zin = pd.DataFrame(index=base.index)
-    for slug in sz.SLUGS:
-        zin[f"fga_{slug}"] = stg_col(slug, "FGA")
-        zin[f"fgm_{slug}"] = stg_col(slug, "FGM")
-        zin[f"fg3m_{slug}"] = stg_col(slug, "FG3M")
-    sz.zone_inputs(stg.reindex(base.index), zin)
-    for k in ("cs", "pu"):
-        for st in ("FG2A", "FG2M", "FG3A", "FG3M"):
-            zin[f"{k}_{st}"] = stg.get(f"nba_trk__{k}_{st}", pd.Series(float("nan"), index=base.index))
-    zin = zin.astype(float)
-    est = sz.estimate(zin)
     ztab = sz.context_table(est, _CONTEXTS, min_zone_att=MIN_SHOTS).reindex(base.index)
     print(f"[INFO] Shot zones: estimated for {len(est['att'])} players; {est['short']} description minimums missed by more than half a shot ({est['short_shots']:.0f} shots in all)")
 
@@ -1297,7 +1413,7 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     # ── Shot chart file ──────────────────────────────────────────────────────
     if chart is not None:
         # Total: his real attempts by zone; catch-and-shoot share from the estimate over all play types
-        ttab = sz.context_table(est, {"Total": sz.SLUGS}, min_zone_att=MIN_SHOTS).reindex(base.index)
+        ttab = sz.context_table(est, {"Total": list(sz.SLUGS)}, min_zone_att=MIN_SHOTS).reindex(base.index)
         for z, bz in zip(sz.ZONES, sz.ZONE_KEYS):
             chart[f"Total {z} FGA"] = zfga[bz].where(has_total)
         for z in _CS_ZONES:
@@ -1386,6 +1502,20 @@ def phase6_assemble(
     mins = base["min"]
     poss = base["poss"]
 
+    # ── Shot zones, and Roll/Pop split into rolls (Crash) and pops (Space) ──────
+    stg1 = df_stg.dropna(subset=["PLAYER_ID"]).drop_duplicates("PLAYER_ID").set_index("PLAYER_ID")
+    stg1.index = stg1.index.astype("int64")
+    stg1 = stg1.reindex(base.index)
+    raw_dir = os.path.join(REPO_ROOT, "assets", "data", "raw", season,
+                           "regular" if season_type == "RS" else "playoffs")
+    zin, est, est_rp = zone_estimate(stg1, raw_dir)
+    pt1b = dict(pt1b)
+    if "prrollman" in pt1b:
+        pt1b[sz.ROLL], pt1b[sz.POP], rp_shots = roll_pop_parts(pt1b["prrollman"], est_rp, zin, stg1, cfg)
+        key = pd.to_numeric(df_stg["PLAYER_ID"], errors="coerce")
+        add = pd.DataFrame({c: key.map(rp_shots[c]) for c in rp_shots.columns}, index=df_stg.index)
+        df_stg = pd.concat([df_stg.drop(columns=add.columns, errors="ignore"), add], axis=1)
+
     # ── Per-category raw totals ───────────────────────────────────────────────
     # On-ball scoring component (Phase 1b)
     ob_pts    = _sum_pt1b(pt1b, _ON_BALL_SLUGS, "pts")
@@ -1411,10 +1541,6 @@ def phase6_assemble(
     base["cn_plays"] = base["est_cn_pm_plays"]
     base["cn_pc"]    = base["cn_playmaking_pab"]
 
-    # Off-ball: Partner
-    base["pt_prf"]   = _sum_pt1b(pt1b, _PARTNER_SLUGS, "pts").reindex(base.index).fillna(0.0)
-    base["pt_plays"] = _sum_pt1b(pt1b, _PARTNER_SLUGS, "scoring_plays").reindex(base.index).fillna(0.0)
-    base["pt_pc"]    = _sum_pt1b(pt1b, _PARTNER_SLUGS, "pab").reindex(base.index).fillna(0.0)
 
     # Off-ball: Space
     base["sp_prf"]   = _sum_pt1b(pt1b, _SPACE_SLUGS, "pts").reindex(base.index).fillna(0.0)
@@ -1462,7 +1588,6 @@ def phase6_assemble(
     has_cn  = (base["est_cn_pm_plays"] > 0) | (base["cn_pc"].abs() > 0)
     # Passing: anyone with playmaking plays (half court or transition)
     has_pass = base["total_playmaking_plays"] > 0
-    has_pt  = has_any(_PARTNER_SLUGS)
     has_sp  = has_any(_SPACE_SLUGS)
     has_cr  = has_any(_CRASH_SLUGS)
     has_tr  = base.index.isin(pt4["PLAYER_ID"].astype(int).tolist())
@@ -1471,7 +1596,7 @@ def phase6_assemble(
     # ── On-ball volume part (onball_volume.py) ───────────────────────────────
     # Everyone with possessions who appears in a category gets one.
     ob_sc_plays = ob_plays.reindex(base.index).fillna(0.0)
-    vol_ok = (has_ob | has_pt | has_sp | has_cr | has_cn | has_tr) & (poss.fillna(0.0) > 0)
+    vol_ok = (has_ob | has_sp | has_cr | has_cn | has_tr) & (poss.fillna(0.0) > 0)
     vol, vol_info = ov.onball_volume(base["ob_plays"], poss, vol_ok, cfg)
     print(f"[INFO] On-ball volume part: equal share {vol_info['E']:.2f} per 75, {vol_info['players']} players, "
           f"centring {vol_info['centring']:+.3f} per 75")
@@ -1483,17 +1608,17 @@ def phase6_assemble(
     base["vol_pm"] = vol["vol_total"] - base["vol_sc"]
     base["ob_pc"] = base["ob_pc"] + vol["vol_total"]
 
-    has_any_cat = has_ob | has_pt | has_sp | has_cr | has_cn | has_tr
-    has_offb = has_pt | has_sp | has_cr | has_cn
-    has_all_cat = has_ob & has_pt & has_sp & has_cr & has_tr
+    has_any_cat = has_ob | has_sp | has_cr | has_cn | has_tr
+    has_offb = has_sp | has_cr | has_cn
+    has_all_cat = has_ob & has_sp & has_cr & has_tr
 
 
     # ── Aggregates ────────────────────────────────────────────────────────────
     # Total (all categories)
-    # Off-ball (Partner + Space + Crash + Connect)
-    base["offb_prf"]   = base["pt_prf"]  + base["sp_prf"]  + base["cr_prf"]  + base["cn_prf"]
-    base["offb_plays"] = base["pt_plays"] + base["sp_plays"] + base["cr_plays"] + base["cn_plays"]
-    base["offb_pc"]    = base["pt_pc"]   + base["sp_pc"]   + base["cr_pc"]   + base["cn_pc"]
+    # Off-ball (Space + Crash + Connect)
+    base["offb_prf"]   = base["sp_prf"]  + base["cr_prf"]  + base["cn_prf"]
+    base["offb_plays"] = base["sp_plays"] + base["cr_plays"] + base["cn_plays"]
+    base["offb_pc"]    = base["sp_pc"]   + base["cr_pc"]   + base["cn_pc"]
 
     # Half court (On-ball + Off-ball)
     base["hc_prf"]   = base["ob_prf"]   + base["offb_prf"]
@@ -1582,7 +1707,6 @@ def phase6_assemble(
 
     # Category PC/Plays/rPC/rORTG
     cols.update(cat_cols("On-ball",          "ob_prf",   "ob_plays",  "ob_pc",   has_ob))
-    cols.update(cat_cols("Off-ball: Partner", "pt_prf",   "pt_plays",  "pt_pc",   has_pt))
     cols.update(cat_cols("Off-ball: Space",   "sp_prf",   "sp_plays",  "sp_pc",   has_sp))
     cols.update(cat_cols("Off-ball: Crash",   "cr_prf",   "cr_plays",  "cr_pc",   has_cr))
     cols.update(cat_cols("Off-ball: Connect", "cn_prf",   "cn_plays",  "cn_pc",   has_cn))
@@ -1616,7 +1740,7 @@ def phase6_assemble(
     cols["On-ball creation usage"]    = (ob_plays_g   * gp / poss.clip(lower=1e-9)).where(has_ob)
     cols["Off-ball creation usage"]   = (offb_plays_g * gp / poss.clip(lower=1e-9)).where(has_offb)
     cols["Transition creation usage"] = (tr_plays_g   * gp / poss.clip(lower=1e-9)).where(has_tr)
-    for label, plays_raw, mask in (("Off-ball: Partner", "pt_plays", has_pt), ("Off-ball: Space", "sp_plays", has_sp),
+    for label, plays_raw, mask in (("Off-ball: Space", "sp_plays", has_sp),
                                    ("Off-ball: Crash", "cr_plays", has_cr), ("Off-ball: Connect", "cn_plays", has_cn),
                                    ("Scoring", "sc_plays", has_any_cat),
                                    ("Playmaking", "pm_plays", has_ob | has_tr)):
@@ -1645,17 +1769,16 @@ def phase6_assemble(
     # Scoring and playmaking parts of On-ball and Transition, and Off-ball's scoring part: PC, rPC
     # (On-ball's are above), rORTG and creation usage. Each part's plays: On-ball scoring = his on-ball play
     # types, playmaking = his on-ball passing plays; Transition the same split from Phase 4; Off-ball
-    # Scoring = Partner + Space + Crash (Off-ball less Off-ball: Connect, which is all passing).
-    has_offsc = has_pt | has_sp | has_cr
+    # Scoring = Space + Crash (Off-ball less Off-ball: Connect, which is all passing).
+    has_offsc = has_sp | has_cr
     parts = [
         ("On-ball Scoring",       ob_pts.reindex(base.index).fillna(0.0), ob_sc_plays,
          ob_sc_pab, has_ob),
         ("On-ball Playmaking",    base["est_ob_pm_pts"], base["est_ob_pm_plays"], ob_pm_pab, has_ob),
         ("Transition Scoring",    base["tr_pts"], base["tr_scoring_plays"], base["tr_sc_pc"], has_tr),
         ("Transition Playmaking", base["tr_pm_pts"], base["tr_pm_plays"], base["tr_pm_pc"], has_tr),
-        ("Off-ball Scoring",      base["pt_prf"] + base["sp_prf"] + base["cr_prf"],
-         base["pt_plays"] + base["sp_plays"] + base["cr_plays"],
-         base["pt_pc"] + base["sp_pc"] + base["cr_pc"], has_offsc),
+        ("Off-ball Scoring",      base["sp_prf"] + base["cr_prf"], base["sp_plays"] + base["cr_plays"],
+         base["sp_pc"] + base["cr_pc"], has_offsc),
     ]
     for label, prf, plays, pc, mask in parts:
         for rate, divisor in _ob_rates:
@@ -1675,9 +1798,9 @@ def phase6_assemble(
     # Box-score stats, eFG%, TS% and shot zones by context
     chart: dict[str, pd.Series] | None = {} if chart_out is not None else None
     cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
-        "On-ball": has_ob, "Off-ball": has_offb, "Off-ball: Partner": has_pt,
+        "On-ball": has_ob, "Off-ball": has_offb,
         "Off-ball: Space": has_sp, "Off-ball: Crash": has_cr, "Off-ball: Connect": has_cn,
-        "Transition": has_tr, "Scoring": has_any_cat, "Playmaking": has_ob | has_tr}, chart=chart))
+        "Transition": has_tr, "Scoring": has_any_cat, "Playmaking": has_ob | has_tr}, zin, est, chart=chart))
     if chart_out is not None:
         keys = {k: cols[k] for k in ("Player", "Year", "Season type", "Tm")}
         chart_out["df"] = pd.DataFrame({**keys, **chart})
@@ -1693,7 +1816,6 @@ def phase6_assemble(
     cols["Has data? Passing"]         = has_pass
     cols["Has data? Roll and Pop"]    = has_rrp
     cols["Has data? Handoff"]         = has_ho
-    cols["Has data? Off-ball: Partner"] = has_pt
     cols["Has data? Spot-Up"]         = has_su
     cols["Has data? Off Screen"]      = has_os
     cols["Has data? Off-ball: Space"] = has_sp

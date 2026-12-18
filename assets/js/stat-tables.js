@@ -39,7 +39,7 @@
 	};
 	function typeOf(t) { return t === 'playoffs' ? 'playoffs' : 'regular'; }
 
-	// Off-ball view: show cUSG% for Space, Crash and Partner as well as for off-ball overall.
+	// Off-ball view: show cUSG% for Space and Crash as well as for off-ball overall.
 	// Off: with it the table is 20 columns and the numbers run into each other on a laptop screen.
 	var SUB_USAGE = false;
 
@@ -90,9 +90,8 @@
 		plays: 'Plays used: scoring attempts, playmaking plays and turnovers',
 		onball:     'Includes ISO, PNR ball handler, Post-up, and passes out of those plays',
 		offball:    'Includes Roll/Pop, Handoff, Spot-Up, Off-Screen, Basket cut, and Putback plays, and connective passing',
-		partner:    'Roll/Pop and Handoff plays',
-		space:      'Spot-Up and Off-screen plays',
-		crash:      'Basket cut and Putback plays',
+		space:      'Spot-Up, Off-screen and Handoff plays, and pops (Roll/Pop shots from 16 ft out, or catch-and-shoot from 10-16 ft)',
+		crash:      'Basket cut and Putback plays, and rolls (Roll/Pop shots inside 10 ft, or on the move from 10-16 ft)',
 		connect:    'Connective passing: half-court passes other than out of his own ISO, PNR or Post-up',
 		transition: 'Scoring and playmaking plays in transition',
 		scoring:    'His own shots, free throws and turnovers other than bad passes',
@@ -181,7 +180,6 @@
 			offballGroup('Off-ball overall', 'Off-ball', TIP.offball),
 			offballGroup('Space', 'Off-ball: Space', TIP.space),
 			offballGroup('Crash', 'Off-ball: Crash', TIP.crash),
-			offballGroup('Partner', 'Off-ball: Partner', TIP.partner),
 			offballGroup('Connect', 'Off-ball: Connect', TIP.connect)
 		],
 		transition: [
@@ -201,7 +199,6 @@
 			] },
 			{ label: function (s) { return 'Scoring rPC' + s + ' by context'; }, cols: [
 				C.rpc('On-ball Scoring', 'On-ball', TIP.onball),
-				C.rpc('Off-ball: Partner', 'Partner', TIP.partner),
 				C.rpc('Off-ball: Space', 'Space', TIP.space),
 				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
 				C.rpc('Transition Scoring', 'Transi&shy;tion', TIP.transition)
@@ -441,7 +438,7 @@
 		}) };
 	}
 
-	// Off-ball scoring: Space, Crash and Partner, i.e. Off-ball less Connect (connective passing). Reads the
+	// Off-ball scoring: Space and Crash, i.e. Off-ball less Connect (connective passing). Reads the
 	// "Off-ball Scoring ..." columns once the pipeline writes them (and then gets their colour scale);
 	// until then it works them out from Off-ball and Off-ball: Connect, uncoloured.
 	var OFF_SC = 'Off-ball Scoring', MIN_PLAYS_RORTG = 10;
@@ -502,10 +499,9 @@
 				['Off-ball overall', 'Off-ball', TIP.offball],
 				['Space', 'Off-ball: Space', TIP.space],
 				['Crash', 'Off-ball: Crash', TIP.crash],
-				['Partner', 'Off-ball: Partner', TIP.partner],
 				['Connect', 'Off-ball: Connect', TIP.connect]
 			].map(function (c) {
-				// Assists only on Off-ball overall and Connect (Space, Crash and Partner are scoring plays)
+				// Assists only on Off-ball overall and Connect (Space and Crash are scoring plays)
 				var ast = C.ast(c[1]);
 				if (c[1] !== 'Off-ball' && c[1] !== 'Off-ball: Connect') ast = $.extend({}, ast, { value: function () { return null; } });
 				return { label: c[0], title: c[2], cells: four(c[1]).concat(
@@ -528,9 +524,8 @@
 				{ label: 'Overall', cells: shotCells('Total', true) },
 				shotGroup('On-ball', 'On-ball', TIP.onball, ['ISO', 'PnR ball handler', 'Post-up', 'Misc']),
 				{ label: 'Off-ball', title: TIP.offball, cells: shotCells('Off-ball', true), children: [
-					shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen']),
-					shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks']),
-					shotGroup('Partner', 'Off-ball: Partner', TIP.partner, ['Roll/Pop', 'Handoff'])
+					shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen', 'Handoff', 'Pop']),
+					shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks', 'Roll'])
 				] },
 				{ label: 'Transition', title: TIP.transition, cells: shotCells('Transition', true) }
 			]

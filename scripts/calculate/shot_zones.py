@@ -284,7 +284,9 @@ def player_grid(pt_fga, pt_fgm, pt_fg3m, zone_share, zone_fg, trk, lg, mins=None
     Args:
         pt_fga, pt_fgm, pt_fg3m: arrays over SLUGS (0 where no row).
         zone_share, zone_fg:     arrays over ZONE_KEYS (shares rescaled to sum to 1).
-        trk:                     dict with cs_FG2A, cs_FG2M, cs_FG3A, cs_FG3M, pu_FG2A, pu_FG2M, pu_FG3A, pu_FG3M.
+        trk:                     dict with cs_FG2A, cs_FG2M, cs_FG3A, cs_FG3M, pu_FG2A, pu_FG2M, pu_FG3A, pu_FG3M,
+                                 and optionally "fg3a": his 3PA in each play type (Synergy, before camera tracking),
+                                 which then sets each play type's threes in place of the estimate.
         lg:                      league numbers from league_numbers().
         mins:                    minimums from shot descriptions (player_inputs); None = none.
         info:                    dict; "short" and "short_shots" are increased by the minimums his estimate
@@ -322,6 +324,8 @@ def player_grid(pt_fga, pt_fgm, pt_fg3m, zone_share, zone_fg, trk, lg, mins=None
         a3 = np.where(var_a > 0, a3, e["a"])
         # cuts and putbacks: threes from his makes only (their twos say nothing about threes)
         a3 = np.where(rim_only, e["a"], a3)
+        if trk.get("fg3a") is not None:            # his 3PA by play type are known: use them
+            a3 = np.where(np.isfinite(trk["fg3a"]), trk["fg3a"], a3)
         # threes can't be fewer than his 3PM, or leave fewer twos than his 2PM; in total they match
         # his real 3PA (his 3PT share x his play-type FGA)
         lo, hi = pt_fg3m, np.maximum(pt_fga - pt_fg2m, pt_fg3m)
@@ -438,6 +442,7 @@ def player_inputs(df: pd.DataFrame):
     ok = df[_SH_COLS].notna().all(axis=1) & df[_KCOLS].notna().all(axis=1)
     sets = minimum_sets()
     has_desc = all(c in df.columns for c in _DESC_COLS)
+    has_fg3a = all(f"fg3a_{s}" in df.columns for s in SLUGS)
     for pid, r in df[ok].iterrows():
         mins = {}
         for stat in ("A", "M"):
@@ -450,7 +455,49 @@ def player_inputs(df: pd.DataFrame):
         fg3m = np.minimum(np.nan_to_num(r[[f"fg3m_{s}" for s in SLUGS]].to_numpy(float)), fgm)
         share = r[_SH_COLS].to_numpy(float)
         share = share / share.sum() if share.sum() > 0 else share
-        yield pid, fga, fgm, fg3m, share, r[_FG_COLS].to_numpy(float), {c: float(r[c]) for c in _KCOLS}, mins
+        trk = {c: float(r[c]) for c in _KCOLS}
+        if has_fg3a:
+            trk["fg3a"] = r[[f"fg3a_{s}" for s in SLUGS]].to_numpy(float)
+        yield pid, fga, fgm, fg3m, share, r[_FG_COLS].to_numpy(float), trk, mins
+
+
+# League makes per attempt on each kind of jump shot, for seasons before camera tracking: 2013-14's, the
+# first season with tracking (2013-14 to 2025-26 they change by no more than 0.05)
+EARLY_RATES = {"cs3": 0.373, "pu3": 0.316, "cs2": 0.416, "pu2": 0.389}
+
+
+def typical_tracking(df: pd.DataFrame, rates: dict = EARLY_RATES) -> pd.DataFrame:
+    """
+    Catch-and-shoot / pull-up counts for seasons before camera tracking: what's typical for his play types.
+    His threes (3PA by play type, fg3a_{slug}, or else his 3PM by play type) and his two-point jumpers (10 ft
+    and out, from his zones) are split by each play type's catch-and-shoot share in ZONE_TABLE; his makes
+    by the league's percentage on each kind (rates: cs3, pu3, cs2, pu2). Returns df's cs_/pu_ columns.
+    """
+    fga = pd.DataFrame({s: df[f"fga_{s}"] for s in SLUGS}).fillna(0.0)
+    fg3m = pd.DataFrame({s: df[f"fg3m_{s}"] for s in SLUGS}).fillna(0.0)
+    has3a = all(f"fg3a_{s}" in df.columns for s in SLUGS)
+    w3 = pd.DataFrame({s: df[f"fg3a_{s}"] for s in SLUGS}).fillna(0.0) if has3a else fg3m
+    cs3 = pd.Series({s: ZONE_TABLE[s][2] for s in SLUGS})
+    cs2 = pd.Series({s: ZONE_TABLE[s][1] for s in SLUGS})
+    jump = pd.Series({s: ZONE_TABLE[s][0][2] + ZONE_TABLE[s][0][3] for s in SLUGS})
+    tot = fga.sum(axis=1)
+    sh = {z: df[f"share_{z}"].fillna(0.0) for z in ZONE_KEYS}
+    fg = {z: df[f"fg_{z}"].fillna(0.0) for z in ZONE_KEYS}
+    a3, m3 = sh["fg3a"] * tot, sh["fg3a"] * fg["fg3a"] * tot
+    j_a = (sh["10_16"] + sh["16_xx"]) * tot
+    j_m = (sh["10_16"] * fg["10_16"] + sh["16_xx"] * fg["16_xx"]) * tot
+    f3 = ((w3 * cs3).sum(axis=1) / w3.sum(axis=1).where(w3.sum(axis=1) > 0)).fillna(0.5)
+    two = (fga - (w3 if has3a else fg3m / 0.35)).clip(lower=0.0) * jump
+    f2 = ((two * cs2).sum(axis=1) / two.sum(axis=1).where(two.sum(axis=1) > 0)).fillna(0.15)
+    out = pd.DataFrame(index=df.index)
+    for k, a, m, f, (rc, rp) in (("3", a3, m3, f3, (rates["cs3"], rates["pu3"])),
+                                 ("2", j_a, j_m, f2, (rates["cs2"], rates["pu2"]))):
+        ca, pa = a * f, a * (1 - f)
+        wc, wp = ca * rc, pa * rp
+        cm = (m * wc / (wc + wp).where(wc + wp > 0)).fillna(0.0)
+        out[f"cs_FG{k}A"], out[f"pu_FG{k}A"] = ca, pa
+        out[f"cs_FG{k}M"], out[f"pu_FG{k}M"] = cm, m - cm
+    return out[_KCOLS]
 
 
 def league_numbers(df: pd.DataFrame) -> dict:
@@ -490,9 +537,10 @@ def estimate(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
             fga_{slug}, fgm_{slug}, fg3m_{slug} for each slug in SLUGS (NaN = no row),
             share_{z}, fg_{z} for z in ZONE_KEYS (NBA.com, zone_inputs),
             cs_FG2A ... pu_FG3M (NBA.com tracking).
-    Returns {"att": DataFrame, "mk": DataFrame, "cs": DataFrame, "lg": dict, "short": int, "short_shots": float};
-        att and mk are indexed by PLAYER_ID with columns (slug, zone) summed over cells into ZONES; cs is the
-        catch-and-shoot part of att, same layout (0 in 0-3 ft and 3-10 ft). Players without zone or
+    Returns {"att": DataFrame, "mk": DataFrame, "cs": DataFrame, "cs_mk": DataFrame, "lg": dict, "short": int,
+        "short_shots": float};
+        att and mk are indexed by PLAYER_ID with columns (slug, zone) summed over cells into ZONES; cs and
+        cs_mk are the catch-and-shoot part of att and mk, same layout (0 in 0-3 ft and 3-10 ft). Players without zone or
         tracking data are left out. short, short_shots: description minimums the estimate misses by more than
         half a shot (a player's play types or zones can't hold them), and by how many shots in all.
     """
@@ -501,7 +549,7 @@ def estimate(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     zone_of_cell = np.zeros((len(CELLS), len(ZONES)))
     zone_of_cell[np.arange(len(CELLS)), CELL_ZONE] = 1.0
     cs_of_cell = zone_of_cell * np.array([c.endswith(" cs") for c in CELLS])[:, None]
-    ids, att_rows, mk_rows, cs_rows = [], [], [], []
+    ids, att_rows, mk_rows, cs_rows, csm_rows = [], [], [], [], []
     info = {"short": 0, "short_shots": 0.0}
     for pid, fga, fgm, fg3m, share, zone_fg, trk, mins in player_inputs(df):
         att, mk = player_grid(fga, fgm, fg3m, share, zone_fg, trk, lg, mins, info)
@@ -509,11 +557,45 @@ def estimate(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
         att_rows.append((att @ zone_of_cell).ravel())
         mk_rows.append((mk @ zone_of_cell).ravel())
         cs_rows.append((att @ cs_of_cell).ravel())
+        csm_rows.append((mk @ cs_of_cell).ravel())
     index = pd.Index(ids, name=df.index.name)
     att = pd.DataFrame(att_rows, index=index, columns=idx)
     mk = pd.DataFrame(mk_rows, index=index, columns=idx)
     cs = pd.DataFrame(cs_rows, index=index, columns=idx)
-    return {"att": att, "mk": mk, "cs": cs, "lg": lg, "short": info["short"], "short_shots": info["short_shots"]}
+    cs_mk = pd.DataFrame(csm_rows, index=index, columns=idx)
+    return {"att": att, "mk": mk, "cs": cs, "cs_mk": cs_mk, "lg": lg, "short": info["short"],
+            "short_shots": info["short_shots"]}
+
+
+# Roll/Pop shown as two play types (calculated as one): rolls are its shots inside 10 ft and its 10-16 ft
+# shots off the dribble or on the move (a short roll into a floater or pull-up); pops are its shots from
+# 16 ft out and its 10-16 ft catch-and-shoot jumpers (a short pop to the elbow).
+ROLL, POP = "roll", "pop"
+
+
+def split_roll_pop(est: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """est with columns (roll, zone) and (pop, zone) added to att, mk, cs and cs_mk; prrollman is kept."""
+    out = dict(est)
+    zone_part = {"0-3 ft": "roll", "3-10 ft": "roll", "10-16 ft": "both", "16 ft-3PT": "pop", "3PT": "pop"}
+    for key in ("att", "mk", "cs", "cs_mk"):
+        t = est[key]
+        tot = est["att" if key in ("att", "cs") else "mk"]["prrollman"]
+        csk = est["cs" if key in ("att", "cs") else "cs_mk"]["prrollman"]
+        src = t["prrollman"]
+        roll, pop = {}, {}
+        for z in ZONES:
+            part = zone_part[z]
+            if part == "roll":
+                roll[z], pop[z] = src[z], src[z] * 0.0
+            elif part == "pop":
+                roll[z], pop[z] = src[z] * 0.0, src[z]
+            elif key in ("att", "mk"):
+                roll[z], pop[z] = (tot[z] - csk[z]).clip(lower=0.0), csk[z]
+            else:
+                roll[z], pop[z] = src[z] * 0.0, src[z]      # catch-and-shoot 10-16 ft shots are pops
+        add = pd.concat({ROLL: pd.DataFrame(roll), POP: pd.DataFrame(pop)}, axis=1)
+        out[key] = pd.concat([t, add], axis=1)
+    return out
 
 
 def context_table(est: dict[str, pd.DataFrame], groups: dict[str, list[str]], min_att: float = 0.0,

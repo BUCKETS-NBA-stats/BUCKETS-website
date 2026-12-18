@@ -15,7 +15,7 @@ The stat tables show the columns of `assets/data/league-table-combined.csv` and
 The column definitions are in `assets/js/stat-tables.js`. Every stat the site shows comes straight
 from these files: the pages do no calculations of their own.
 
-"Contexts" below means Total, On-ball, Off-ball, Space, Crash, Partner and Transition. "Parts"
+"Contexts" below means Total, On-ball, Off-ball, Space, Crash and Transition. "Parts"
 means the scoring and the playmaking part of Total, On-ball and Transition. Columns marked
 *per unit* have /g, /36 and /75 versions, and the Units menu picks one.
 
@@ -26,7 +26,7 @@ means the scoring and the playmaking part of Total, On-ball and Transition. Colu
 | rPC (*per unit*) | `{context} rPC/g`, `{part} rPC/g` (`Scoring`, `Playmaking`, `On-ball Scoring`, `Transition Playmaking`, …) | All views; Snapshot summary and Off-ball tables |
 | PC (*per unit*) | `{context} PC/g`, `{part} PC/g` | Same |
 | rORTG | `{context} rORTG`, `{part} rORTG` | Same |
-| cUSG% | `{context} creation usage`, `{part} creation usage` | Same. For Space, Crash and Partner it's hidden in the Off-ball view to save space. |
+| cUSG% | `{context} creation usage`, `{part} creation usage` | Same. For Space and Crash it's hidden in the Off-ball view to save space. |
 | Score rPC and Pass rPC (*per unit*) | `Scoring rPC/g`, `Playmaking rPC/g`, `On-ball Scoring rPC/g`, `On-ball Playmaking rPC/g`, `Transition Scoring rPC/g`, `Transition Playmaking rPC/g` | Overall, On-ball and Transition views |
 | Playmaking % | `% Playmaking`, `On-ball playmaking ratio`, `Transition playmaking ratio` | Overall, On-ball and Transition views; Snapshot |
 | On-ball Share | `On-ball share` | On-ball view; Snapshot |
@@ -53,9 +53,11 @@ shots; the other contexts and the play types are the pipeline's estimates.
 
 The play types are:
 - On-ball: ISO, PnR ball handler, Post-up, Misc
-- Space: Spot-up, Off-screen
-- Crash: Cut, Putbacks
-- Partner: Roll/Pop, Handoff
+- Space: Spot-up, Off-screen, Handoff, Pop
+- Crash: Cut, Putbacks, Roll
+
+Roll and Pop are NBA.com's Roll/Pop play type split by shot distance (rolls inside 10 ft, pops from
+16 ft out, and 10-16 ft by catch-and-shoot or not; docs/calculation_spec.md, "Roll and Pop").
 
 The estimate fixes some catch & shoot values. ISO, PnR ball handler and Misc never catch and
 shoot, and Post-up never catches and shoots threes. So On-ball 3P catch & shoot % is always 0%.

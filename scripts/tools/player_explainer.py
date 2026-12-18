@@ -177,8 +177,8 @@ def compute_season(data_root: str, season: str, season_type: str = "Regular Seas
             ids.update(pt1b[s]["PLAYER_ID"].astype(int).tolist())
         return pd.Series(base.index.isin(ids), index=base.index)
 
-    has = (in_any(ONBALL) | (pm3 > 0) | in_any(bs._PARTNER_SLUGS) | in_any(bs._SPACE_SLUGS)
-           | in_any(bs._CRASH_SLUGS) | (cn3 > 0) | pd.Series(base.index.isin(pt4["PLAYER_ID"].astype(int)), index=base.index))
+    has = (in_any(ONBALL) | (pm3 > 0) | in_any([s for s, _ in OFFBALL])
+           | (cn3 > 0) | pd.Series(base.index.isin(pt4["PLAYER_ID"].astype(int)), index=base.index))
     vol_ok = has & (poss.fillna(0.0) > 0)
     vol_df, vol_info = ov.onball_volume(ob_plays, poss, vol_ok, cfg)
 

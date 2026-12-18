@@ -533,9 +533,8 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Flag | True if player exists in… |
 |------|---------------------------|
 | On-ball | any of ISO, PNRBH, Post-UP, Misc, or on-ball passing plays > 0, or an on-ball volume part (Phase 5) |
-| Off-ball: Partner | any of Roll&Pop, Handoffs |
-| Off-ball: Space | any of Spot-Up, Off-Screen |
-| Off-ball: Crash | any of Open Rim, Putbacks |
+| Off-ball: Space | any of Spot-Up, Off-Screen, Handoffs, Roll&Pop |
+| Off-ball: Crash | any of Open Rim, Putbacks, Roll&Pop |
 | Off-ball: Connect | connective passing plays > 0 |
 | Transition | Transition |
 | Passing | half-court or transition passing plays > 0 |
@@ -547,11 +546,23 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Category | Source playtypes | PC = | Plays = | rPC = |
 |----------|-----------------|-------|---------|------|
 | On-ball | ISO + PNRBH + Post-UP + Misc + on-ball passing | SUM(PTS) + Est. on-ball passing points | SUM(Scoring Plays) + est on-ball passing plays | SUM(PAB) + On-ball passing PAB + volume part |
-| Off-ball: Partner | Roll&Pop + Handoffs | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
-| Off-ball: Space | Spot-Up + Off-Screen | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
-| Off-ball: Crash | Open Rim + Putbacks | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
+| Off-ball: Space | Spot-Up + Off-Screen + Handoffs + pops (Roll&Pop) | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
+| Off-ball: Crash | Open Rim + Putbacks + rolls (Roll&Pop) | SUM(PTS) | SUM(Scoring Plays) | SUM(PAB) |
 | Off-ball: Connect | Connective passing | Est. connective passing points | est connective passing plays | Connective passing PAB |
 | Transition | Transition (Phase 4) | Transition PC | Transition Total Plays | `tr_pc` = Scoring relative points created + Playmaking relative points created |
+
+**Roll and Pop.** We value Roll/Pop as one play type (Phase 1b): after the screen, the player chooses whether to roll or pop, so we compare his combined plays with one baseline. For display we split it into rolls, which count in Off-ball: Crash, and pops, which count in Off-ball: Space (`roll_pop_parts`):
+
+| | Rolls | Pops |
+|---|---|---|
+| Shots | Inside 10 ft, and 10-16 ft off the dribble or on the move (a short roll into a floater or pull-up) | From 16 ft out (every three), and 10-16 ft catch-and-shoot (a short pop to the elbow) |
+| Points | Their shots' points and every free throw | Their shots' points |
+| Plays | Their shots, their share of his turnovers (by shots) and every free-throw trip | Their shots and their share of his turnovers |
+| rPC | Points − baseline + turnover charge, with his Roll/Pop baseline points and expected turnovers times the part's share of his plays | Same |
+
+So rolls + pops = Roll/Pop in points, plays, turnovers and rPC. The shots come from the shot-zone estimate (Shot zones by context, below): his pops' share of his estimated Roll/Pop attempts, and of its two-point makes, applied to his real attempts and makes. Pops get at least his made threes, and neither part gets more makes than attempts. A player without an estimate gets the season's shares. Before 2013-14 there's no camera tracking, so for this split we run the same estimate with two changes. Each player's catch-and-shoot and pull-up counts are what's typical for his play types: each play type's catch-and-shoot shares in the starting table (below), weighted by his shots in each, with makes at 2013-14's league percentages on each kind. His threes in each play type come from Synergy. We tested this on 2013-14 to 2023-24 against the estimate with tracking: a typical player's pops' share came out within 6 percentage points of it (90% of players within 13), and slightly lower on average (by 5.5 points). We show shot zones by play type only from 2013-14 on.
+
+Rolls are mostly shots at the rim, so with one baseline per play they come out above it across the league and pops below it. Off-ball: Crash ends above zero for the league and Off-ball: Space below by the same amount (2025-26: +0.36 and −0.36 points per team game; 2016-17: +0.53 and −0.53), so the two together net to zero.
 
 **Aggregates:**
 
@@ -559,7 +570,7 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 |-----------|------------|
 | Total | Half court + Transition |
 | Half court | On-ball + Off-ball |
-| Off-ball | Partner + Space + Crash + Connect |
+| Off-ball | Space + Crash + Connect |
 | Scoring | All 11 playtypes: PTS / Scoring Plays / PAB (standard) or **Scoring relative points created only** (`tr_sc_pc`) for Transition; rPC also includes the scoring part of the volume part |
 | Playmaking | PC = Est. on-ball + connective + transition passing points, Plays = Total playmaking plays, rPC = On-ball passing PAB + Connective passing PAB + **Transition Playmaking relative points created** (`tr_pm_pc`) + the playmaking part of the volume part |
 | % Playmaking | Playmaking Plays / Total Plays (stored 0-100, like the other percentages) |
@@ -570,7 +581,7 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 Scoring rPC + Playmaking rPC = Total rPC
 ```
 
-Scoring and Playmaking together cover all six category PCs (On-ball + Partner + Space + Crash + Connect + Transition), and the volume part is split between them:
+Scoring and Playmaking together cover all five category PCs (On-ball + Space + Crash + Connect + Transition), and the volume part is split between them:
 - Scoring rPC = SUM(10 HC scoring PABs) + `tr_sc_pc` + scoring part of the volume part
 - Playmaking rPC = `ob_playmaking_pab` + `cn_playmaking_pab` + `tr_pm_pc` + playmaking part of the volume part
 
@@ -582,7 +593,7 @@ Scoring and Playmaking together cover all six category PCs (On-ball + Partner + 
 | On-ball creation usage | `(On-ball Plays/g * Games) / Possessions` |
 | Off-ball creation usage | `(Off-ball Plays/g * Games) / Possessions` |
 | Transition creation usage | `(Transition Plays/g * Games) / Possessions` |
-| Off-ball: Partner / Space / Crash / Connect creation usage | `(that context's Plays/g * Games) / Possessions` |
+| Off-ball: Space / Crash / Connect creation usage | `(that context's Plays/g * Games) / Possessions` |
 | Scoring / Playmaking creation usage | `(Scoring or Playmaking Plays/g * Games) / Possessions`. They add up to Total creation usage |
 | On-ball share | `On-ball Plays/36 / ((36/48) * 90)` |
 
@@ -595,9 +606,9 @@ Scoring and Playmaking together cover all six category PCs (On-ball + Partner + 
 | Transition Scoring | Transition PTS | `tr_sc_pc` (Phase 4) | Transition scoring plays |
 | Transition Playmaking | `tr_pm_pts` (Phase 4) | `tr_pm_pc` (Phase 4) | Transition playmaking plays |
 
-rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays. Off-ball Scoring is Off-ball less Off-ball: Connect (Partner + Space + Crash: `pt_`, `sp_` and `cr_` PC, plays and rPC summed), with PC, rPC and Plays in /g, /36 and /75, rORTG and creation usage; On-ball Scoring + Off-ball Scoring + Transition Scoring = Scoring.
+rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays. Off-ball Scoring is Off-ball less Off-ball: Connect (Space + Crash: `sp_` and `cr_` PC, plays and rPC summed), with PC, rPC and Plays in /g, /36 and /75, rORTG and creation usage; On-ball Scoring + Off-ball Scoring + Transition Scoring = Scoring.
 
-**Box-score stats by context** (On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
+**Box-score stats by context** (On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 
 | Column | Source |
 |--------|--------|
@@ -685,9 +696,9 @@ Colour scales: for each column, its 2nd and 98th percentile over player-seasons 
 | {context} FGA | His attempts over the context's play types (the same totals as {context} eFG% in the season CSV, which holds the contexts' eFG%) |
 | {play type} FGA, {play type} eFG% | His attempts in the play type, and (FGM + 0.5 × 3PM) / FGA there. eFG% null under 5 attempts |
 | Total {zone} FGA | His real attempts in the zone (NBA.com) |
-| {context} {zone} FGA | Estimated attempts: the sum over the context's play types of the estimate above. Contexts: On-ball, Off-ball, Off-ball: Partner, Off-ball: Space, Off-ball: Crash, Transition |
+| {context} {zone} FGA | Estimated attempts: the sum over the context's play types of the estimate above. Contexts: On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Transition |
 | {context} 16 ft-3PT catch-and-shoot %, {context} 3PT catch-and-shoot % | Estimated catch-and-shoot attempts in the zone / estimated attempts there, Total included (over all play types). Null under 5 attempts |
-| {play type} {zone} FGA, {play type} {zone} eFG% | The estimate for one play type: ISO, PnR ball handler, Post-up, Misc, Roll/Pop, Handoff, Spot-up, Off-screen, Cut, Putbacks. eFG% null under 5 attempts |
+| {play type} {zone} FGA, {play type} {zone} eFG% | The estimate for one play type: ISO, PnR ball handler, Post-up, Misc, Roll, Pop, Handoff, Spot-up, Off-screen, Cut, Putbacks (Roll and Pop: Roll/Pop split as in "Roll and Pop" above). eFG% null under 5 attempts |
 
 His catch-and-shoot and pull-up totals are real (NBA.com tracking); how they split between play types comes from the starting table. ISO, PNRBH and Misc never catch and shoot and Post-UP never catches and shoots threes, so On-ball 3PT catch-and-shoot % is always 0; Cut and Putback threes are all catch-and-shoot, so Off-ball: Crash 3PT catch-and-shoot % is always 100.
 

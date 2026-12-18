@@ -60,8 +60,8 @@ Looking across a team's players shows who fills which roles and how well the pie
 
 - The offense ran through James Harden. He used 39.8 on-ball plays per 75 possessions, nearly two-thirds of a team's on-ball load, and added +4.34 per 75 on them, second in the league behind Chris Paul.
 - Lou Williams gave them a second on-ball scorer: +2.74 per 75 on the ball, at +13.3 rORTG.
-- Around them were players who added value off the ball. Ryan Anderson spaced the floor (+1.01 per 75 in Off-ball: Space, at +17.1 rORTG). Eric Gordon and Patrick Beverley added a little as spacers (+0.38 and +0.40) and as secondary creators (+0.30 and +0.73 on-ball).
-- Clint Capela and Montrezl Harrell finished at the rim on cuts and putbacks (Off-ball: Crash, +1.24 and +1.38 per 75), and Nene as a roller (Off-ball: Partner, +1.22).
+- Around them were players who added value off the ball. Ryan Anderson spaced the floor (+1.15 per 75 in Off-ball: Space, at +13.8 rORTG). Eric Gordon and Patrick Beverley added a little as spacers (+0.23 and +0.30) and as secondary creators (+0.30 and +0.73 on-ball).
+- Clint Capela, Montrezl Harrell and Nene finished at the rim on cuts, putbacks and rolls (Off-ball: Crash, +1.67, +1.63 and +1.61 per 75).
 
 You can explore more on our [Team overview](team.html) page.
 

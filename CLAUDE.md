@@ -38,7 +38,7 @@ tests/test_end_to_end.py (gate) → commit + push → GitHub Pages serves the we
 - In code, `prf` names hold PC and `pc` names hold rPC
 - rORTG = points per 100 plays above baseline
 - cUSG% = total creation usage
-- On-ball / Off-ball (Partner, Space, Crash) / Transition splits
+- On-ball / Off-ball (Space, Crash, Connect) / Transition splits; Roll/Pop is valued as one play type and shown as rolls (Crash) and pops (Space)
 - Components of Total rPC: Score / Pass
 
 ## Multi-Phase Plan

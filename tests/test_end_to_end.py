@@ -58,14 +58,14 @@ def slug_of(key: str) -> str:
 PRIMARY_SEASON = "2024-25"
 PRIMARY_YR     = "2025"
 POSS_MIN       = 600
-N_COLS         = 347
-N_CHART_COLS   = 181
+N_COLS         = 317
+N_CHART_COLS   = 185
 
 HAS_DATA_COLS = [
     "Has data? All", "Has data? Any category",
     "Has data? ISO", "Has data? PNRBH", "Has data? Post-Up", "Has data? Misc",
     "Has data? On-ball", "Has data? Passing",
-    "Has data? Roll and Pop", "Has data? Handoff", "Has data? Off-ball: Partner",
+    "Has data? Roll and Pop", "Has data? Handoff",
     "Has data? Spot-Up", "Has data? Off Screen", "Has data? Off-ball: Space",
     "Has data? Open Rim", "Has data? Putbacks", "Has data? Off-ball: Crash",
     "Has data? Off-ball: Connect", "Has data? Transition",
@@ -74,8 +74,6 @@ HAS_DATA_COLS = [
 # Category metric cols that should be blank when "Has data?" is False
 CATEGORY_GATE = {
     "Has data? On-ball":          ["On-ball PC/g", "On-ball Plays/g", "On-ball rPC/g", "On-ball rORTG"],
-    "Has data? Off-ball: Partner":["Off-ball: Partner PC/g", "Off-ball: Partner Plays/g",
-                                   "Off-ball: Partner rPC/g", "Off-ball: Partner rORTG"],
     "Has data? Off-ball: Space":  ["Off-ball: Space PC/g", "Off-ball: Space Plays/g",
                                    "Off-ball: Space rPC/g", "Off-ball: Space rORTG"],
     "Has data? Off-ball: Crash":  ["Off-ball: Crash PC/g", "Off-ball: Crash Plays/g",
@@ -320,7 +318,6 @@ for season, yr in SEASONS:
     # but blank in individual columns; restricting to fully-gated rows avoids false failures.
     has_all_cats = (
         (df.get("Has data? On-ball",           pd.Series("", index=df.index)) == "True") &
-        (df.get("Has data? Off-ball: Partner", pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Space",   pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Crash",   pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Transition",        pd.Series("", index=df.index)) == "True")
@@ -329,7 +326,7 @@ for season, yr in SEASONS:
 
     # 2a. Total PC/g = sum of category PC/g
     max_e, n, rows = identity_check(df_all_cats, "Total PC/g",
-        ["On-ball PC/g", "Off-ball: Partner PC/g", "Off-ball: Space PC/g",
+        ["On-ball PC/g", "Off-ball: Space PC/g",
          "Off-ball: Crash PC/g", "Off-ball: Connect PC/g", "Transition PC/g"],
         tol=TOL, fillna_zero=True)
     run_check("2", "2a", f"{season} Total PC/g = Σ category PC/g",
@@ -338,7 +335,7 @@ for season, yr in SEASONS:
 
     # 2b. Total Plays/g = sum of category Plays/g
     max_e, n, rows = identity_check(df_all_cats, "Total Plays/g",
-        ["On-ball Plays/g", "Off-ball: Partner Plays/g", "Off-ball: Space Plays/g",
+        ["On-ball Plays/g", "Off-ball: Space Plays/g",
          "Off-ball: Crash Plays/g", "Off-ball: Connect Plays/g", "Transition Plays/g"],
         tol=TOL, fillna_zero=True)
     run_check("2", "2b", f"{season} Total Plays/g = Σ category Plays/g",
@@ -347,7 +344,7 @@ for season, yr in SEASONS:
 
     # 2c. Total rPC/g = sum of category rPC/g
     max_e, n, rows = identity_check(df_all_cats, "Total rPC/g",
-        ["On-ball rPC/g", "Off-ball: Partner rPC/g", "Off-ball: Space rPC/g",
+        ["On-ball rPC/g", "Off-ball: Space rPC/g",
          "Off-ball: Crash rPC/g", "Off-ball: Connect rPC/g", "Transition rPC/g"],
         tol=TOL, fillna_zero=True)
     run_check("2", "2c", f"{season} Total rPC/g = Σ category rPC/g",
@@ -364,35 +361,33 @@ for season, yr in SEASONS:
               n == 0, f"max_err={max_e:.6f}, n_fail={n}" + (
                   "\n" + fmt_failures(rows, ["Player", "Scoring rPC/g", "Playmaking rPC/g", "Total rPC/g"]) if n else ""))
 
-    # 2g–2i. Half court = On-ball + Partner + Space + Crash + Connect
+    # 2g–2i. Half court = On-ball + Space + Crash + Connect
     # Only check rows where all 4 HC category flags are True
     has_all_hc = (
         (df.get("Has data? On-ball",           pd.Series("", index=df.index)) == "True") &
-        (df.get("Has data? Off-ball: Partner", pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Space",   pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Crash",   pd.Series("", index=df.index)) == "True")
     )
     df_all_hc = df[has_all_hc]
     for metric, label in [("PC/g", "2g"), ("Plays/g", "2h"), ("rPC/g", "2i")]:
         max_e, n, rows = identity_check(df_all_hc, f"Half court {metric}",
-            [f"On-ball {metric}", f"Off-ball: Partner {metric}",
+            [f"On-ball {metric}",
              f"Off-ball: Space {metric}", f"Off-ball: Crash {metric}", f"Off-ball: Connect {metric}"],
             tol=TOL, fillna_zero=True)
         run_check("2", label, f"{season} Half court {metric} = Σ HC categories",
                   n == 0, f"max_err={max_e:.4f}, n_fail={n}" + (
                       "\n" + fmt_failures(rows, ["Player"]) if n else ""))
 
-    # 2j–2l. Off-ball = Partner + Space + Crash + Connect
+    # 2j–2l. Off-ball = Space + Crash + Connect
     # Only check rows where all 3 off-ball category flags are True
     has_all_ob = (
-        (df.get("Has data? Off-ball: Partner", pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Space",   pd.Series("", index=df.index)) == "True") &
         (df.get("Has data? Off-ball: Crash",   pd.Series("", index=df.index)) == "True")
     )
     df_all_ob = df[has_all_ob]
     for metric, label in [("PC/g", "2j"), ("Plays/g", "2k"), ("rPC/g", "2l")]:
         max_e, n, rows = identity_check(df_all_ob, f"Off-ball {metric}",
-            [f"Off-ball: Partner {metric}", f"Off-ball: Space {metric}",
+            [f"Off-ball: Space {metric}",
              f"Off-ball: Crash {metric}", f"Off-ball: Connect {metric}"],
             tol=TOL, fillna_zero=True)
         run_check("2", label, f"{season} Off-ball {metric} = Σ off-ball categories",
@@ -584,16 +579,19 @@ def _group_pc(slugs):
         tot = tot.add(pts + pen * tovs - base, fill_value=0.0)
     return tot
 
-for _cid, _col, _slugs, _flag in (("2u", "Off-ball: Space", ["spotup", "offscreen"], "Has data? Off-ball: Space"),
-                                  ("2v", "Off-ball: Partner", ["prrollman", "handoff"], "Has data? Off-ball: Partner"),
-                                  ("2w", "Off-ball: Crash", ["cut", "offrebound"], "Has data? Off-ball: Crash")):
-    intermediate_identity_check(_cid, f"{_col} rPC/g * Games = sum of play-type PC with volume credit",
-                                f"{_col} rPC/g", _group_pc(_slugs), _flag)
+# Space and Crash share Roll/Pop (rolls in Crash, pops in Space), so they're checked together
+_csv["_space_crash"] = (f(_csv, "Off-ball: Space rPC/g").fillna(0.0)
+                        + f(_csv, "Off-ball: Crash rPC/g").fillna(0.0))
+intermediate_identity_check("2u", "Off-ball: Space + Crash rPC/g * Games = sum of play-type PC with volume credit",
+                            "_space_crash",
+                            _group_pc(["spotup", "offscreen", "handoff", "prrollman", "cut", "offrebound"]),
+                            "Has data? Off-ball: Space")
 
 # 2za. League PC nets to zero within each category, every season: each play type is judged against
 #      its own league average, on-ball plays against the on-ball average, and padded passing against
-#      the league's padded passing.
-_NET_TOL = {"Off-ball: Space": 0.01, "Off-ball: Partner": 0.01, "Off-ball: Crash": 0.01,
+#      the league's padded passing. Space and Crash together: Roll/Pop is judged as one play type and
+#      shown as rolls in Crash and pops in Space.
+_NET_TOL = {("Off-ball: Space", "Off-ball: Crash"): 0.01,
             "Off-ball: Connect": 0.01, "Transition": 0.01, "On-ball": 0.01}
 _net_fail = []
 for _s, _df in season_dfs.items():
@@ -601,7 +599,9 @@ for _s, _df in season_dfs.items():
     _tg = (30 * f(_df, "Games").max() if type_of(_s) == "RS"
            else float(f(_df, "Games").groupby(_df["Tm"]).max().sum()))
     for _c, _tol in _NET_TOL.items():
-        _v = float((f(_df, f"{_c} rPC/g") * f(_df, "Games")).sum()) / _tg
+        _v = sum(float((f(_df, f"{c} rPC/g") * f(_df, "Games")).sum())
+                 for c in (_c if isinstance(_c, tuple) else (_c,))) / _tg
+        _c = " + ".join(_c) if isinstance(_c, tuple) else _c
         if abs(_v) > _tol:
             _net_fail.append(f"{_s} {_c} {_v:+.3f} per team game (tol {_tol})")
 run_check("2", "2za", "League PC nets to zero per category (points per team game), all seasons",
@@ -681,14 +681,13 @@ RORTG_TOL  = 0.1
 RATE_GROUPS = [
     # (prefix, has_data_col)
     ("On-ball",             "Has data? On-ball"),
-    ("Off-ball: Partner",   "Has data? Off-ball: Partner"),
     ("Off-ball: Space",     "Has data? Off-ball: Space"),
     ("Off-ball: Crash",     "Has data? Off-ball: Crash"),
     ("Off-ball: Connect",   "Has data? Off-ball: Connect"),
     ("Transition",          "Has data? Transition"),
     ("Total",               "Has data? Any category"),
     ("Half court",          "Has data? On-ball"),        # present when on-ball present
-    ("Off-ball",            "Has data? Off-ball: Partner"),
+    ("Off-ball",            "Has data? Off-ball: Space"),
     ("Scoring",             "Has data? Any category"),
     ("Playmaking",          "Has data? Passing"),
 ]
@@ -786,7 +785,7 @@ for season, yr in SEASONS:
     # 4c. If "Has data? All" = True, every category flag should also be True
     all_true = df[df["Has data? All"] == "True"]
     sub_flags = [
-        "Has data? On-ball", "Has data? Off-ball: Partner",
+        "Has data? On-ball",
         "Has data? Off-ball: Space", "Has data? Off-ball: Crash",
         "Has data? Transition",
     ]   # All doesn't include Passing: a player can have every category and no passing plays
@@ -838,7 +837,7 @@ range_check("% Playmaking",                      0,  100, "5g % Playmaking in [0
 # players with < 1 play/g produce extreme but mathematically expected values.
 # Off-ball and transition baselines depend on volume (higher below expected volume,
 # lower above it), which widens rORTG for low-volume players.
-for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+for cat in ["On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
             "Transition", "Total", "Scoring", "Playmaking"]:
     col = f"{cat} rORTG"
     plays_col = f"{cat} Plays/g"
@@ -870,7 +869,7 @@ for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"
     run_check("5", "5e", f"5e {col} in [{lo}, 70] (plays/g >= 1)", ok, details)
 
 # 5h. No PC/g values exceeding 60
-for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+for cat in ["On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
             "Transition", "Total", "Half court", "Off-ball", "Scoring", "Playmaking"]:
     col = f"{cat} PC/g"
     if col in dff25.columns:
@@ -902,7 +901,7 @@ for season, yr in SEASONS:
               if (_n_low or _n_big) else "")
 
 # 5i. No Plays/g values exceeding 50
-for cat in ["On-ball", "Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+for cat in ["On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
             "Transition", "Total", "Half court", "Off-ball", "Scoring", "Playmaking"]:
     col = f"{cat} Plays/g"
     if col in dff25.columns:
@@ -953,11 +952,11 @@ print("[Section 7] Box-score stats and shot zones by context...", flush=True)
 import scripts.calculate.shot_zones as sz
 
 CONTEXTS = {
-    "On-ball": "Has data? On-ball", "Off-ball: Partner": "Has data? Off-ball: Partner",
+    "On-ball": "Has data? On-ball",
     "Off-ball: Space": "Has data? Off-ball: Space", "Off-ball: Crash": "Has data? Off-ball: Crash",
     "Transition": "Has data? Transition",
 }
-OFFB_PARTS = ["Off-ball: Partner", "Off-ball: Space", "Off-ball: Crash"]
+OFFB_PARTS = ["Off-ball: Space", "Off-ball: Crash"]
 BOX_STATS = {"Points": list(CONTEXTS) + ["Off-ball"],
              "Turnovers": list(CONTEXTS) + ["Off-ball", "Off-ball: Connect"],
              "Assists": ["On-ball", "Off-ball: Connect", "Off-ball", "Transition"]}
@@ -966,7 +965,7 @@ for season, yr in SEASONS:
     df = season_dfs[season]
     gp, mins, poss = f(df, "Games"), f(df, "Minutes"), f(df, "Possessions")
 
-    # 7a. Off-ball Points = Partner + Space + Crash; Turnovers add Connect (his connective bad passes)
+    # 7a. Off-ball Points = Space + Crash; Turnovers add Connect (his connective bad passes)
     for stat in ("Points", "Turnovers"):
         parts_ = OFFB_PARTS + (["Off-ball: Connect"] if stat == "Turnovers" else [])
         max_e, n_fail, rows = identity_check(df, f"Off-ball {stat}/g",
@@ -1158,8 +1157,8 @@ print("\n[Section 8] Parts, TS% and shot chart...", flush=True)
 PART_LABELS = {"On-ball": ["On-ball Scoring", "On-ball Playmaking"],
                "Transition": ["Transition Scoring", "Transition Playmaking"]}
 PLAYTYPE_GROUPS = {
-    "On-ball": ["ISO", "PnR ball handler", "Post-up", "Misc"], "Off-ball: Partner": ["Roll/Pop", "Handoff"],
-    "Off-ball: Space": ["Spot-up", "Off-screen"], "Off-ball: Crash": ["Cut", "Putbacks"],
+    "On-ball": ["ISO", "PnR ball handler", "Post-up", "Misc"],
+    "Off-ball: Space": ["Spot-up", "Off-screen", "Handoff", "Pop"], "Off-ball: Crash": ["Cut", "Putbacks", "Roll"],
 }
 PLAYTYPE_GROUPS["Off-ball"] = sum((PLAYTYPE_GROUPS[c] for c in OFFB_PARTS), [])
 CHART_KEYS = ["Player", "Year", "Season type", "Tm"]
