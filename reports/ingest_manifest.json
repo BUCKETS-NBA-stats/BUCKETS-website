@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T09:00:05.492916+00:00",
+  "generated_at_utc": "2026-12-18T09:00:13.481905+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "assets/data/raw/2026-27/regular",
@@ -7,7 +7,7 @@
     {
       "id": "nba_traditional_totals",
       "path": "assets/data/raw/2026-27/regular/nba_traditional_totals.parquet",
-      "rows": 498,
+      "rows": 499,
       "cols": 69,
       "ok": true,
       "error": null
@@ -15,7 +15,7 @@
     {
       "id": "nba_passing_totals",
       "path": "assets/data/raw/2026-27/regular/nba_passing_totals.parquet",
-      "rows": 495,
+      "rows": 499,
       "cols": 18,
       "ok": true,
       "error": null
