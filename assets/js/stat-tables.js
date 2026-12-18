@@ -1,7 +1,7 @@
 // Stat tables for the League, Player Career, Team, All-time leaders and Player Snapshot pages.
 //
 // Every stat column is defined once below (label, hover text, number format, colour scale). The
-// Data menu picks a view (Overall, On-ball, Off-ball, Transition, Scoring, Playmaking), and each view is a list of
+// Data menu picks a view (Overall, On-ball, Space, Crash, Connect, Transition, Scoring, Playmaking), and each view is a list of
 // column groups. A page supplies the columns that lead the table (Rk / Player / Tm / G and so on)
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
@@ -13,7 +13,7 @@
 // type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
 // that type's colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
-//   t.draw(view, unit)                            view: 'overall' | 'onball' | 'offball' | 'transition' | 'scoring' | 'playmaking'
+//   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking')
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
@@ -40,10 +40,6 @@
 		playoffs: { sfx: '-playoffs', label: 'Playoffs',       minPoss: 300,  snapshotPoss: 150 }
 	};
 	function typeOf(t) { return t === 'playoffs' ? 'playoffs' : 'regular'; }
-
-	// Off-ball view: show cUSG% for Space and Crash as well as for off-ball overall.
-	// Off: with it the table is 20 columns and the numbers run into each other on a laptop screen.
-	var SUB_USAGE = false;
 
 	var ORANGE = [204, 102, 0], WHITE = [255, 255, 255], GREEN = [0, 102, 34];
 
@@ -84,17 +80,11 @@
 
 	var TIP = {
 		rpc:   'Relative points created: points added vs. baseline efficiency',
-		pc:    'Points created: total scored and assisted points including FT',
 		cusg:  'Creation Usage %: Percent of on-court plays where the player scores, playmakes, or commits a turnover',
 		rortg: 'Relative Offensive Rating: Points above baseline per 100 plays used',
 		score: 'Relative points created from scoring',
 		pass:  'Relative points created from playmaking',
-		pts:   'Points scored',
-		ast:   'Assists',
-		tov:   'Turnovers',
-		plays: 'Plays used: scoring attempts, playmaking plays and turnovers',
 		onball:     'Includes ISO, PNR ball handler, Post-up, and passes out of those plays',
-		offball:    'Includes Roll/Pop, Handoff, Spot-Up, Off-Screen, Basket cut, and Putback plays, and connective passing',
 		space:      'Spot-Up, Off-screen and Handoff plays, and pops (Roll/Pop shots from 16 ft out, or catch-and-shoot from 10-16 ft)',
 		crash:      'Basket cut and Putback plays, and rolls (Roll/Pop shots inside 10 ft, or on the move from 10-16 ft)',
 		connect:    'Connective passing: half-court passes other than out of his own ISO, PNR or Post-up',
@@ -102,9 +92,6 @@
 		scoring:    'His own shots, free throws and turnovers other than bad passes',
 		playmaking: 'His passes that lead to a shot or a shooting foul within one dribble, and his bad passes',
 		onballPass: 'Passes out of his own ISO, PNR or Post-up',
-		ts:         'True shooting %: points per shot, counting free throws',
-		scoreTov:   'Turnovers other than bad passes',
-		badPass:    'Bad-pass turnovers, including out of bounds',
 		drivers:    'What drives rPC: how many plays he ran, how efficiently he shot and passed, and how often he turned it over',
 		rplays:     "Plays minus the plays we expect: an average player's share on the ball, his position's off the ball and in transition",
 		rts:        'How efficiently he shot, relative to the context and what we would expect for his volume (true shooting % points)',
@@ -123,9 +110,6 @@
 		rpc: function (ctx, label, title) {
 			return col('rpc', label || per('rPC'), title || TIP.rpc, per(ctx + ' rPC'));
 		},
-		pc: function (ctx) {
-			return col('pc', per('PC'), TIP.pc, per(ctx + ' PC'));
-		},
 		cusg: function (ctx, extra) {
 			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', extra);
 		},
@@ -134,110 +118,87 @@
 		},
 		score: function (part) { return col('rpc', per('Score rPC'), TIP.score, per(part + ' rPC')); },
 		pass:  function (part) { return col('rpc', per('Pass rPC'), TIP.pass, per(part + ' rPC')); },
-		playmakingPct: function (title, key) { return col('pct', 'Play&shy;making %', title, key); },
-		box: function (ctx) {
-			return [C.pts(ctx), C.ast(ctx), C.tov(ctx), C.plays(ctx)];
-		},
-		pts:   function (ctx) { return boxStat('count', ctx, 'Points', 'Pts', TIP.pts); },
-		ast:   function (ctx) { return boxStat('count', ctx, 'Assists', 'Ast', TIP.ast); },
-		tov:   function (ctx) { return boxStat('tov', ctx, 'Turnovers', 'TOV', TIP.tov); },
-		plays: function (ctx) { return boxStat('count', ctx, 'Plays', 'Plays', TIP.plays); }
+		playmakingPct: function (title, key) { return col('pct', 'Play&shy;making %', title, key); }
 	};
 
-	function boxStat(kind, ctx, name, label, title) {
-		return col(kind, per(label), title, per(ctx + ' ' + name));
-	}
+	var DRIVER = {
+		rplays: function (ctx) { return col('rplays', per('rPlays'), TIP.rplays, per(ctx + ' rPlays')); },
+		rts:    function (ctx) { return col('rpct', 'rTS', TIP.rts, ctx + ' rTS'); },
+		rpass:  function (ctx) { return col('rpct', 'rPassEff', TIP.rpass, ctx + ' rPE'); },
+		rtov:   function (ctx) { return col('rtov', 'rTOV', TIP.rtov, ctx + ' rTOV'); }
+	};
 
-	function offballGroup(label, ctx, title) {
-		return { label: label, title: title, cols: [
-			C.rpc(ctx), C.pc(ctx), C.cusg(ctx, { sub: ctx !== 'Off-ball' }), C.rortg(ctx)
+	// The groups of a view: its value (rPC, cUSG%, rORTG); its drivers (ts / pass: the context whose rTS /
+	// rPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
+	// rPC by component; and for Overall, Scoring and Playmaking, rPC by context
+	function valueGroup(label, ctx, title) {
+		return { label: label, title: title, cols: [C.rpc(ctx), C.cusg(ctx), C.rortg(ctx)] };
+	}
+	function driverGroup(ctx, ts, pass) {
+		return { label: 'Drivers', title: TIP.drivers, cols: [
+			DRIVER.rplays(ctx), ts && DRIVER.rts(ts), pass && DRIVER.rpass(pass), DRIVER.rtov(ctx)
+		].filter(Boolean) };
+	}
+	function componentGroup(ctx, title, what, ratioKey) {
+		return { label: function (s) { return 'rPC' + s + ' by component'; }, title: title, cols: [
+			C.score(ctx + ' Scoring'),
+			C.pass(ctx + ' Playmaking'),
+			C.playmakingPct('% of ' + what + ' plays used for playmaking (vs. scoring)', ratioKey)
 		] };
-	}
-
-	// Stats the pipeline doesn't produce yet: the column shows a dash so the layout is complete.
-	function placeholder(label, title) {
-		return col(null, label, title + ' (not in the data yet)', null, { placeholder: true });
 	}
 
 	// The first column of each view is its headline rPC: shown in bold and used for the default sort.
 	var VIEWS = {
 		overall: [
-			{ label: 'Overall', cols: [C.rpc('Total'), C.pc('Total'), C.cusg('Total'), C.rortg('Total')] },
+			valueGroup('Overall', 'Total'),
+			driverGroup('Total', 'Total', 'Total'),
 			{ label: function (s) { return 'rPC' + s + ' by context'; }, cols: [
 				C.rpc('On-ball', 'On-ball', TIP.onball),
-				C.rpc('Off-ball', 'Off-ball', TIP.offball),
+				C.rpc('Off-ball: Space', 'Space', TIP.space),
+				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
+				C.rpc('Off-ball: Connect', 'Connect', TIP.connect),
 				C.rpc('Transition', 'Transi&shy;tion', TIP.transition)
-			] },
-			{ label: 'By component', cols: [
-				C.score('Scoring'),
-				C.pass('Playmaking'),
-				C.playmakingPct('% of plays used for playmaking (vs. scoring)', '% Playmaking')
 			] }
 		],
 		onball: [
-			{ label: 'On-ball overall', title: TIP.onball, cols: [
-				C.rpc('On-ball'), C.pc('On-ball'), C.cusg('On-ball'), C.rortg('On-ball'),
-				col('pct', 'Share', "Estimated % of team's on-ball plays used", 'On-ball share')
-			] },
-			{ label: 'By component', title: TIP.onball, cols: [
-				C.score('On-ball Scoring'),
-				C.pass('On-ball Playmaking'),
-				C.playmakingPct('% of on-ball plays used for playmaking (vs. scoring)', 'On-ball playmaking ratio')
-			] },
-			{ label: 'Box score', title: 'On-ball plays only', cols: C.box('On-ball') }
+			valueGroup('On-ball overall', 'On-ball', TIP.onball),
+			componentGroup('On-ball', TIP.onball, 'on-ball', 'On-ball playmaking ratio'),
+			driverGroup('On-ball', 'On-ball', 'On-ball')
 		],
-		offball: [
-			offballGroup('Off-ball overall', 'Off-ball', TIP.offball),
-			offballGroup('Space', 'Off-ball: Space', TIP.space),
-			offballGroup('Crash', 'Off-ball: Crash', TIP.crash),
-			offballGroup('Connect', 'Off-ball: Connect', TIP.connect)
+		space: [
+			valueGroup('Space', 'Off-ball: Space', TIP.space),
+			driverGroup('Off-ball: Space', 'Off-ball: Space', null)
+		],
+		crash: [
+			valueGroup('Crash', 'Off-ball: Crash', TIP.crash),
+			driverGroup('Off-ball: Crash', 'Off-ball: Crash', null)
+		],
+		connect: [
+			valueGroup('Connect', 'Off-ball: Connect', TIP.connect),
+			driverGroup('Off-ball: Connect', null, 'Off-ball: Connect')
 		],
 		transition: [
-			{ label: 'Transition overall', title: TIP.transition, cols: [
-				C.rpc('Transition'), C.pc('Transition'), C.cusg('Transition'), C.rortg('Transition')
-			] },
-			{ label: 'By component', title: TIP.transition, cols: [
-				C.score('Transition Scoring'),
-				C.pass('Transition Playmaking'),
-				C.playmakingPct('% of transition plays used for playmaking (vs. scoring)', 'Transition playmaking ratio')
-			] },
-			{ label: 'Box score', title: 'Transition plays only', cols: C.box('Transition') }
+			valueGroup('Transition overall', 'Transition', TIP.transition),
+			componentGroup('Transition', TIP.transition, 'transition', 'Transition playmaking ratio'),
+			driverGroup('Transition', 'Transition', 'Transition')
 		],
 		scoring: [
-			{ label: 'Scoring overall', title: TIP.scoring, cols: [
-				C.rpc('Scoring'), C.pc('Scoring'), C.cusg('Scoring'), C.rortg('Scoring')
-			] },
+			valueGroup('Scoring overall', 'Scoring', TIP.scoring),
+			driverGroup('Scoring', 'Total', null),
 			{ label: function (s) { return 'Scoring rPC' + s + ' by context'; }, cols: [
 				C.rpc('On-ball Scoring', 'On-ball', TIP.onball),
 				C.rpc('Off-ball: Space', 'Space', TIP.space),
 				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
 				C.rpc('Transition Scoring', 'Transi&shy;tion', TIP.transition)
-			] },
-			{ label: 'Box score', title: 'Scoring plays only', cols: [
-				C.pts('Scoring'),
-				col('pct', 'TS%', TIP.ts, 'Total TS%'),
-				boxStat('tov', 'Scoring', 'Turnovers', 'TOV', TIP.scoreTov),
-				C.plays('Scoring')
 			] }
 		],
 		playmaking: [
-			{ label: 'Playmaking overall', title: TIP.playmaking, cols: [
-				C.rpc('Playmaking'), C.pc('Playmaking'), C.cusg('Playmaking'), C.rortg('Playmaking')
-			] },
+			valueGroup('Playmaking overall', 'Playmaking', TIP.playmaking),
+			driverGroup('Playmaking', null, 'Total'),
 			{ label: function (s) { return 'Playmaking rPC' + s + ' by context'; }, cols: [
 				C.rpc('On-ball Playmaking', 'On-ball', TIP.onballPass),
 				C.rpc('Off-ball: Connect', 'Connect', TIP.connect),
 				C.rpc('Transition Playmaking', 'Transi&shy;tion', TIP.transition)
-			] },
-			{ label: function (s) { return 'Playmaking plays' + s; }, cols: [
-				col('count', 'Total', TIP.plays, per('Playmaking Plays')),
-				col('count', 'On-ball', TIP.onballPass, per('On-ball Playmaking Plays')),
-				col('count', 'Connect', TIP.connect, per('Off-ball: Connect Plays')),
-				col('count', 'Transi&shy;tion', TIP.transition, per('Transition Playmaking Plays'))
-			] },
-			{ label: 'Box score', title: 'Playmaking plays only', cols: [
-				C.ast('Playmaking'),
-				boxStat('tov', 'Playmaking', 'Turnovers', 'TOV', TIP.badPass)
 			] }
 		]
 	};
@@ -356,7 +317,7 @@
 
 			var primary = columns.length;
 			VIEWS[view].forEach(function (g) {
-				var cols = g.cols.filter(function (c) { return SUB_USAGE || !c.sub; });
+				var cols = g.cols;
 				top.push(th(text(g.label, s), g.title, 1, cols.length, 'group-separator', true));
 				cols.forEach(function (c, j) {
 					var cls = classes(columns.length === primary && 'primary-stat',
@@ -415,16 +376,11 @@
 	 * ------------------------------------------------------------------ */
 
 	// The drivers of rPC (docs/calculation_spec.md, "What drives rPC")
-	var DRIVER = {
-		rplays: function (ctx) { return col('rplays', per('rPlays'), TIP.rplays, per(ctx + ' rPlays')); },
-		rts:    function (ctx) { return col('rpct', 'rTS', TIP.rts, ctx + ' rTS'); },
-		rpass:  function (ctx) { return col('rpct', 'rPassEff', TIP.rpass, ctx + ' rPE'); },
-		rtov:   function (ctx) { return col('rtov', 'rTOV', TIP.rtov, ctx + ' rTOV'); }
-	};
 	// One row of the snapshot's main table: value (rPC, cUSG%, rORTG), then the drivers. ts / pass: the
 	// context whose rTS / rPassEff the row shows, or null for none (Space and Crash have no passing).
-	function contextRow(label, ctx, title, ts, pass, children) {
-		return { label: label, title: title, children: children, cells: [
+	// row: 'lead' (bold) or 'gap' (a gap above it)
+	function contextRow(label, ctx, title, ts, pass, row) {
+		return { label: label, title: title, lead: row === 'lead', gap: row === 'gap', cells: [
 			C.rpc(ctx), C.cusg(ctx), C.rortg(ctx),
 			DRIVER.rplays(ctx), ts ? DRIVER.rts(ts) : null, pass ? DRIVER.rpass(pass) : null, DRIVER.rtov(ctx)
 		] };
@@ -472,15 +428,13 @@
 		contexts: {
 			groups: [{ label: '', size: 3 }, { label: 'Drivers', title: TIP.drivers, size: 4 }],
 			rows: [
-				contextRow('Overall', 'Total', null, 'Total', 'Total'),
-				contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball'),
-				contextRow('Off-ball', 'Off-ball', TIP.offball, 'Off-ball', 'Off-ball: Connect', [
-					contextRow('Space', 'Off-ball: Space', TIP.space, 'Off-ball: Space', null),
-					contextRow('Crash', 'Off-ball: Crash', TIP.crash, 'Off-ball: Crash', null),
-					contextRow('Connect', 'Off-ball: Connect', TIP.connect, null, 'Off-ball: Connect')
-				]),
+				contextRow('Overall', 'Total', null, 'Total', 'Total', 'lead'),
+				contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball', 'gap'),
+				contextRow('Space', 'Off-ball: Space', TIP.space, 'Off-ball: Space', null),
+				contextRow('Crash', 'Off-ball: Crash', TIP.crash, 'Off-ball: Crash', null),
+				contextRow('Connect', 'Off-ball: Connect', TIP.connect, null, 'Off-ball: Connect'),
 				contextRow('Transition', 'Transition', TIP.transition, 'Transition', 'Transition'),
-				contextRow('Scoring', 'Scoring', TIP.scoring, 'Total', null),
+				contextRow('Scoring', 'Scoring', TIP.scoring, 'Total', null, 'gap'),
 				contextRow('Playmaking', 'Playmaking', TIP.playmaking, null, 'Total')
 			]
 		},
@@ -491,10 +445,8 @@
 			rows: [
 				{ label: 'Overall', cells: shotCells('Total', true) },
 				shotGroup('On-ball', 'On-ball', TIP.onball, ['ISO', 'PnR ball handler', 'Post-up', 'Misc']),
-				{ label: 'Off-ball', title: TIP.offball, cells: shotCells('Off-ball', true), children: [
-					shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen', 'Handoff', 'Pop']),
-					shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks', 'Roll'])
-				] },
+				shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen', 'Handoff', 'Pop']),
+				shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks', 'Roll']),
 				{ label: 'Transition', title: TIP.transition, cells: shotCells('Transition', true) }
 			]
 		}
@@ -529,6 +481,7 @@
 				tr.hidden = true;
 				name.style.paddingLeft = (6 + depth * 16) + 'px';
 			}
+			tr.className = classes(tr.className, rd.gap && 'row-gap', rd.lead && 'row-lead');
 			if (rd.title) name.title = rd.title;
 			name.innerHTML = rd.children
 				? '<a href="#" class="expander" aria-expanded="false">' + rd.label + '</a>'

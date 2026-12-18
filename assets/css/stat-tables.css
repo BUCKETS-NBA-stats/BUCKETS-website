@@ -152,6 +152,12 @@ table.snapshot-table td.group-separator,
 table.snapshot-table th.group-separator {
 	border-right: 1px solid #0000004D;
 }
+table.snapshot-table tr.row-gap > td {      /* a gap between groups of rows, visible over any cell colour */
+	border-top: 4px solid #fff;
+}
+table.snapshot-table tr.row-lead > td {     /* the Overall row */
+	font-weight: bold;
+}
 
 /* Rows that open to show their parts */
 table.snapshot-table .expander {
