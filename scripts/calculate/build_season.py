@@ -1148,6 +1148,179 @@ def _rates(base: pd.DataFrame, raw_col: str, gp: pd.Series, mins: pd.Series,
     return per_g, per_36, per_75
 
 
+_DRIVER_RTS = ["Total", "On-ball", "Off-ball", "Off-ball: Space", "Off-ball: Crash", "Transition"]
+_DRIVER_RPE = ["Total", "On-ball", "Off-ball: Connect", "Transition"]
+_DRIVER_ALL = ["Total", "On-ball", "Off-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+               "Transition", "Scoring", "Playmaking"]
+
+
+def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.DataFrame,
+                   vol_sc: pd.Series, vol_pm: pd.Series, ob_E: float, poss: pd.Series, gp: pd.Series,
+                   mins: pd.Series, has: dict[str, pd.Series], cfg: dict) -> dict[str, pd.Series]:
+    """
+    What drives rPC: rTS, rPE, rTOV and rPlays by context. Spec: docs/calculation_spec.md, "What drives rPC".
+
+    Each is built from groups of plays that rPC compares with one league average: on-ball shots (his
+    isolation, pick-and-roll, post-up and misc scoring plays), on-ball passes, each off-ball play type (rolls
+    and pops share Roll/Pop's), connective passes, transition shots and transition passes. A context adds
+    up its groups; Total adds up all of them.
+
+    rTS   = (shot points - baseline points) / (2 x the larger of his shots and his share of shots).
+            Shots = scoring plays less scoring turnovers. Baseline points = shots x the group's league
+            points per shot x opponent scale (playoffs) + shot quality from his passers (sq_adj) - the
+            volume part rPC gives the group's shots. His share of shots: the plays rPC doesn't hold him
+            responsible for, E + (1 - share) x (plays - E) with E his expected plays and share the config
+            volume share, x the group's league shots per play. Below his share, the shots he left go to
+            teammates at the cost the volume part measures, so rTS covers his whole share of shots.
+    rPE   = (pass value - baseline value) / (2 x the larger of his passes and his share of passes), the
+            same way. Passes = passing plays less bad passes. Pass value = padded passing points +
+            CTG_TOV_PENALTY x receiver turnovers, as in rPC; the baseline is passes x the league's pass
+            value per pass in the group, less the volume part.
+    rTOV  = (expected turnovers - his turnovers) / plays. His turnovers: scoring turnovers and bad passes
+            (not receiver turnovers); expected: each group's plays x its league rate of the same.
+    rPlays = plays - expected plays. On-ball: the equal share (onball_volume.py) per 75 x his possessions,
+            split between scoring and passing by the league's shares for the Scoring and Playmaking views;
+            off-ball play types, connective passing and transition: rPC's expected plays for his position
+            (transition split between scoring and passing by the league's shares).
+
+    Volume parts: on-ball vol_sc / vol_pm; off-ball play types, connective passing and transition the
+    volume credit (transition's split by his scoring and passing plays; rolls and pops by their plays).
+    rTS and rPE are blank under MIN_PLAYS_RORTG shots or passes in the context, rTOV under as many plays. Fractions
+    (x 100 for the CSV).
+    """
+    pen = cfg["CTG_TOV_PENALTY"]
+    idx = poss.index
+
+    def agg(frame: pd.DataFrame, col: str, how: str = "sum") -> pd.Series:
+        if col not in frame.columns:
+            return pd.Series(0.0, index=idx)
+        g = frame.groupby(frame["PLAYER_ID"].astype("int64"))[col]
+        return (g.sum() if how == "sum" else g.max()).reindex(idx).fillna(0.0)
+
+    def opp(plays: pd.Series) -> pd.Series:
+        return pd.Series(opp_scale(pd.Series(idx, index=idx), plays, cfg), index=idx)
+
+    zero = pd.Series(0.0, index=idx)
+    # Totals by context: shots S, shot points P, baseline B, scoring plays/turnovers n_s/t_s, expected x_s;
+    # passes: plays n_p, bad passes b, value V, baseline Bp, expected x_p; expected plays e_s / e_p
+    # D / Dp: the larger of his shots / passes and his share of them
+    keys = ["S", "D", "P", "B", "n_s", "t_s", "x_s", "n_p", "b", "V", "Bp", "Dp", "x_p", "e_s", "e_p"]
+    ctx = {c: {k: zero.copy() for k in keys} for c in _DRIVER_ALL}
+
+    def add(contexts: list[str], **vals):
+        for c in contexts:
+            for k, v in vals.items():
+                ctx[c][k] = ctx[c][k] + v.reindex(idx).fillna(0.0)
+
+    def his_share(n: pd.Series, e: pd.Series, share: float) -> pd.Series:
+        """Plays rPC doesn't hold him responsible for: expected plays + (1 - share) x the gap from them."""
+        return (e + (1 - share) * (n - e)).clip(lower=0.0)
+
+    def shots(frames: list[pd.DataFrame], extra: pd.Series, share_plays: pd.Series,
+              lg: list[pd.DataFrame] | None = None):
+        """Sums for one shot group: frames are his rows, lg the league's (frames if not given)."""
+        lg = lg or frames
+        lg_pts = sum(f["pts"].sum() for f in lg)
+        lg_n = sum(f["scoring_plays"].sum() for f in lg)
+        lg_t = sum(f["scoring_tovs"].sum() for f in lg)
+        P = sum(agg(f, "pts") for f in frames)
+        n = sum(agg(f, "scoring_plays") for f in frames)
+        t = sum(agg(f, "scoring_tovs") for f in frames)
+        S = n - t
+        B = S * (lg_pts / (lg_n - lg_t)) * opp(n) - extra
+        D = np.maximum(S, share_plays * (1 - lg_t / lg_n))
+        return dict(S=S, D=D, P=P, B=B, n_s=n, t_s=t, x_s=n * (lg_t / lg_n))
+
+    # On-ball shots: one group, as rPC uses one on-ball average. His share of on-ball plays from the equal
+    # share (onball_volume.py), split between shots and passes by the league's on-ball scoring share.
+    obf = [pt1b[s] for s in _ON_BALL_SLUGS if s in pt1b]
+    sq_ob = sum(agg(f, "sq_adj") for f in obf)
+    n_ob = agg(pt3b, "est_ob_pm_plays")
+    n_obs = sum(agg(f, "scoring_plays") for f in obf)
+    lg_ob_sc = n_obs.sum() / max((n_obs + n_ob).sum(), 1e-9)
+    e_ob = (ob_E * poss.fillna(0.0) / 75).clip(lower=0.0)
+    sh_ob = his_share(n_obs + n_ob, e_ob, cfg["OB_VOLUME_SHARE"])
+    add(["Total", "On-ball", "Scoring"], **shots(obf, vol_sc - sq_ob, sh_ob * lg_ob_sc))
+
+    # Off-ball play types (rolls and pops at Roll/Pop's league average, his volume part and sq_adj split by plays)
+    groups = {"spotup": ["Off-ball: Space"], "offscreen": ["Off-ball: Space"], "handoff": ["Off-ball: Space"],
+              "cut": ["Off-ball: Crash"], "offrebound": ["Off-ball: Crash"]}
+    for slug, where in groups.items():
+        if slug not in pt1b:
+            continue
+        f = pt1b[slug]
+        e = agg(f, "expected_plays", "max")
+        d = shots([f], agg(f, "volume_credit") - agg(f, "sq_adj"),
+                  his_share(agg(f, "scoring_plays"), e, cfg["VOLUME_SHARE"][slug]))
+        add(["Total", "Off-ball", "Scoring"] + where, **d, e_s=e)
+    if "prrollman" in pt1b and sz.ROLL in pt1b:
+        rp = pt1b["prrollman"]
+        n_rp = agg(rp, "scoring_plays")
+        lg_w = pt1b[sz.POP]["scoring_plays"].sum() / max(rp["scoring_plays"].sum(), 1e-9)
+        e_rp = agg(rp, "expected_plays", "max")
+        sh_rp = his_share(n_rp, e_rp, cfg["VOLUME_SHARE"]["prrollman"])
+        for part, where in ((sz.POP, "Off-ball: Space"), (sz.ROLL, "Off-ball: Crash")):
+            f = pt1b[part]
+            w = (agg(f, "scoring_plays") / n_rp.where(n_rp.abs() > 1e-9)).fillna(
+                lg_w if part == sz.POP else 1 - lg_w)
+            d = shots([f], w * (agg(rp, "volume_credit") - agg(rp, "sq_adj")), w * sh_rp, lg=[rp])
+            add(["Total", "Off-ball", "Scoring", where], **d, e_s=w * e_rp)
+
+    # Passes: (his plays, bad passes, receiver turnovers, padded points, volume part, his share of plays,
+    # contexts, expected plays)
+    def passes(n, b, r, padded, extra, share_plays, contexts, e=None):
+        V = padded + pen * r
+        lg_val = V.sum() / (n - b).sum() if (n - b).sum() > 0 else 0.0
+        lg_rate = b.sum() / n.sum() if n.sum() > 0 else 0.0
+        add(contexts, n_p=n, b=b, V=V, Bp=(n - b) * lg_val * opp(n) - extra,
+            Dp=np.maximum(n - b, share_plays * (1 - lg_rate)), x_p=n * lg_rate,
+            **({"e_p": e} if e is not None else {}))
+
+    passes(n_ob, agg(pt3b, "ob_playmaking_tovs"), agg(pt3b, "ob_receiver_tovs"),
+           agg(pt3b, "hc_padded_pppa", "max") * n_ob, vol_pm, sh_ob * (1 - lg_ob_sc),
+           ["Total", "On-ball", "Playmaking"])
+    n_cn = agg(pt3b, "est_cn_pm_plays")
+    e_cn = agg(pt3b, "cn_expected_plays", "max")
+    passes(n_cn, agg(pt3b, "cn_playmaking_tovs"), agg(pt3b, "cn_receiver_tovs"),
+           agg(pt3b, "cn_padded_pppa", "max") * n_cn, agg(pt3b, "cn_volume_credit"),
+           his_share(n_cn, e_cn, cfg["VOLUME_SHARE"]["connective"]),
+           ["Total", "Off-ball", "Off-ball: Connect", "Playmaking"], e=e_cn)
+
+    # Transition: shots and passes, his volume part split by their plays; expected plays by the league's
+    n_trs, n_trp = agg(pt4, "scoring_plays"), agg(pt4, "playmaking_plays")
+    n_tr = n_trs + n_trp
+    sc_share = (n_trs / n_tr.where(n_tr > 0)).fillna(1.0)
+    v_tr = agg(pt4, "volume_credit")
+    lg_trs = pt4["scoring_plays"].sum() / max(pt4["total_plays"].sum(), 1e-9)
+    e_tr = agg(pt4, "expected_plays", "max")
+    sh_tr = his_share(n_tr, e_tr, cfg["VOLUME_SHARE"]["transition"])
+    add(["Total", "Transition", "Scoring"],
+        **shots([pt4], v_tr * sc_share - agg(pt4, "sq_adj"), sh_tr * lg_trs), e_s=e_tr * lg_trs)
+    passes(n_trp, agg(pt4, "playmaking_tovs"), agg(pt4, "receiver_tovs"), agg(pt4, "playmaking_pts_padded"),
+           v_tr * (1 - sc_share), sh_tr * (1 - lg_trs), ["Total", "Transition", "Playmaking"],
+           e=e_tr * (1 - lg_trs))
+
+    # On-ball expected plays: the equal share, split by the league's on-ball scoring share
+    add(["Total", "On-ball", "Scoring"], e_s=e_ob * lg_ob_sc)
+    add(["Total", "On-ball", "Playmaking"], e_p=e_ob * (1 - lg_ob_sc))
+
+    out: dict[str, pd.Series] = {}
+    rates = [("g", gp), ("36", mins.clip(lower=1e-9) / 36), ("75", poss.clip(lower=1e-9) / 75)]
+    for c in _DRIVER_ALL:
+        d, mask = ctx[c], has[c]
+        if c in _DRIVER_RTS:
+            out[f"{c} rTS"] = ((d["P"] - d["B"]) / (2 * d["D"])).where(d["S"] >= MIN_PLAYS_RORTG).where(mask)
+        if c in _DRIVER_RPE:
+            out[f"{c} rPE"] = ((d["V"] - d["Bp"]) / (2 * d["Dp"])).where(
+                d["n_p"] - d["b"] >= MIN_PLAYS_RORTG).where(mask)
+        n = d["n_s"] + d["n_p"]
+        out[f"{c} rTOV"] = ((d["x_s"] + d["x_p"] - d["t_s"] - d["b"]) / n).where(n >= MIN_PLAYS_RORTG).where(mask)
+        r = n - d["e_s"] - d["e_p"]
+        for rate, divisor in rates:
+            out[f"{c} rPlays/{rate}"] = (r / divisor).where(mask)
+    return out
+
+
 # Contexts for the box-score and shot-zone columns: output label -> play type slugs
 _CONTEXTS = {
     "On-ball":           _ON_BALL_SLUGS,
@@ -1824,6 +1997,12 @@ def phase6_assemble(
             for rate, divisor in _ob_rates:
                 cols[f"{label} Plays/{rate}"] = (plays / divisor).where(mask)
 
+    # What drives rPC: rTS, rPE, rTOV and rPlays
+    cols.update(driver_columns(pt1b, pt3b, pt4, base["vol_sc"], base["vol_pm"], vol_info["E"], poss, gp, mins, {
+        "Total": has_any_cat, "On-ball": has_ob, "Off-ball": has_offb, "Off-ball: Space": has_sp,
+        "Off-ball: Crash": has_cr, "Off-ball: Connect": has_cn, "Transition": has_tr,
+        "Scoring": has_any_cat, "Playmaking": has_ob | has_tr}, cfg))
+
     # Box-score stats, eFG%, TS% and shot zones by context
     chart: dict[str, pd.Series] | None = {} if chart_out is not None else None
     cols.update(context_detail_columns(base, df_stg, pt1b, pt4, {
@@ -2100,7 +2279,7 @@ def main() -> int:
         "On-ball playmaking ratio",
         "Transition playmaking ratio",
         "Estimated play-type share",
-    ] + [c for c in out_df.columns if c.endswith((" creation usage", " shot share", " eFG%", " TS%"))]
+    ] + [c for c in out_df.columns if c.endswith((" creation usage", " shot share", " eFG%", " TS%", " rTS", " rPE", " rTOV"))]
     for col in pct_cols:
         if col in out_df.columns:
             out_df[col] = out_df[col] * 100

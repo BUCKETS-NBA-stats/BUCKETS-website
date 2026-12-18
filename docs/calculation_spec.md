@@ -609,6 +609,31 @@ Scoring and Playmaking together cover all five category PCs (On-ball + Space + C
 
 rORTG = 100 × rPC / plays and creation usage = plays / Possessions, as for the contexts, with the same 5-play rule for rORTG (below). On-ball Scoring rPC and On-ball Playmaking rPC also come in /36 and /75 (the On-ball parts' rPC columns are listed once). On-ball Playmaking and Transition Playmaking also have Plays in /g, /36 and /75 (`est_ob_pm_plays`, `tr_pm_plays`); with Off-ball: Connect Plays they add up to Playmaking Plays. Off-ball Scoring is Off-ball less Off-ball: Connect (Space + Crash: `sp_` and `cr_` PC, plays and rPC summed), with PC, rPC and Plays in /g, /36 and /75, rORTG and creation usage; On-ball Scoring + Off-ball Scoring + Transition Scoring = Scoring.
 
+**What drives rPC** (`driver_columns`). Four columns show what makes up a player's rPC: how efficiently he shot (rTS) and passed (rPE) compared with the league in that context and with what we'd expect for his volume, how often he turned the ball over (rTOV), and how many plays he ran (rPlays). They explain rPC but aren't built to add up to it.
+
+Each is built from the groups of plays that rPC compares with one league average:
+
+| Group | His plays | Shown in |
+|---|---|---|
+| On-ball shots | Scoring plays in ISO, PNRBH, Post-UP and Misc (rPC uses one on-ball average) | On-ball, Scoring |
+| On-ball passes | `est_ob_pm_plays` | On-ball, Playmaking |
+| Each off-ball play type | Scoring plays in Spot-Up, Off-Screen, Handoff and pops (Space); Open Rim, Putbacks and rolls (Crash). Rolls and pops are judged against Roll/Pop's league average, with his Roll/Pop volume part, shot quality and expected plays split by their plays | Off-ball, Space or Crash, Scoring |
+| Connective passes | `est_cn_pm_plays` | Off-ball, Off-ball: Connect, Playmaking |
+| Transition shots / passes | Transition scoring plays / `tr_pm_plays` | Transition, Scoring / Playmaking |
+
+A context adds up its groups, and Total adds up all of them. Shots are scoring plays less scoring turnovers; passes are passing plays less bad passes.
+
+| Column | Contexts | Formula |
+|---|---|---|
+| {context} rTS | Total, On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Transition | (points − baseline points) / (2 × the larger of his shots and his share of shots). Baseline points = his shots × the group's league points per shot × opponent scale (playoffs) + shot quality from his passers (`sq_adj`) − the volume part rPC gives the group (on-ball: the scoring part of the volume part; off-ball play types: `volume_credit`; transition: `volume_credit` × his share of transition plays that are scoring plays) |
+| {context} rPE | Total, On-ball, Off-ball: Connect, Transition | (pass value − baseline) / (2 × the larger of his passes and his share of passes). Pass value = padded passing points + CTG_TOV_PENALTY × receiver turnovers, as in rPC (`hc_padded_pppa`, `cn_padded_pppa` or `tr_padded_pppa` × passing plays). Baseline = his passes × the group's league pass value per pass × opponent scale − the volume part (on-ball: the playmaking part; connective: `cn_volume_credit`; transition: the rest of `volume_credit`) |
+| {context} rTOV | Total, On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition, Scoring, Playmaking | (expected turnovers − his turnovers) / plays. His turnovers are scoring turnovers and bad passes (receiver turnovers are his teammates'); expected = each group's plays × the league's rate of the same in that group. 10% against an expected 9% is −1.0 |
+| {context} rPlays | The same nine, /g, /36 and /75 | Plays − expected plays. On-ball: the equal share (Phase 5) per 75 × his Possessions / 75; off-ball play types, connective passing and transition: rPC's expected plays for his position (Volume credit, above). For Scoring and Playmaking, the on-ball and transition expected plays are split by the league's shares of scoring and passing plays. A count of plays, not points |
+
+**His share of shots and passes.** His share of plays in a group is the plays we don't hold him responsible for: E + (1 − share) × (plays − E), with E his expected plays and share the group's volume share (OB_VOLUME_SHARE on the ball; VOLUME_SHARE off it and in transition). On the ball it's split between shots and passes by the league's on-ball scoring share. His share of shots = his share of plays × the group's league shots per play; his share of passes the same with passes. A player who shoots less than his share leaves the rest of his share to teammates, at the cost the volume part measures, so his rTS covers his whole share: his own shots and the ones he left. A player above his share is judged on his own shots.
+
+rTS, rPE and rTOV are stored as percentages (× 100), like TS%, and are null under 10 shots, passes or plays in the context (`MIN_PLAYS_RORTG`).
+
 **Box-score stats by context** (On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 
 | Column | Source |
