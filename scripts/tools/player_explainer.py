@@ -273,7 +273,7 @@ def player_figures(S: dict, player: str) -> dict:
     p = _row(S["pt3b"], pid)
     pm = {"passes": 0.0, "pts": 0.0, "actual": 0.0, "target": S["lg_pppa"], "pad": 0.0, "padded_rate": 0.0,
           "padded_pts": 0.0, "bad": 0.0, "plays": 0.0, "hc_plays": 0.0, "hc_pts": 0.0, "hc_padded": 0.0,
-          "hc_bad": 0.0, "tr_plays": 0.0, "tr_bad": 0.0, "share": cfg["PCT_AST_PTS_IN_PA"], "hc_adj": 0.0,
+          "hc_bad": 0.0, "hc_rto": 0.0, "rto": 0.0, "tr_plays": 0.0, "tr_bad": 0.0, "share": cfg["PCT_AST_PTS_IN_PA"], "hc_adj": 0.0,
           "cn_plays": 0.0, "cn_padded": 0.0}
     if p is not None:
         pm.update(passes=p["playmaking_plays_ex_tov"], pts=p["playmaking_pts"], actual=p["actual_pppa"],
@@ -281,6 +281,7 @@ def player_figures(S: dict, player: str) -> dict:
                   padded_pts=p["pppa_padded"] * p["playmaking_plays_ex_tov"], bad=p["playmaking_tovs"],
                   plays=p["total_playmaking_plays"], hc_plays=p["est_ob_pm_plays"], hc_pts=p["est_ob_pm_pts"],
                   hc_padded=p["hc_padded_pppa"] * p["est_ob_pm_plays"], hc_bad=p["ob_playmaking_tovs"],
+                  hc_rto=p["ob_receiver_tovs"], rto=p["receiver_tovs"],
                   tr_plays=p["est_tr_pm_plays_final"], tr_bad=p["tr_playmaking_tovs"], share=p["ast_pts_share"],
                   hc_adj=p["padding_adj"], cn_plays=p["est_cn_pm_plays"],
                   cn_padded=p["cn_padded_pppa"] * p["est_cn_pm_plays"])
@@ -288,7 +289,7 @@ def player_figures(S: dict, player: str) -> dict:
     hc_all = S["pt3b"]["est_ob_pm_plays"]
     pm["hc_adj_rate"] = S["pt3b"]["padding_adj"].sum() / hc_all.sum() if hc_all.sum() > 0 else 0.0
     pm["pad"] = cfg["XFG_PADDING_VOLUME"] if S["xfg"] else cfg["PADDING_VOLUME"]
-    pm["hc_net"] = pm["hc_padded"] + pen * pm["hc_bad"]
+    pm["hc_net"] = pm["hc_padded"] + pen * (pm["hc_bad"] + pm["hc_rto"])
     pm["opp_base"] = pm["hc_plays"] * ob["OB_AVG_PPP"]
     pm["opp"] = pm["opp_base"] * (_opp_k(S, S["pt3b"], S["pt3b"]["est_ob_pm_plays"], pid) - 1)
     if S["playoffs"]:   # padding target: his regular-season padded rate (the league's where he has none)
@@ -340,8 +341,8 @@ def player_figures(S: dict, player: str) -> dict:
     F["ob"] = o
 
     # Off ball
-    rows, tot = [], {k: 0.0 for k in ("net", "plays", "exp", "team", "him", "baseline", "rpc", "pts", "tovs", "sq", "opp",
-                                    "opp_base")}
+    rows, tot = [], {k: 0.0 for k in ("net", "plays", "exp", "team", "him", "baseline", "rpc", "pts", "tovs", "rto",
+                                    "sq", "opp", "opp_base")}
     for s, name in OFFBALL:
         r = _row(S["pt1b"][s], pid)
         if r is None:
@@ -350,7 +351,7 @@ def player_figures(S: dict, player: str) -> dict:
         avg = r["tab_avg_scoring_ppp"] + pen * r["tab_tov_rate"]
         n, E_ = r["scoring_plays"], r["expected_plays"]
         x = {"name": name, "plays": n, "exp": E_, "team": (1 - sh) * (n - E_), "him": sh * (n - E_), "avg": avg,
-             "share": sh, "pts": r["pts"], "tovs": r["scoring_tovs"], "sq": r["sq_adj"]}
+             "share": sh, "pts": r["pts"], "tovs": r["scoring_tovs"], "rto": 0.0, "sq": r["sq_adj"]}
         fr = S["pt1b"][s]
         x["opp_base"] = (n - x["him"]) * r["tab_avg_scoring_ppp"] + x["him"] * ob["OB_AVG_PPP"]
         x["k"] = _opp_k(S, fr, fr["scoring_plays"], pid)
@@ -373,7 +374,8 @@ def player_figures(S: dict, player: str) -> dict:
         sh = cfg["VOLUME_SHARE"]["connective"]
         n, E_ = c["est_cn_pm_plays"], c["cn_expected_plays"]
         x = {"name": "Connective passing", "plays": n, "exp": E_, "team": (1 - sh) * (n - E_), "him": sh * (n - E_),
-             "share": sh, "pts": c["cn_padded_pppa"] * n, "tovs": c["cn_playmaking_tovs"], "sq": 0.0,
+             "share": sh, "pts": c["cn_padded_pppa"] * n, "tovs": c["cn_playmaking_tovs"],
+             "rto": c["cn_receiver_tovs"], "sq": 0.0,
              "adj": c["cn_padding_adj"], "connective": True}
         x["avg"] = c["cn_lg_avg_ppp"] + pen * c["cn_lg_tov_rate"]
         x["opp_base"] = (n - x["him"]) * c["cn_lg_avg_ppp"] + x["him"] * ob["OB_AVG_PPP"]
@@ -384,7 +386,7 @@ def player_figures(S: dict, player: str) -> dict:
         if S["playoffs"]:
             x["rs"] = S["rs_avg"]["connective"]
             x["gen"] = c["cn_lg_avg_ppp"] * x["k"] / (x["rs"] * F["opp_f"])
-        x["net"] = x["pts"] + pen * x["tovs"]
+        x["net"] = x["pts"] + pen * (x["tovs"] + x["rto"])
         x["baseline"] = (x["exp"] + x["team"]) * x["val"] + x["him"] * x["ob_val"] + x["adj"]
         x["rpc"] = x["net"] - x["baseline"]
         rows.append(x)
@@ -401,14 +403,15 @@ def player_figures(S: dict, player: str) -> dict:
         n, E_ = t["total_plays"], t["expected_plays"]
         sh = cfg["VOLUME_SHARE"]["transition"]
         tr.update(sc_plays=t["scoring_plays"], sc_tovs=t["scoring_tovs"], sc_pts=t["pts"],
-                  pm_plays=t["playmaking_plays"], pm_bad=t["playmaking_tovs"], pm_pts=t["playmaking_pts"],
+                  pm_plays=t["playmaking_plays"], pm_bad=t["playmaking_tovs"],
+                  pm_rto=t["receiver_tovs"], pm_pts=t["playmaking_pts"],
                   pm_padded=t["playmaking_pts_padded"], pm_rate=t["tr_padded_pppa"], plays=n, exp=E_, avg=avg,
                   share=sh, team=(1 - sh) * (n - E_), him=sh * (n - E_), sq=t["sq_adj"], pm_adj=t["padding_adj"])
         all_pm = S["pt4"]["playmaking_plays"]
         tr["pm_adj_rate"] = S["pt4"]["padding_adj"].sum() / all_pm.sum() if all_pm.sum() > 0 else 0.0
         tr["pm_actual_rate"] = tr["pm_pts"] / tr["pm_plays"] if tr["pm_plays"] > 0 else 0.0
         tr["sc_net"] = tr["sc_pts"] + pen * tr["sc_tovs"]
-        tr["pm_net"] = tr["pm_padded"] + pen * tr["pm_bad"]
+        tr["pm_net"] = tr["pm_padded"] + pen * (tr["pm_bad"] + tr["pm_rto"])
         tr["net"] = tr["sc_net"] + tr["pm_net"]
         tr["opp_base"] = (n - tr["him"]) * t["lg_tr_avg_ppp"] + tr["him"] * ob["OB_AVG_PPP"]
         tr["k"] = _opp_k(S, S["pt4"], S["pt4"]["total_plays"], pid)
@@ -561,12 +564,14 @@ def paragraphs(F: dict) -> list[tuple[str, str]]:
                         f"On {n0(pm['passes'])} plays he passed to a teammate who shot or got free throws within one "
                         f"dribble. Those passes led to {n0(pm['pts'])} points, or {n3(pm['actual'])} per potential assist. "
                         f"To account for his teammates' shooting, {pad}. That gives {n3(pm['padded_rate'])} per pass, and "
-                        f"{n0(pm['padded_pts'])} points. Adding his {n0(pm['bad'])} bad passes makes {n0(pm['plays'])} "
-                        f"passing plays. {n0(pm['hc_plays'])} of those plays, worth {n0(pm['hc_padded'])} points, were passes "
+                        f"{n0(pm['padded_pts'])} points. Adding his {n0(pm['bad'])} bad passes, and the "
+                        f"{n0(pm['rto'])} passes we expect his receivers to have turned over instead of shooting (at the "
+                        f"league's rate), makes {n0(pm['plays'])} passing plays. {n0(pm['hc_plays'])} of those plays, worth {n0(pm['hc_padded'])} points, were passes "
                         f"out of his own isolations, pick-and-rolls and post-ups (on-ball passing); "
                         f"{n0(pm['cn_plays'])} were other half-court passes (connective passing, counted off ball), and the "
                         f"rest came in transition. His {n0(pm['hc_plays'])} on-ball passing plays include "
-                        f"{n0(pm['hc_bad'])} bad passes. After the turnover charge, that leaves "
+                        f"{n0(pm['hc_bad'])} bad passes and {n0(pm['hc_rto'])} expected receiver turnovers. After the "
+                        f"turnover charge on both, that leaves "
                         f"{n0(pm['hc_net'])} net points."))
 
         # On-ball combined
@@ -623,7 +628,8 @@ def paragraphs(F: dict) -> list[tuple[str, str]]:
         bppp = off["baseline"] / off["plays"] if off["plays"] > 0 else 0.0
         lo = min(off["rows"], key=lambda r: r["share"])
         hi = max(off["rows"], key=lambda r: r["share"])
-        t = (f"He had {n0(off['plays'])} off-ball plays (including {n0(off['tovs'])} turnovers), for {n0(off['pts'])} "
+        rto = (f" and {n0(off['rto'])} passes we expect his receivers to have turned over" if off["rto"] > 0 else "")
+        t = (f"He had {n0(off['plays'])} off-ball plays (including {n0(off['tovs'])} turnovers{rto}), for {n0(off['pts'])} "
              f"points. After the turnover charge, that leaves {n0(off['net'])} net points ({n3(ppp)} per play). For each ")
         t += (f"play type, we expect a number of plays for his role. We value those, and the share of any extra plays we "
              f"put down to his team environment, at the play type's {L} average. We value the rest of his extra "
@@ -657,7 +663,8 @@ def paragraphs(F: dict) -> list[tuple[str, str]]:
         if tr["pm_plays"] > 0:
             out.append(("Transition playmaking",
                         f"We estimate {n0(tr['pm_plays'])} of his passing plays came in transition (including "
-                        f"{n0(tr['pm_bad'])} bad pass{'' if n0(tr['pm_bad']) == '1' else 'es'}). His passes there led to {n0(tr['pm_pts'])} points, or "
+                        f"{n0(tr['pm_bad'])} bad pass{'' if n0(tr['pm_bad']) == '1' else 'es'} and {n0(tr['pm_rto'])} "
+                        f"expected receiver turnovers). His passes there led to {n0(tr['pm_pts'])} points, or "
                         f"{n3(tr['pm_actual_rate'])} per play. With the same padding as his on-ball passing, that's "
                         f"{n3(tr['pm_rate'])} per play, or {n0(tr['pm_padded'])} points. After the turnover charge, that "
                         f"leaves {n0(tr['pm_net'])} net points."))

@@ -13,6 +13,7 @@ if REPO_ROOT not in sys.path:
 from scripts.calculate.config import build_config, NONPASS_TOV_SHARE, potential_ast_factor
 import scripts.calculate.passer_share_model as psm
 import scripts.calculate.passing_split as psplit
+import scripts.calculate.receiver_tovs as rtov
 import scripts.calculate.volume_baseline as vb
 import scripts.stage.fill_playtypes as fpt
 import scripts.calculate.onball_volume as ov
@@ -89,7 +90,8 @@ def write_regular_rates(season: str, df: pd.DataFrame, pt3a: pd.DataFrame, agg3a
     out["TR_PPP_RATIO"] = tr_agg["TR_PPP_RATIO"]
     out["CN_PPP_RATIO"] = agg3a["CN_PPP_RATIO"]
     # shares of his completed passes (the playoffs split his playoff completed passes the same way)
-    comp = {k: (p3[f"est_{k}_pm_plays"] - p3[f"{k}_playmaking_tovs"].fillna(0.0)).clip(lower=0.0) for k in ("ob", "tr", "cn")}
+    comp = {k: (p3[f"est_{k}_pm_plays"] - p3[f"{k}_playmaking_tovs"].fillna(0.0)
+                - p3[f"{k}_receiver_tovs"].fillna(0.0)).clip(lower=0.0) for k in ("ob", "tr", "cn")}
     tot = (comp["ob"] + comp["tr"] + comp["cn"])
     tot = tot.where(tot > 0)
     for c, k in (("onball", "ob"), ("transition", "tr"), ("connective", "cn")):
@@ -604,11 +606,12 @@ def phase3a_passing(
             actual_pppa, pppa_target, pppa_padded,
             obs_plays, hc_scoring_plays, tr_scoring_plays,
             total_scoring_plays, total_playmaking_plays,
-            est_ob_pm_plays, est_cn_pm_plays, est_tr_pm_plays,
-            ob_playmaking_tovs, cn_playmaking_tovs, split_counted_frac
+            est_ob_pm_plays, est_cn_pm_plays, est_tr_pm_plays (each with its receiver turnovers),
+            ob_playmaking_tovs, cn_playmaking_tovs, split_counted_frac,
+            ob_receiver_tovs, cn_receiver_tovs, tr_receiver_tovs, receiver_tovs
 
         aggregates keys:
-            LG_AVG_PPPA, CN_PPP_RATIO
+            LG_AVG_PPPA, CN_PPP_RATIO, RECEIVER_TOV_RATE
     """
     # ── Base player list from staging ─────────────────────────────────────────
     base = df_stg[["PLAYER_ID", "Player"]].dropna(subset=["PLAYER_ID"]).copy()
@@ -730,6 +733,25 @@ def phase3a_passing(
     base["cn_playmaking_tovs"] = sp["cn_tovs"]
     base["split_counted_frac"] = sp["counted_frac"]
 
+    # ── Expected receiver turnovers (receiver_tovs.py) ────────────────────────
+    # Passes the receiver turned over instead of shooting, at the league's rate per completed pass in each
+    # context: passing plays worth no points, with the turnover penalty, kept out of his bad passes.
+    ob_r, cn_r, tr_r, rinfo = rtov.rates(cfg["SEASON"], "playoffs" if rs is not None else "regular",
+                                         df_stg, pt2, base.index)
+    comp = {
+        "ob": (base["est_ob_pm_plays"] - base["ob_playmaking_tovs"]).clip(lower=0.0),
+        "cn": (base["est_cn_pm_plays"] - base["cn_playmaking_tovs"]).clip(lower=0.0),
+        "tr": (base["est_tr_pm_plays"] - base["tr_playmaking_tovs"]).clip(lower=0.0),
+    }
+    base["ob_receiver_tovs"] = comp["ob"] * ob_r
+    base["cn_receiver_tovs"] = comp["cn"] * cn_r
+    base["tr_receiver_tovs"] = comp["tr"] * tr_r
+    base["receiver_tovs"] = base["ob_receiver_tovs"] + base["cn_receiver_tovs"] + base["tr_receiver_tovs"]
+    base["est_ob_pm_plays"] = base["est_ob_pm_plays"] + base["ob_receiver_tovs"]
+    base["est_cn_pm_plays"] = base["est_cn_pm_plays"] + base["cn_receiver_tovs"]
+    base["est_tr_pm_plays"] = base["est_tr_pm_plays"] + base["tr_receiver_tovs"]
+    base["total_playmaking_plays"] = base["total_playmaking_plays"] + base["receiver_tovs"]
+
     # ── LG_AVG_PPPA (league average points per playmaking action) ─────────────
     lg_avg_pppa = (
         base["playmaking_pts"].sum()
@@ -780,6 +802,8 @@ def phase3a_passing(
     aggregates = {
         "LG_AVG_PPPA": lg_avg_pppa,
         "CN_PPP_RATIO": cn_ratio,
+        "RECEIVER_TOV_RATE": {"onball": float((ob_r * comp["ob"]).sum() / comp["ob"].sum()),
+                              "connective": cn_r, "transition": tr_r, **rinfo},
     }
 
     player_df = base.reset_index()
@@ -797,10 +821,10 @@ def phase3b_passing(
     """
     Phase 3b: points on each kind of passing play, from his one quality (padded PPPA).
 
-    His passing plays are split three ways in Phase 3a (passing_split.py), each with its bad passes. A
-    completed transition pass is worth TR_PPP_RATIO completed on-ball passes and a completed connective
+    His passing plays are split three ways in Phase 3a (passing_split.py), each with its bad passes and
+    expected receiver turnovers (receiver_tovs.py). A completed transition pass is worth TR_PPP_RATIO completed on-ball passes and a completed connective
     pass CN_PPP_RATIO, so with completed passes ob_c, cn_c, tr_c (plays less bad passes) his points per
-    completed on-ball pass are:
+    completed on-ball pass (plays less bad passes and receiver turnovers) are:
         denom              = ob_c + cn_c * CN_PPP_RATIO + tr_c * TR_PPP_RATIO
         est_actual_hc_pppa = playmaking_pts / denom                       (per completed on-ball pass)
         est_ob_pm_pts      = ob_c * est_actual_hc_pppa
@@ -808,14 +832,14 @@ def phase3b_passing(
         est_tr_pm_pts      = tr_c * est_actual_hc_pppa * TR_PPP_RATIO
     The three add up to his points whatever his mix or his bad passes in each. The padded points
     (pppa_padded * completed passes) are split the same way; the padded rates downstream use are per
-    passing play including bad passes (worth nothing), e.g. hc_padded_pppa = padded on-ball points / ob.
+    passing play including bad passes and receiver turnovers (worth nothing), e.g. hc_padded_pppa = padded on-ball points / ob.
     est_hc_pm_plays_final / est_hc_pm_pts are on-ball + connective (the half court).
     """
     df = pt3a.copy()
     ob, cn, tr = df["est_ob_pm_plays"], df["est_cn_pm_plays"], df["est_tr_pm_plays"]
-    ob_c = (ob - df["ob_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
-    cn_c = (cn - df["cn_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
-    tr_c = (tr - df["tr_playmaking_tovs"].fillna(0.0)).clip(lower=0.0)
+    ob_c = (ob - df["ob_playmaking_tovs"].fillna(0.0) - df["ob_receiver_tovs"].fillna(0.0)).clip(lower=0.0)
+    cn_c = (cn - df["cn_playmaking_tovs"].fillna(0.0) - df["cn_receiver_tovs"].fillna(0.0)).clip(lower=0.0)
+    tr_c = (tr - df["tr_playmaking_tovs"].fillna(0.0) - df["tr_receiver_tovs"].fillna(0.0)).clip(lower=0.0)
     df["est_tr_pm_plays_final"] = tr
     df["est_hc_pm_plays_final"] = ob + cn
     denom = ob_c + cn_c * cn_ppp_ratio + tr_c * tr_ppp_ratio
@@ -844,7 +868,7 @@ def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict
     play, and every off-ball or transition play above or below expected volume, is judged against these.
 
         OB_AVG_PPP  = (on-ball scoring pts + on-ball passing pts) / (scoring plays + on-ball passing plays)
-        OB_TOV_RATE = (on-ball scoring TOVs + on-ball bad passes) / (same plays)
+        OB_TOV_RATE = (on-ball scoring TOVs + on-ball bad passes + receiver turnovers) / (same plays)
         OB_NET_PPP  = OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE
 
     Passing points are actual (est_ob_pm_pts), not padded.
@@ -854,7 +878,7 @@ def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict
     tovs  = sum(pt1a[s]["scoring_tovs"].sum()  for s in _ON_BALL_SCORING_SLUGS if s in pt1a)
     pts   += pt3b["est_ob_pm_pts"].sum()
     plays += pt3b["est_ob_pm_plays"].sum()
-    tovs  += pt3b["ob_playmaking_tovs"].sum()
+    tovs  += pt3b["ob_playmaking_tovs"].sum() + pt3b["ob_receiver_tovs"].sum()
     avg  = pts / plays
     rate = tovs / plays
     return {
@@ -873,7 +897,7 @@ def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
 
         xtov              = ob plays * OB_TOV_RATE
         padding_adj       = ob plays * SUM(hc_padded_pppa * ob plays - est_ob_pm_pts) / SUM(ob plays)
-        ob_playmaking_pab = hc_padded_pppa * ob plays + CTG_TOV_PENALTY * ob bad passes
+        ob_playmaking_pab = hc_padded_pppa * ob plays + CTG_TOV_PENALTY * (ob bad passes + receiver TOs)
                             - ob plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov - padding_adj
 
     Padded passing is compared with the league's padded passing: we pull each passer toward the target,
@@ -891,7 +915,7 @@ def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
     df["padding_adj"] = n * (gain / n.sum()) if n.sum() > 0 else 0.0
     df["ob_playmaking_pab"] = (
         df["hc_padded_pppa"] * n
-        + pen * df["ob_playmaking_tovs"]
+        + pen * (df["ob_playmaking_tovs"] + df["ob_receiver_tovs"])
         - n * ob["OB_AVG_PPP"] * opp_scale(df["PLAYER_ID"], n, cfg)   # playoffs: his opponents
         - pen * df["xtov"]
         - df["padding_adj"]
@@ -907,11 +931,12 @@ def connective_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict, share: float,
     for his position (volume_baseline.expected_one), extra = share * (n - E), each extra play valued as
     the on-ball play it displaced:
 
-        cn_avg, cn_tov_rate = league connective points (actual) and bad passes per connective play
+        cn_avg, cn_tov_rate = league connective points (actual) and bad passes + receiver turnovers per
+                              connective play
         baseline   = ((n - extra) * cn_avg + extra * OB_AVG_PPP) * opponent scale (playoffs)
         cn_xtov    = (n - extra) * cn_tov_rate + extra * OB_TOV_RATE
         padding_adj = n * SUM(cn_padded_pppa * n - est_cn_pm_pts) / SUM(n)
-        cn_playmaking_pab = cn_padded_pppa * n + CTG_TOV_PENALTY * cn bad passes
+        cn_playmaking_pab = cn_padded_pppa * n + CTG_TOV_PENALTY * (cn bad passes + receiver TOs)
                             - baseline - CTG_TOV_PENALTY * cn_xtov - padding_adj
         cn_volume_credit  = extra * ((cn_avg + CTG_TOV_PENALTY * cn_tov_rate) - OB_NET_PPP)
 
@@ -922,7 +947,8 @@ def connective_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict, share: float,
     n = df["est_cn_pm_plays"]
     tot = n.sum()
     cn_avg = df["est_cn_pm_pts"].sum() / tot if tot > 0 else 0.0
-    cn_rate = df["cn_playmaking_tovs"].sum() / tot if tot > 0 else 0.0
+    cn_tovs = df["cn_playmaking_tovs"] + df["cn_receiver_tovs"]
+    cn_rate = cn_tovs.sum() / tot if tot > 0 else 0.0
     df["cn_expected_plays"] = df["PLAYER_ID"].astype("int64").map(expected).fillna(0.0).to_numpy()
     extra = share * (n - df["cn_expected_plays"])
     df["cn_lg_avg_ppp"], df["cn_lg_tov_rate"] = cn_avg, cn_rate
@@ -930,7 +956,7 @@ def connective_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict, share: float,
     df["cn_xtov"] = (n - extra) * cn_rate + extra * ob["OB_TOV_RATE"]
     gain = (df["cn_padded_pppa"] * n - df["est_cn_pm_pts"]).sum()
     df["cn_padding_adj"] = n * (gain / tot) if tot > 0 else 0.0
-    df["cn_playmaking_pab"] = (df["cn_padded_pppa"] * n + pen * df["cn_playmaking_tovs"]
+    df["cn_playmaking_pab"] = (df["cn_padded_pppa"] * n + pen * cn_tovs
                                - df["cn_baseline"] - pen * df["cn_xtov"] - df["cn_padding_adj"])
     df["cn_volume_credit"] = extra * ((cn_avg + pen * cn_rate) - ob["OB_NET_PPP"])
     df["hc_playmaking_pab"] = df["ob_playmaking_pab"] + df["cn_playmaking_pab"]
@@ -965,8 +991,9 @@ def phase4_transition(
     Transition plays are scoring plays + playmaking plays. The league transition average and
     turnover rate are over those plays (rows with an NBA.com transition row), from actual points:
         lg_tr_avg_ppp  = SUM(pts + playmaking_pts) / SUM(total_plays)
-        lg_tr_tov_rate = SUM(tov_total) / SUM(total_plays)
-    (tov_total = scoring TOVs + transition bad passes, NBA.com transition TOVs.)
+        lg_tr_tov_rate = SUM(tov_total + receiver_tovs) / SUM(total_plays)
+    (tov_total = scoring TOVs + transition bad passes, NBA.com transition TOVs; the rate and the penalty
+    also count his passes' expected receiver turnovers, receiver_tovs, which aren't his turnovers.)
 
     Baseline, with n = total_plays, E = expected plays, extra = share * (n - E), and each extra
     play valued as the on-ball play it displaced:
@@ -1006,11 +1033,12 @@ def phase4_transition(
     pen = cfg["CTG_TOV_PENALTY"]
 
     # ── Join Phase 3b playmaking inputs ──────────────────────────────────────
-    pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts", "tr_padded_pppa"]].copy()
+    pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts", "tr_padded_pppa", "tr_receiver_tovs"]].copy()
     df = df.merge(pm, on="PLAYER_ID", how="left")
     df["est_tr_pm_plays_final"] = df["est_tr_pm_plays_final"].fillna(0.0)
     df["est_tr_pm_pts"]         = df["est_tr_pm_pts"].fillna(0.0)
     df["tr_padded_pppa"]        = df["tr_padded_pppa"].fillna(0.0)
+    df["receiver_tovs"]         = df["tr_receiver_tovs"].fillna(0.0)
 
     df["playmaking_plays"] = df["est_tr_pm_plays_final"]
     df["playmaking_pts"]   = df["est_tr_pm_pts"]
@@ -1032,13 +1060,13 @@ def phase4_transition(
 
     # ── TOV penalty and PRF w/ TOV ────────────────────────────────────────────
     # rPC side: padded playmaking points (PC above stays actual)
-    df["tov_penalty_val"] = df["tov_total"] * pen
+    df["tov_penalty_val"] = (df["tov_total"] + df["receiver_tovs"]) * pen
     df["prf_w_tov"]       = df["pts"] + df["playmaking_pts_padded"] + df["tov_penalty_val"]
 
     # ── League transition average and TOV rate (scoring + playmaking plays) ───
     tr_plays = df["total_plays"].sum()
     tr_avg   = df["transition_prf"].sum() / tr_plays
-    tr_rate  = df["tov_total"].sum() / tr_plays
+    tr_rate  = (df["tov_total"] + df["receiver_tovs"]).sum() / tr_plays
     df["lg_tr_avg_ppp"]  = tr_avg
     df["lg_tr_tov_rate"] = tr_rate
 
@@ -1078,7 +1106,8 @@ def phase4_transition(
     df["scoring_points_created"] = df["scoring_prf_w_tov"] - df["scoring_prf_baseline_w_xtov"]
 
     # ── Playmaking decomposition ──────────────────────────────────────────────
-    df["playmaking_prf_w_tov"]          = df["playmaking_pts_padded"] + pen * df["playmaking_tovs"]
+    df["playmaking_prf_w_tov"]          = (df["playmaking_pts_padded"]
+                                           + pen * (df["playmaking_tovs"] + df["receiver_tovs"]))
     df["playmaking_prf_baseline_w_xtov"] = (df["prf_baseline"] * (1 - sc_share) + pen * df["x_playmaking_tovs"]
                                             + df["padding_adj"])
     df["playmaking_points_created"] = df["playmaking_prf_w_tov"] - df["playmaking_prf_baseline_w_xtov"]
@@ -1956,6 +1985,9 @@ def main() -> int:
         print(f"[OK]   Written: {write_regular_rates(season, df, pt3a, agg3a, tr_agg, shot_q, sq_split)}")
     print(f"[OK]   Phase 3a: {len(pt3a)} players")
     print(f"[OK]   LG_AVG_PPPA            = {agg3a['LG_AVG_PPPA']:.4f}")
+    rr = agg3a["RECEIVER_TOV_RATE"]
+    print(f"[OK]   Receiver turnovers per completed pass: on-ball {rr['onball']:.4f}, connective "
+          f"{rr['connective']:.4f}, transition {rr['transition']:.4f}")
     print("[OK] Phase 3a complete.")
 
     # Phase 3b — HC/TR playmaking split, on-ball averages, HC Playmaking PAB

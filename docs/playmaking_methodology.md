@@ -29,8 +29,16 @@ Status labels: **built** (in the pipeline today), **decided** (agreed, not built
 | Shots after his passes | Passes followed by a shot, made or missed, within one dribble (NBA.com's potential assists) |
 | Fouled passes | Passes followed by a shooting foul on a missed shot within one dribble (NBA.com's free-throw assists). And-ones are already shots |
 | Bad passes | Bad-pass turnovers, including out of bounds (PBPStats) |
+| Receiver turnovers | Passes the receiver turned over instead of shooting (lost the ball, travelled, an offensive foul), at the league's rate, not his receivers' actual turnovers. Not bad passes, and not his turnovers |
 
-Passing plays = shots after his passes + fouled passes + bad passes.
+Passing plays = shots after his passes + fouled passes + bad passes + receiver turnovers.
+
+Receiver turnovers (decided 2026-12-17). Why: a pass that sets up a shot can also end in the receiver's turnover, and leaving those out overstated what a passing play is worth next to a scoring play, whose turnovers count. Whether his receivers are turnover-prone isn't up to him, so we use the league's rate. Each one is a passing play worth no points that also costs the turnover penalty (the putback chance lost), the same value as any turnover. The rate per completed pass in each context comes from the receivers' own plays: turnovers that weren't bad passes, over possessions that ended in a shot or a foul.
+- Connective: the catch play types (spot-up, off-screen, handoff, cut, roll/pop).
+- Transition: transition turnovers that weren't bad passes.
+- On-ball: the connective rate scaled for each kind of on-ball pass (Synergy, counted the same way: about 0.69 after isolations and post-ups, 1.01 after pick-and-rolls), weighted by his mix of passes out of each. His mix: Synergy's counts where they exist, else his own possessions of each kind × the league's passes out per possession. Seasons without full Synergy on-ball files use the nearest season that has them.
+- Not weighted by shot distance: heavy passers' rim share (31–48% of assisted makes) moves the rate only 5.3–5.8%.
+- Rates by season (regular season): on-ball 4.2–5.2% and connective 4.5–5.5% from 2013-14, 4.1–5.0% from 2009-10 to 2012-13, and 3.1–4.1% from 2005-06 to 2008-09; transition 6.4–7.6% (9.5% in 2005-06). Playoffs run a little lower. The lower early rates come from the play-type turnovers the rates are built on (Synergy's archive before 2013-14); whether that's basketball or scorekeeping isn't settled.
 
 ### Step 2: Passing points
 
@@ -65,7 +73,7 @@ The league's passers gain overall from padding, because passers with few passes 
 
 ### Step 5: Compare with the baseline
 
-- **On-ball passing:** his padded points on on-ball passing plays, minus the bad-pass penalty. Compared with the same number of plays at the on-ball average (all on-ball plays: ISO, pick-and-roll ball handler, post-up, misc and on-ball passing), including its expected turnovers. Bad passes count as plays worth nothing, and each also costs the turnover penalty (the putback chance lost).
+- **On-ball passing:** his padded points on on-ball passing plays, minus the turnover penalty on bad passes and receiver turnovers. Compared with the same number of plays at the on-ball average (all on-ball plays: ISO, pick-and-roll ball handler, post-up, misc and on-ball passing), including its expected turnovers. Bad passes and receiver turnovers count as plays worth nothing, and each also costs the turnover penalty (the putback chance lost).
 - **Connective passing:** the same, against the league's connective average. The share of his connective volume above what's expected for his position is compared with the on-ball average instead.
 - **Transition:** the same comparison, against the league's transition average. The share of his transition volume above what's expected for his position is compared with the on-ball average instead.
 - **On-ball volume part:** a player who runs more on-ball plays than an equal share takes his teammates' weakest options, and gets credit for that. A player who runs fewer gets the opposite. This is split between scoring and passing by his share of on-ball plays. Decided and built: with connective passing out of on-ball plays, the curve and share were refitted by the same script (share 0.91, was 0.93; spread of the volume part 0.52 per 75, was 0.30). In 2022-23 this moves Total rPC per 75 typically 0.25 (0.07 with the old curve): players whose passing was on-ball volume and is now connective drop (Draymond Green −0.83), high-volume on-ball scorers rise (Booker +0.58). Accepted as the consequence of treating connective passing as off-ball. On-ball rORTG keeps the volume part, so players who rarely have the ball can show very low values (Nicolas Batum 2022-23: −288 on 0.23 on-ball plays a game); decided to keep the 10-play minimum, since these values are the volume charge, not luck.
