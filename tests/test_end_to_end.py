@@ -270,6 +270,10 @@ for _s0, _mode, _slug, _s in _FILL:
             _syn = pd.read_parquet(_raw)
             _syn = _syn[_syn["PLAYER_ID"].notna()].astype({"PLAYER_ID": "int64"}).set_index(_K3)["POSS"]
             _from = _pt[_pt["SOURCE"] == "synergy"].set_index(_K3)["POSS"]
+            # Turnovers re-filed onto catch plays (scripts/stage/refile_turnovers.py) brought their
+            # possessions; the archive is compared with the rows before that
+            if "REFILED" in _pt.columns:
+                _from = _from - _pt[_pt["SOURCE"] == "synergy"].set_index(_K3)["REFILED"].fillna(0.0)
             # Before the remainder spread the rows equal Synergy's exactly. The spread moves them by his
             # last 1-2 box-score shots, in proportion (so 3 plays or 2% of the row), plus whatever his NBA.com rows fall short of Synergy's for the
             # same play types (an NBA.com row is kept unless it misses games Synergy's covers).
@@ -292,7 +296,16 @@ for _s0, _mode, _slug, _s in _FILL:
             run_check("1", "1h", f"{_s} rows from Synergy within 3 plays or 2% of the archive (plus his "
                       f"NBA.com rows' shortfall)", _bad == 0,
                       f"{_bad} rows off by more than allowed; max {_err.max():.1f}" if _bad else "")
-    else:
+    if "REFILED" in _pt.columns:
+        # Re-filing moves turnovers (each with its possession) between his play types: his totals stay,
+        # nothing goes below zero, and catch plays only take
+        _net = _pt.groupby(["PLAYER_ID", "TEAM_ID"])["REFILED"].sum().abs()
+        _neg = int(((_pt["TOV"] < -1e-9) | (_pt["POSS"] < -1e-9)).sum())
+        _cat = _pt[_pt["PLAY_TYPE"].isin(["Spotup", "OffScreen", "Handoff", "Cut", "PRRollman"])]
+        run_check("1", "1h", f"{_s} re-filed turnovers keep his totals; no row below zero",
+                  float(_net.max()) < 1e-6 and _neg == 0 and bool((_cat["REFILED"] >= -1e-9).all()),
+                  f"largest net change {_net.max():.4f}; {_neg} rows below zero")
+    if _mode != "full":
         _f = _pt[_pt["SOURCE"] == "filled"]
         _short = (_f["FLOOR_POSS"] - _f["POSS"]).clip(lower=0)
         run_check("1", "1h", f"{_s} estimated rows at or above Synergy's count to its cutoff",

@@ -15,6 +15,7 @@ if REPO_ROOT not in sys.path:
 
 from scripts.calculate import config as calc_config            # noqa: E402
 from scripts.calculate.volume_baseline import load_positions   # noqa: E402
+from scripts.stage import refile_turnovers as rft               # noqa: E402
 from scripts.stage import fill_playtypes as fp                 # noqa: E402
 from scripts.stage import early_passing                         # noqa: E402
 from scripts.stage import passer_dribble                        # noqa: E402
@@ -434,6 +435,12 @@ def main() -> None:
     cells = fp.fill_season(df_pt, df_pt_team, team_games, off_poss, positions,
                            calc_config.fill_config(), season, raw_dir, staging_dir, season_type_slug,
                            seen_filter=seen_filter)
+    if rft.applies(season):
+        # Synergy's archive filed more turnovers as Misc than today's scorekeeping: re-file to catch plays
+        cells, ri = rft.refile(cells, df, season, season_type_slug)
+        print(f"[OK] Re-filed {ri['moved']:,.0f} turnovers from {'/'.join(ri['donors'])} to catch plays "
+              f"(level {ri['level']:.3f}, play mix {ri['mix']:.3f}; catch rate {ri['catch_rate'][0]:.4f} -> "
+              f"{ri['catch_rate'][1]:.4f}; {ri['capped']} players gave all their donor turnovers)")
     ensure_dir(staging_dir)
     atomic_write_parquet(cells, os.path.join(staging_dir, f"{season}__{season_type_slug}__playtypes.parquet"))
     df = df.merge(fp.to_wide(cells, df_pt), on=key, how="outer")

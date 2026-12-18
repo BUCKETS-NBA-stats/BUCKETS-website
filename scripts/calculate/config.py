@@ -198,6 +198,16 @@ FILL_SYNERGY = {
 # way (NBA.com's play types start in 2013-14; earlier playoffs have only Synergy's).
 FILL_SYNERGY_PLAYOFFS = {f"{y}-{str(y + 1)[2:]}": "full" for y in range(2005, 2022)}
 
+# Synergy's archive filed more turnovers as Misc (and fewer on catch plays) than today's scorekeeping. Seasons
+# whose every play-type row is Synergy's (to REFILE_LAST_SEASON) have each player's catch plays brought up to
+# today's rates (REFILE_REFERENCE, NBA.com's play types) x the season's real turnover level, from his own
+# turnovers where Synergy over-filed them (scripts/stage/refile_turnovers.py; docs/playmaking_methodology.md).
+REFILE_LAST_SEASON = "2012-13"
+REFILE_REFERENCE = ("2013-14", "2022-23")
+# Where the extra turnovers sit, if not Misc: the 2005-06 regular season's isolations (17.9% turnovers, against
+# 8.5-11.7% in every other season) and transition (14.5%, against 11.3-12.9%); its Misc rate is today's.
+REFILE_DONORS = {("2005-06", "regular"): ["Isolation", "Transition"]}
+
 
 def has_dribble_move(text: pd.Series) -> pd.Series:
     """True where a play-by-play shot description has a dribble word (DRIBBLE_WORDS)."""

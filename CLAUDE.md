@@ -99,6 +99,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
 | scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24 (playoffs to 2021-22, with --playoffs): play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24, and for every row before 2013-14 (raw files needed to rebuild those seasons) |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
+| scripts/stage/refile_turnovers.py | Before 2013-14: moves the turnovers Synergy over-filed as Misc onto each player's catch plays, at today's rates × the season's turnover level |
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/qa/check_synergy_archive.py | Checks the Synergy archive tables against NBA.com, season by season |
 | scripts/calculate/build_season.py | Calculates all metrics → season CSV |

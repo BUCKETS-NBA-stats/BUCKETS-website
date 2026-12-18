@@ -46,10 +46,12 @@ def main() -> None:
         if df["PLAYER_ID"].duplicated().any():
             problems.append("Duplicate PLAYER_ID values found (should be unique per season snapshot).")
 
-    # Row count sanity
+    # Row count sanity. Regular season: 442-605 players a season (2005-06 on). Playoffs: 191-239 for a whole
+    # playoffs (16 teams), and far fewer while the first round is on (8 teams after its first night)
     n = int(df.shape[0])
-    if n < 200 or n > 900:
-        problems.append(f"Row count looks wrong: {n} rows (expected roughly 400–650).")
+    lo, hi, usual = (60, 320, "190–240 for a whole playoffs") if season_type_slug == "playoffs" else (200, 900, "400–650")
+    if n < lo or n > hi:
+        problems.append(f"Row count looks wrong: {n} rows (expected roughly {usual}).")
 
     # Ensure passing merge occurred (columns exist)
     passing_cols = [c for c in df.columns if c.startswith("nba_pass__")]
