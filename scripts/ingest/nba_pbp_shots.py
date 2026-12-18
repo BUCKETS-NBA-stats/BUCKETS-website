@@ -488,7 +488,7 @@ def main() -> int:
         if fetched % 50 == 0:
             print(f"[INFO] {fetched} of {len(todo)} games fetched...", flush=True)
 
-    have = [g for g in games["game_id"] if os.path.exists(os.path.join(game_dir, f"{g}.csv"))]
+    have = [g for g in games["game_id"] if os.path.exists(os.path.join(game_dir, f"{g}.csv")) and g not in pending]
     actions = [pd.read_csv(os.path.join(game_dir, f"{g}.csv"), dtype={"game_id": str}) for g in have]
     shots = (pd.concat([shots_from_actions(a, source) for a in actions], ignore_index=True)
              if actions else pd.DataFrame(columns=SHOT_COLS))
