@@ -1,22 +1,22 @@
 {
-  "generated_at_utc": "2026-12-18T09:01:15.224424+00:00",
+  "generated_at_utc": "2026-12-19T15:27:04.432734+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
-  "games_played": 398,
-  "games_with_xfg": 395,
+  "games_played": 410,
+  "games_with_xfg": 407,
   "games_pending": 0,
   "games_without_xfg": [
     "0022600189",
     "0022600243",
     "0022601212"
   ],
-  "coverage_of_final_games": 0.9921,
-  "shots": 64954,
-  "assisted_makes": 20137,
+  "coverage_of_final_games": 0.9924,
+  "shots": 66920,
+  "assisted_makes": 20765,
   "shooter_match_rate": 0.9987,
   "league_xfg": 0.4832,
-  "league_fg_pct": 0.4743,
+  "league_fg_pct": 0.4746,
   "problems": [],
   "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_shot_quality.parquet"
 }
