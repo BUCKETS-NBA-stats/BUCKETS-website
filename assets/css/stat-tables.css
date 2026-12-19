@@ -253,15 +253,38 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 }
 .ov-row {
 	display: grid;
-	grid-template-columns: 84px 1fr 96px;
+	grid-template-columns: 84px 64px 1fr 96px;   /* label, volume, value, number */
 	align-items: center;
 	height: 36px;
+}
+.ov-row.ov-colhead {           /* Volume and Value over the bars */
+	height: 16px;
+	font-size: 0.62em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #9fa4a8;
+}
+.ov-colhead > div:nth-child(3) {
+	padding-left: 4px;
+}
+.ov-vtrack {
+	position: relative;
+	height: 14px;
+	background: #f3f4f5;
+}
+.ov-vfill {                    /* volume: creation usage, grey, from 0 */
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	background: #8a9197;
 }
 .ov-row + .ov-row {
 	border-top: 1px solid #f0f1f2;
 }
 @media (max-width: 480px) {      /* a phone: narrower label and value columns, so the bars get more room */
-	.ov-row { grid-template-columns: 68px 1fr 82px; }
+	.ov-row { grid-template-columns: 68px 48px 1fr 82px; }
 	.ov-track { margin: 0 8px 0 2px; }
 	.ov-stat { width: 30px; margin-left: 3px; }
 }
@@ -287,7 +310,7 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 	top: 0;
 	bottom: 0;
 }
-.ov-zero {                     /* the line every bar starts from: zero rPC, the median creation usage */
+.ov-zero {                     /* the line every value bar starts from: zero rPC */
 	position: absolute;
 	top: -3px;
 	bottom: -3px;

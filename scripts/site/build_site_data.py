@@ -24,8 +24,11 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           over the regular season's colour-scale player-seasons (rounded
                                           values, as the page shows them): the lowest and highest value (the
                                           bar's two ends) and its centre (the line the bars start from: 0 for
-                                          rPC, the median for creation usage). Regular season only: the
-                                          playoffs' overview uses it too
+                                          rPC, the median for creation usage). "volume_top": the highest
+                                          creation usage among the overview's other rows (On-ball, Space,
+                                          Crash, Connect, Transition, Scoring, Playmaking), the end of their
+                                          volume bars (Overall's is Total creation usage's highest). Regular
+                                          season only: the playoffs' overview uses it too
 e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
 """
 
@@ -58,6 +61,10 @@ SEASON_TYPES = {
 OVERVIEW_COLUMNS = ["Total creation usage"] + [
     f"{c} rPC/{u}" for c in ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
                              "Transition", "Scoring", "Playmaking") for u in ("g", "36", "75")]
+
+# The overview's volume bars below Overall: one scale for all of them, up to the highest of these
+VOLUME_COLUMNS = [f"{c} creation usage" for c in ("On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+                                                    "Transition", "Scoring", "Playmaking")]
 
 
 def read_full(path: str) -> pd.DataFrame:
@@ -97,6 +104,11 @@ def overview_scale(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
         centre = at(0.5) if "rPC" not in col else 0.0
         out[col] = [float(vals[0]), float(vals[-1]), centre]
     return out
+
+
+def volume_top(df: pd.DataFrame, min_poss: float) -> float:
+    """The highest creation usage in any VOLUME_COLUMNS column over rows with min_poss+ possessions."""
+    return float(df.loc[df["Possessions"] >= min_poss, VOLUME_COLUMNS].max().max())
 
 
 def write_csv(df: pd.DataFrame, path: str) -> None:
@@ -171,7 +183,8 @@ def main() -> int:
             if missing:
                 print(f"[ERROR] No scale for the overview: {missing}")
                 return 1
-            write_json({"min_poss": st["colour_min_poss"], "ranges": scale},
+            write_json({"min_poss": st["colour_min_poss"], "ranges": scale,
+                        "volume_top": volume_top(m, st["colour_min_poss"])},
                        os.path.join(site_dir, "overview-scale.json"))
 
         last = seasons[-1] + sfx

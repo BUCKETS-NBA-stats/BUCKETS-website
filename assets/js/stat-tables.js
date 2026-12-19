@@ -587,8 +587,11 @@
 	 *  Player Snapshot overview                                           *
 	 * ------------------------------------------------------------------ */
 
-	// One row per stat: rPC in the page's unit, Volume as creation usage. Every bar starts from a line a
-	// third of the way along (ZERO): zero for rPC, the median season for creation usage. Above it the bar
+	// One row per stat. Each row has two bars: volume (his creation usage in that row, grey, from 0) and
+	// value (rPC in the page's unit). Overall's volume bar runs up to the highest Total creation usage;
+	// the other rows share one scale, up to the highest creation usage among them (volume_top); both over
+	// regular seasons with 1,000+ possessions. A season past the end fills the bar.
+	// Every value bar starts from a line a third of the way along (ZERO), at zero rPC. Above it the bar
 	// runs right, in a straight line up to the highest regular season with 1,000+ possessions at the right
 	// end; below it, left down to the lowest at the left end. The playoffs use the same scale
 	// (overview-scale.json, from scripts/site/build_site_data.py). A season with fewer possessions, or a
@@ -596,8 +599,7 @@
 	// line, full green at the right end, full orange at the left, mixed so the eye reads halfway as halfway
 	// (OKLab). gap: a line above the row.
 	var OVERVIEW = [
-		{ label: 'Overall value', key: 'Total rPC', lead: true },
-		{ label: 'Volume', key: 'Total creation usage', usage: true },
+		{ label: 'Overall', key: 'Total rPC', lead: true },
 		{ label: 'On ball', key: 'On-ball rPC', gap: true },
 		{ label: 'Space', key: 'Off-ball: Space rPC' },
 		{ label: 'Crash', key: 'Off-ball: Crash rPC' },
@@ -658,13 +660,17 @@
 				'<a href="league.html?' + $.param(withType({ season: row.Year }, type)) + '">' + row.Year +
 				(typeOf(type) === 'playoffs' ? ' Playoffs' : '') + '</a> &middot; ' + teamLink(row.Tm, row.Year, type) +
 				' &middot; ' + games + (games === 1 ? ' game' : ' games') + '</div></div>' +
-				'<div class="ov-title">Offensive creation</div></div>';
+				'<div class="ov-title">Offensive creation</div></div>' +
+				'<div class="ov-row ov-colhead"><div></div><div>Volume</div><div>Value</div><div></div></div>';
 			OVERVIEW.forEach(function (r) {
-				var key = r.usage ? r.key : r.key + s, v = num(row, key);
+				var key = r.key + s, v = num(row, key);
 				var ends = scale.ranges[key];
-				var stat = r.usage ? 'cUSG' : 'rPC' + s;
+				var stat = 'rPC' + s;
+				var u = num(row, r.key.replace(/ rPC$/, ' creation usage'));
+				var top = r.lead ? scale.ranges['Total creation usage'][1] : scale.volume_top;
 				h += '<div class="ov-row' + (r.lead ? ' ov-lead' : '') + (r.gap ? ' ov-gap' : '') + '">' +
-					'<div class="ov-label">' + r.label + '</div>';
+					'<div class="ov-label">' + r.label + '</div><div class="ov-vtrack">' + (u === null ? '' :
+					'<div class="ov-vfill" style="width:' + Math.min(100, 100 * u / top).toFixed(1) + '%"></div>') + '</div>';
 				if (v === null || !ends) {
 					h += '<div class="ov-track">' + zeroLine + '</div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
 						stat + '</span></div></div>';
@@ -675,8 +681,7 @@
 				var c = at >= ZERO ? mixEven(MID, GREEN, (at - ZERO) / (1 - ZERO)) : mixEven(MID, ORANGE, (ZERO - at) / ZERO);
 				h += '<div class="ov-track"><div class="ov-fill" style="left:' + (100 * a).toFixed(1) + '%;width:' +
 					(100 * (b - a)).toFixed(1) + '%;background:rgb(' + c.join(',') + ')"></div>' + zeroLine +
-					'</div><div class="ov-value">' +
-					(r.usage ? format(v, 'pct') : (v > 0 ? '+' : '') + v.toFixed(2)) +
+					'</div><div class="ov-value">' + (v > 0 ? '+' : '') + v.toFixed(2) +
 					'<span class="ov-stat">' + stat + '</span></div></div>';
 			});
 			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div></div>' +
