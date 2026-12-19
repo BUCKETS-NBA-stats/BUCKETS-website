@@ -68,7 +68,7 @@ Staging parquet: 591 columns covering all raw source data.
 - scripts/calculate/build_season.py replaces the Google Sheets step entirely
 - All 13 seasons (2013-14 through 2025-26) rebuilt and validated
 - Daily pipeline now runs fully end-to-end: ingest → stage → calculate → master → deploy
-- Test suite: tests/test_end_to_end.py, about 6,900 checks in 10 sections: pipeline scripts, structural, identities, rate consistency, data gating, range sanity, master CSV, box-score stats and shot zones, parts and shot chart, player explainer reports. The daily job commits only if every check passes
+- Test suite: tests/test_end_to_end.py (checks in tests/suite/). Nightly mode (the default) checks what the night changes: code and pages, the current season's staging, season CSV and shot chart (plus any season changed since the last daily refresh commit), the current season's shot quality, and the combined and site files. The daily job commits only if every check passes. Run `--method` in dev before pushing a calculation change: every season, the calculation's steps on 2024-25, and every past season rebuilt with today's code and compared with the committed files
 
 ### Phase 4 — Website improvements ✅ COMPLETE
 - Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All-time leaders, All-time peaks
@@ -116,7 +116,7 @@ Staging parquet: 591 columns covering all raw source data.
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
 | scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
-| tests/test_end_to_end.py | End-to-end validation suite (about 6,900 checks) |
+| tests/test_end_to_end.py | Test suite: nightly gate (default) or `--method` before a calculation change; writes logs/test_report.txt and logs/test_failures.txt |
 
 ## Name Resolution
 - NBA.com data joins on PLAYER_ID (numeric)
@@ -133,9 +133,9 @@ Staging parquet: 591 columns covering all raw source data.
 ## Common Issues
 - Git push/pull confusion: prod auto-commits daily; always pull before working in dev
 - update.ps1 must stay pure ASCII (Windows PowerShell 5.1); after changing it, pull prod right away
-- After changing any file in assets/css or assets/js, run scripts/site/stamp_assets.py: tests/test_end_to_end.py (0b) fails if a page's version tag is out of date
-- A failed daily run discards its uncommitted outputs; the run log (logs/update.log) has the error, and rerunning tests/test_end_to_end.py shows which checks failed
-- Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the player explainer checks need every season's raw files)
+- After changing any file in assets/css or assets/js, run scripts/site/stamp_assets.py: tests/test_end_to_end.py (part A) fails if a page's version tag is out of date
+- A failed daily run discards its uncommitted outputs; the run log (logs/update.log) lists the failed checks (all of them in logs/test_failures.txt, every check in logs/test_report.txt)
+- Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the test suite's --method rebuild needs every season's raw files)
 - GitHub Actions "canceled" runs: normal when multiple commits push quickly
 - Player name diacritics: handled by ASCII canonicalization in alias pipeline
 - Multi-team players: aggregated by PLAYER_ID during staging

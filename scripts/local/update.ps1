@@ -6,7 +6,7 @@
 #
 # KEEP THIS FILE PURE ASCII. Task Scheduler runs it with Windows PowerShell 5.1, which reads
 # BOM-less UTF-8 as Windows-1252; a single em-dash turns into a stray quote and the script
-# fails to parse (exit 1, nothing logged). tests/test_end_to_end.py check 0a enforces this.
+# fails to parse (exit 1, nothing logged). tests/test_end_to_end.py (part A) enforces this.
 
 $ErrorActionPreference = "Stop"
 
@@ -194,9 +194,22 @@ try {
   & $VenvPython scripts/site/build_peaks.py
   if ($LASTEXITCODE -ne 0) { throw "build_peaks failed (exit code $LASTEXITCODE)." }
 
+  # The suite writes logs\test_report.txt (every check) and logs\test_failures.txt (failures only, ASCII).
+  # On failure, copy the failures into this log; the first line names the first failing check.
   Write-Log "Running end-to-end test suite..."
   & $VenvPython tests/test_end_to_end.py
-  if ($LASTEXITCODE -ne 0) { throw "End-to-end tests failed (exit code $LASTEXITCODE). Pipeline stopped before commit." }
+  if ($LASTEXITCODE -ne 0) {
+    $code = $LASTEXITCODE
+    $FailFile = Join-Path $LogDir "test_failures.txt"
+    $first = "no failure list written; see logs\test_report.txt"
+    if (Test-Path $FailFile) {
+      $failLines = @(Get-Content $FailFile)
+      if ($failLines.Count -gt 0) { $first = $failLines[0] }
+      Write-Log "Failed checks (first 40 lines of logs\test_failures.txt):"
+      $failLines | Select-Object -First 40 | ForEach-Object { Write-Log "  $_" }
+    }
+    throw "End-to-end tests failed (exit code $code): $first Pipeline stopped before commit."
+  }
 
   # ---- Commit only if changed ----
   Write-Log "Checking for changes to commit..."
