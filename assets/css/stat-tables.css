@@ -174,6 +174,55 @@ table.snapshot-table .expander[aria-expanded="true"]::before {
 	content: '\25BE';
 }
 
+/* Player Snapshot: most similar seasons (stat-tables.js, similar) */
+table.similar-table {
+	max-width: 560px;
+}
+table.similar-table .sim-rank {
+	width: 2.2em;
+	color: #9fa4a8;
+}
+table.similar-table .sim-player,
+table.similar-table .sim-season {
+	text-align: left;
+}
+table.similar-table .sim-season {
+	width: 9em;
+}
+table.similar-table .sim-score {
+	width: 8em;
+}
+table.similar-table td.sim-score {
+	font-weight: bold;
+}
+table.similar-table .expander {
+	margin-left: 8px;
+	font-size: 0.8em;
+	color: #9fa4a8;
+}
+table.similar-table tr.sim-more td {       /* a player's other seasons: smaller and gray */
+	padding-top: 1px;
+	padding-bottom: 1px;
+	font-size: 0.8em;
+	font-weight: normal;
+	color: #9fa4a8;
+}
+table.similar-table tr.sim-more a {
+	color: inherit;
+}
+@media (max-width: 480px) {                /* a phone: room for the longest names on one line */
+	table.similar-table th,
+	table.similar-table td {
+		padding-left: 3px;
+		padding-right: 3px;
+	}
+	table.similar-table .sim-rank { width: 1.6em; }
+	table.similar-table .sim-season,
+	table.similar-table .sim-score { width: auto; }
+	table.similar-table .expander { margin-left: 4px; }
+	table.similar-table .sim-long { display: none; }
+}
+
 .snapshot-heading {
 	margin-bottom: 0.5em;
 }

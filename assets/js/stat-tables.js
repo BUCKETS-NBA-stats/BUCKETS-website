@@ -17,6 +17,7 @@
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
+//   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
 //   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
 (function ($) {
 	'use strict';
@@ -75,7 +76,8 @@
 		tov:   { digits: 1, scale: 'down' },       // more turnovers shade orange
 		rplays: { digits: 1, scale: 'diverging', sign: true },
 		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // rTS, rPassEff: percentage points
-		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' }   // fewer turnovers (below 0) shade green
+		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' },  // fewer turnovers (below 0) shade green
+		similar: { digits: 0, scale: 'up', after: '%' }                         // similarity score: white at 0%, full green at 100%
 	};
 
 	var TIP = {
@@ -693,6 +695,59 @@
 		});
 	}
 
+	/* ------------------------------------------------------------------ *
+	 *  Player Snapshot: most similar seasons                              *
+	 * ------------------------------------------------------------------ */
+
+	// Fills el with a heading and the 10 most similar players' closest seasons (site/{season}-similar.json,
+	// from scripts/site/build_site_data.py, which has the method; always per game, whatever the page's units).
+	// A player's other close seasons open under his row, smaller and gray. Empty if the season has no list.
+	var similarDrawn = 0;
+	function similar(el, row, type) {
+		var draw = ++similarDrawn;
+		$(el).empty();
+		if (!row) return;
+		fetchJSON('site/' + encodeURIComponent(row.Year) + TYPES[typeOf(type)].sfx + '-similar.json').then(function (lists) {
+			var list = lists[row.Player];
+			if (draw !== similarDrawn || !list) return;     // a later choice has overtaken this one, or no list
+			$(el).html('<h3>Most similar seasons</h3><table class="snapshot-table similar-table"><thead><tr>' +
+				'<th class="sim-rank"></th><th class="sim-player">Player</th><th class="sim-season">Season</th>' +
+				'<th class="sim-score">Similarity<span class="sim-long"> score</span></th></tr></thead></table>');
+			var body = $(el).find('table')[0].createTBody();
+			function link(name, season, text) {
+				return '<a href="' + snapshotURL(name, season, type) + '">' + text + '</a>';
+			}
+			function addRow(cls, cells, score) {
+				var tr = body.insertRow();
+				tr.className = cls;
+				['sim-rank', 'sim-player', 'sim-season', 'sim-score'].forEach(function (c, i) {
+					var td = tr.insertCell();
+					td.className = c;
+					td.innerHTML = i < 3 ? cells[i] : format(score, 'similar');
+				});
+				return tr;
+			}
+			list.forEach(function (p, i) {
+				var name = p[0], best = p[1][0], more = p[1].slice(1);
+				var tr = addRow('', [i + 1, link(name, best[0], name), best[0] + (more.length ?
+					'<a href="#" class="expander" aria-expanded="false" aria-label="' + more.length + ' more of ' + name +
+					'\'s seasons">+' + more.length + '</a>' : '')], best[1]);
+				paint(tr.lastChild, best[1], 'similar', { min: 0, max: 100 });
+				var kids = more.map(function (m) {
+					var kid = addRow('sim-more', ['', '', link(name, m[0], m[0])], m[1]);
+					kid.hidden = true;
+					return kid;
+				});
+				$(tr).find('.expander').on('click', function (e) {
+					e.preventDefault();
+					var open = this.getAttribute('aria-expanded') !== 'true';
+					this.setAttribute('aria-expanded', open);
+					kids.forEach(function (k) { k.hidden = !open; });
+				});
+			});
+		}, function () {});                                  // no file: no list
+	}
+
 	// Save the overview card el as a PNG named name.png, with link (the page's address) written in its footer
 	function savePicture(el, name, link) {
 		html2canvas(el, { scale: 3, backgroundColor: '#ffffff', onclone: function (doc) {
@@ -766,6 +821,7 @@
 		teamLink: teamLink,
 		snapshot: snapshot,
 		overview: overview,
+		similar: similar,
 		savePicture: savePicture
 	};
 })(jQuery);

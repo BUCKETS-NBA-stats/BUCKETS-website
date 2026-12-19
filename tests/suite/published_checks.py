@@ -35,6 +35,7 @@ def run(seasons: list[Season]):
                               ("shot-chart-combined.csv", CHART_CSV, chart_csv)):
         guarded(f"{label} = the season files stacked", stacked_check, label, path, read, seasons, bm, names)
     guarded("Site files", site_files)
+    guarded("Most similar seasons", similar_seasons)
     guarded("All-time peaks", peaks)
 
 
@@ -201,6 +202,73 @@ def site_files():
                  f"Connect, Transition, Scoring or Playmaking over {colour_min:,}+ possession seasons",
               got is not None and abs(float(got) - top) <= 1e-9,
               f"volume_top {got}, highest {top}")
+
+
+# ── most similar seasons ───────────────────────────────────────────────────────────────────────────────
+
+SIMILAR_ROWS = ["Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect", "Transition",
+                "Scoring", "Playmaking"]
+
+
+def similar_seasons():
+    """site/{season}-similar.json against distances worked out here one player-season at a time. The 16 stats
+    are creation usage and rPC/g in each of the overview card's rows, scaled 0-1 over regular seasons with
+    1,000+ possessions. Every player-season the Snapshot shows has the 10 closest other players of its season
+    type (1,000+ possessions; playoffs 300+), each at his closest season, plus his other seasons at least as
+    close as the 10th player's. Score: 1 minus the distance, as a whole percentage, never below 0%."""
+    cols = [f"{r} creation usage" for r in SIMILAR_ROWS] + [f"{r} rPC/g" for r in SIMILAR_ROWS]
+    tables = {}
+    for kind, sfx, *_ in SITE_TYPES:
+        t = _read(os.path.join(DATA, f"league-table-site{sfx}.csv"), exact=True)
+        t["Year"] = t["Year"].str.strip()
+        tables[kind] = t
+    rs = tables["RS"]
+    x = rs.loc[rs["Possessions"] >= 1000, cols].dropna().to_numpy(float)
+    lo, hi = x.min(axis=0), x.max(axis=0)
+    eps = 1e-6
+    for kind, sfx, snap_min, pool_min in SITE_TYPES:
+        t = tables[kind]
+        files = {y: os.path.join(SITE, f"{y}{sfx}-similar.json") for y in sorted(t["Year"].unique())}
+        missing = [y for y, f in files.items() if not os.path.exists(f)]
+        if not check(P, f"A similar seasons file for every season ({kind})", not missing, missing):
+            continue
+        got = {}
+        for y, f in files.items():
+            with open(f, encoding="utf-8") as fh:
+                got.update({(n, y): v for n, v in json.load(fh).items()})
+        t = t[t[cols].notna().all(axis=1)]
+        shown = t[t["Possessions"] >= snap_min].drop_duplicates(["Player", "Year"])
+        keys = list(zip(shown["Player"], shown["Year"]))
+        diff = sorted(set(keys) ^ set(got))
+        check(P, f"Similar seasons ({kind}): a list for every player-season with {snap_min}+ possessions", not diff,
+              [f"{n} {y}" for n, y in diff])
+        pool = t[t["Possessions"] >= pool_min]
+        pn, scaled = pool["Player"].to_numpy(str), (pool[cols].to_numpy(float) - lo) / (hi - lo)
+        at = {k: i for i, k in enumerate(zip(pool["Player"], pool["Year"]))}
+        bad = []
+        for key, v in zip(keys, (shown[cols].to_numpy(float) - lo) / (hi - lo)):
+            if key not in got:
+                continue
+            lst, who = got[key], f"{key[0]} {key[1]}"
+            rows = [[at.get((n, y), -1) for y, _ in seasons] for n, seasons in lst]
+            flat = [i for r in rows for i in r]
+            names = [n for n, _ in lst]
+            if len(set(names)) != 10 or len(names) != 10 or key[0] in names or -1 in flat or len(set(flat)) != len(flat):
+                bad.append(f"{who}: not 10 other players' seasons with {pool_min}+ possessions")
+                continue
+            dist = np.sqrt(((scaled - v) ** 2).sum(axis=1))
+            d = [dist[r] for r in rows]
+            last = d[-1][0]
+            listed = np.zeros(len(dist), bool)
+            listed[flat] = True
+            if (dist[flat] > last + eps).any() or ((dist < last - eps) & ~listed & (pn != key[0])).any():
+                bad.append(f"{who}: a closer season is missing, or one is past the 10th player's")
+            elif any((np.diff(r) < -eps).any() for r in d) or (np.diff([r[0] for r in d]) < -eps).any():
+                bad.append(f"{who}: not closest first")
+            elif (np.abs(100 * np.maximum(0, 1 - dist[flat]) - [s for _, ss in lst for _, s in ss]) > 0.5 + eps).any():
+                bad.append(f"{who}: a score isn't 1 minus the distance")
+        check(P, f"Similar seasons ({kind}): the closest seasons, closest first, with their scores "
+                 f"({len(keys):,} lists)", not bad, bad)
 
 
 # ── all-time peaks ─────────────────────────────────────────────────────────────────────────────────────

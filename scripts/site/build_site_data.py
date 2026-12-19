@@ -29,6 +29,8 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           Crash, Connect, Transition, Scoring, Playmaking), the end of their
                                           volume bars (Overall's is Total creation usage's highest). Regular
                                           season only: the playoffs' overview uses it too
+    assets/data/site/{season}-similar.json  {player: [[name, [[season, score], ...]], ...]}: the Player
+                                          Snapshot's most similar seasons (see similar_lists)
 e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
 """
 
@@ -38,6 +40,7 @@ import math
 import os
 import sys
 
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +68,12 @@ OVERVIEW_COLUMNS = ["Total creation usage"] + [
 # The overview's volume bars below Overall: one scale for all of them, up to the highest of these
 VOLUME_COLUMNS = [f"{c} creation usage" for c in ("On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
                                                     "Transition", "Scoring", "Playmaking")]
+
+# The Player Snapshot's most similar seasons: the overview card's 16 stats, volume (creation usage) and value
+# (rPC per game) in each of its 8 rows
+SIMILAR_COLUMNS = ["Total creation usage"] + VOLUME_COLUMNS + [
+    f"{c.removesuffix(' creation usage')} rPC/g" for c in ["Total creation usage"] + VOLUME_COLUMNS]
+SIMILAR_COUNT = 10          # players in each list
 
 
 def read_full(path: str) -> pd.DataFrame:
@@ -109,6 +118,59 @@ def overview_scale(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
 def volume_top(df: pd.DataFrame, min_poss: float) -> float:
     """The highest creation usage in any VOLUME_COLUMNS column over rows with min_poss+ possessions."""
     return float(df.loc[df["Possessions"] >= min_poss, VOLUME_COLUMNS].max().max())
+
+
+def similar_scale(rs: pd.DataFrame, min_poss: float) -> tuple[np.ndarray, np.ndarray]:
+    """Each SIMILAR_COLUMNS stat's lowest and highest value over regular seasons with min_poss+ possessions."""
+    x = rs.loc[rs["Possessions"] >= min_poss, SIMILAR_COLUMNS].dropna().to_numpy(float)
+    return x.min(axis=0), x.max(axis=0)
+
+
+def similar_lists(df: pd.DataFrame, snapshot_min: float, pool_min: float, lo: np.ndarray, hi: np.ndarray) -> dict:
+    """The most similar seasons to each player-season the Player Snapshot shows (snapshot_min+ possessions),
+    among the same season type's player-seasons with pool_min+ possessions.
+
+    We scale each stat so the lowest regular season is 0 and the highest is 1 (lo, hi: similar_scale). The
+    distance between two seasons is the square root of the summed squared differences, and the similarity
+    score is 1 minus the distance, as a whole percentage (0 where the distance is 1 or more).
+
+    Returns {season: {player: [[name, [[season, score], ...]], ...]}}: the SIMILAR_COUNT closest other players,
+    closest first. Each comes with his closest season, then his other seasons at least as close as the last
+    player's, closest first."""
+    has = df[SIMILAR_COLUMNS].notna().all(axis=1)
+    # Two players with the same name in a season: the page shows the first, so we do too
+    shown = df[has & (df["Possessions"] >= snapshot_min)].drop_duplicates(["Player", "Year"])
+    pool = df[has & (df["Possessions"] >= pool_min)].sort_values("Player", kind="stable")
+    q = (shown[SIMILAR_COLUMNS].to_numpy(float) - lo) / (hi - lo)
+    p = (pool[SIMILAR_COLUMNS].to_numpy(float) - lo) / (hi - lo)
+    names, starts, code = np.unique(pool["Player"].to_numpy(str), return_index=True, return_inverse=True)
+    if len(names) <= SIMILAR_COUNT:
+        return {}
+    years = pool["Year"].str.strip().to_numpy(str)
+    own = {n: i for i, n in enumerate(names)}
+    q_code = np.array([own.get(n, -1) for n in shown["Player"]])
+    q_names, q_years = shown["Player"].tolist(), shown["Year"].str.strip().tolist()
+    p_sq = (p ** 2).sum(axis=1)
+    out: dict = {}
+    for a in range(0, len(q), 1000):
+        b = q[a:a + 1000]
+        # Squared distances to every season in the pool, rounded so equal ones tie whatever the machine
+        d = np.round((b ** 2).sum(axis=1)[:, None] + p_sq[None] - 2 * b @ p.T, 9)
+        d[q_code[a:a + 1000, None] == code[None]] = np.inf
+        best = np.minimum.reduceat(d, starts, axis=1)          # each player's closest season
+        last = np.partition(best, SIMILAR_COUNT - 1, axis=1)[:, SIMILAR_COUNT - 1]
+        for i in range(len(b)):
+            rows = np.flatnonzero(d[i] <= last[i])
+            rows = rows[np.argsort(d[i][rows], kind="stable")]
+            found: dict = {}
+            for k in rows:
+                name = str(names[code[k]])
+                if name not in found and len(found) == SIMILAR_COUNT:
+                    continue                                   # level with the last player
+                score = max(0, math.floor(100 * (1 - math.sqrt(max(0.0, d[i][k]))) + 0.5))
+                found.setdefault(name, []).append([str(years[k]), score])
+            out.setdefault(q_years[a + i], {})[q_names[a + i]] = [[n, s] for n, s in found.items()]
+    return out
 
 
 def write_csv(df: pd.DataFrame, path: str) -> None:
@@ -156,6 +218,7 @@ def main() -> int:
         return 1
     site_dir = os.path.join(out_dir, "site")
     size = lambda f: os.path.getsize(os.path.join(site_dir, f)) / 1e6
+    lo, hi = similar_scale(master[(kinds == "RS").to_numpy()], SEASON_TYPES["RS"]["colour_min_poss"])
     for kind, st in SEASON_TYPES.items():
         sfx = st["suffix"]
         of_kind = (kinds == kind).to_numpy()
@@ -187,10 +250,15 @@ def main() -> int:
                         "volume_top": volume_top(m, st["colour_min_poss"])},
                        os.path.join(site_dir, "overview-scale.json"))
 
+        similar = similar_lists(m, st["snapshot_min_poss"], st["colour_min_poss"], lo, hi)
+        for season in seasons:
+            write_json(similar.get(season, {}), os.path.join(site_dir, f"{season}{sfx}-similar.json"))
+
         last = seasons[-1] + sfx
         print(f"[OK]   Written ({kind}): league-table-site{sfx}.csv "
               f"({os.path.getsize(os.path.join(out_dir, f'league-table-site{sfx}.csv')) / 1e6:.1f} MB), "
-              f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots), "
+              f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots "
+              f"+ {size(last + '-similar.json') * 1e3:.0f} KB similar seasons), "
               f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
               f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)"
               + ("" if sfx else f", overview-scale.json ({size('overview-scale.json') * 1e3:.1f} KB)"))

@@ -24,7 +24,7 @@
 		<!-- html2canvas: the overview's Save picture button -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5b3aede6" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=c5badffd" />
 	</head>
 	<body class="is-preload">
 
@@ -91,6 +91,8 @@
 
 								<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
 								<table id="shotsTable" class="snapshot-table"></table>
+
+								<div id="similar"></div>
 							</div>
 
 						</div>
@@ -154,7 +156,7 @@
 			<script src="assets/js/main.js?v=48f29511"></script>
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=3a9a9b2d"></script>
+			<script src="assets/js/stat-tables.js?v=d4aa5800"></script>
 
 			<script>
 				$(function () {
@@ -191,6 +193,7 @@
 								return r.Player === player && parseFloat(r.Possessions) >= minPoss();
 							}) || null;
 							redraw();
+							if (row) T.similar('#similar', row, type);
 						}, { shotChart: true, type: type });
 					}
 
@@ -205,6 +208,7 @@
 							$.each(TABLES, function (key, el) { $(el).empty(); });
 							$('#estNote').empty();
 							$('#overview').empty();
+							T.similar('#similar', null, type);
 							$('#savePicture').hide();
 							return;
 						}
