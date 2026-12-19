@@ -26,14 +26,15 @@ LINK = re.compile(r'((?:href|src)=")(assets/(?:css|js)/[^"?#]+\.(?:css|js))(\?v=
 
 
 def version(path: str, cache: dict[str, str]) -> str | None:
-    """First 8 characters of the file's SHA-1, or None if the file isn't there."""
+    """First 8 characters of the file's SHA-1, or None if the file isn't there. Line endings are
+    read as LF, so a clone that checks files out with CRLF gets the same tag as GitHub's copy."""
     if path not in cache:
         full = os.path.join(REPO_ROOT, *path.split("/"))
         if not os.path.exists(full):
             cache[path] = None
         else:
             with open(full, "rb") as f:
-                cache[path] = hashlib.sha1(f.read()).hexdigest()[:8]
+                cache[path] = hashlib.sha1(f.read().replace(b"\r\n", b"\n")).hexdigest()[:8]
     return cache[path]
 
 
