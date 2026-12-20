@@ -90,7 +90,7 @@ TR_REG_HCPCT      = -215.8731256
 # player's results, older seasons counting less), each counted by its possessions
 # (scripts/analysis/onball_volume_analysis.py).
 # On-ball plays are on-ball scoring plus on-ball passing only (connective passing is off-ball).
-OB_VOLUME_CURVE = (0.5749, -0.8839, 0.6355, -0.2032)
+OB_VOLUME_CURVE = (0.5594, -0.7996, 0.5781, -0.1986)
 # Share of his extra or missing on-ball plays due to him: slope of next season's excess on this season's,
 # players who change teams vs players who stay (same script).
 OB_VOLUME_SHARE = 0.91

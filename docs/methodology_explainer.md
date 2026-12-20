@@ -135,7 +135,7 @@ We build the baseline in three steps:
 
 - **Expected plays.** We start from a baseline that each player on the court carries an equal one-fifth share of the league average on-ball load. That works out to 7.74 on-ball plays per 75 possessions.
 - **Fraction due to the player.** When a player has more or less volume than that baseline, part of that is due to his skill and play, and part to the other options the team does (or doesn't) have. We estimate this fraction by comparing players who change teams with players who stay: 91% of the gap is due to the player.
-- **Value of the displaced plays.** To avoid crediting or punishing a player for the quality of his teammates, we assume random teammates. To do that, we line up on-ball player-seasons from least to most efficient (accounting for variance in small samples). Then we assume a team displaces its least efficient options first. For a team of random players, their 5th on-ball play per 75 will be worth 0.79, the 10th 0.84, and the 20th 0.90; the 26th is about at the on-ball average (0.93).
+- **Value of the displaced plays.** To avoid crediting or punishing a player for the quality of his teammates, we assume random teammates. To do that, we line up on-ball player-seasons from least to most efficient (accounting for variance in small samples). Then we assume a team displaces its least efficient options first. For a team of random players, their 5th on-ball play per 75 will be worth 0.79, the 10th 0.84, and the 20th 0.89; the 26th is about at the on-ball average (0.93).
 
 As a result, the heaviest creators have the lowest baselines per play, and low-usage players have the highest.
 

@@ -1,6 +1,6 @@
 # On-ball volume: displaced plays and the fraction due to the player
 
-**Generated:** 2026-12-14 20:15 UTC  
+**Generated:** 2026-12-20 21:42 UTC  
 **Script:** `scripts/analysis/onball_volume_analysis.py`  
 **Plan:** `docs/2026-12-03_baseline_refinement_plan.md`, step 9
 
@@ -12,42 +12,42 @@ On-ball plays per 75 possessions for each player on the court (the league's on-b
 
 | Season | Equal share per 75 | Team per 75 | On-ball average |
 |---|---|---|---|
-| 2013-14 | 8.89 | 44.4 | 0.885 |
-| 2014-15 | 8.69 | 43.4 | 0.883 |
-| 2015-16 | 8.48 | 42.4 | 0.905 |
-| 2016-17 | 8.50 | 42.5 | 0.938 |
-| 2017-18 | 8.20 | 41.0 | 0.926 |
-| 2018-19 | 8.06 | 40.3 | 0.954 |
-| 2019-20 | 7.96 | 39.8 | 0.959 |
-| 2020-21 | 7.94 | 39.7 | 0.978 |
-| 2021-22 | 7.92 | 39.6 | 0.968 |
-| 2022-23 | 7.86 | 39.3 | 0.996 |
-| 2023-24 | 7.76 | 38.8 | 0.999 |
-| 2024-25 | 7.34 | 36.7 | 0.982 |
-| 2025-26 | 7.31 | 36.6 | 0.974 |
+| 2013-14 | 9.36 | 46.8 | 0.834 |
+| 2014-15 | 9.14 | 45.7 | 0.835 |
+| 2015-16 | 8.93 | 44.6 | 0.856 |
+| 2016-17 | 8.91 | 44.5 | 0.891 |
+| 2017-18 | 8.52 | 42.6 | 0.874 |
+| 2018-19 | 8.38 | 41.9 | 0.904 |
+| 2019-20 | 8.34 | 41.7 | 0.907 |
+| 2020-21 | 8.30 | 41.5 | 0.929 |
+| 2021-22 | 8.29 | 41.4 | 0.920 |
+| 2022-23 | 8.21 | 41.1 | 0.947 |
+| 2023-24 | 8.09 | 40.5 | 0.952 |
+| 2024-25 | 7.78 | 38.9 | 0.936 |
+| 2025-26 | 7.74 | 38.7 | 0.928 |
 
 ## 1. Value of displaced plays
 
-**Luck removal.** For player-seasons with at least 50 on-ball plays, a player's gap from the on-ball average = the average for his volume + his real gap + luck. The average for his volume is a play-weighted quadratic in on-ball plays per 75, since low-usage players are less efficient on the ball. Luck does not repeat from season to season, so the covariance of the same player's gaps in consecutive seasons measures the real spread. The real spread is wider among low-usage players; we fit its square as a straight line in on-ball plays per 75 up to 20, flat above (0.00659 -0.000306 × plays per 75). The noise of a single play comes from the within-season spread left over: 1.11 points.
+**Luck removal.** For player-seasons with at least 50 on-ball plays, a player's gap from the on-ball average = the average for his volume + his real gap + luck. The average for his volume is a play-weighted quadratic in on-ball plays per 75, since low-usage players are less efficient on the ball. Luck does not repeat from season to season, so the covariance of the same player's gaps in consecutive seasons measures the real spread. The real spread is wider among low-usage players; we fit its square as a straight line in on-ball plays per 75 up to 20, flat above (0.00529 -0.000199 × plays per 75). The noise of a single play comes from the within-season spread left over: 1.11 points.
 
 | On-ball plays per 75 | Pairs | Real spread, measured | Real spread, fitted line |
 |---|---|---|---|
-| 0–5 | 964 | 0.080 | 0.075 |
-| 5–8 | 613 | 0.059 | 0.068 |
-| 8–12 | 558 | 0.051 | 0.059 |
-| 12–18 | 599 | 0.043 | 0.047 |
-| 18–25 | 284 | 0.043 | 0.028 |
-| 25–60 | 56 | 0.042 | 0.021 |
+| 0–5 | 953 | 0.072 | 0.068 |
+| 5–8 | 604 | 0.056 | 0.063 |
+| 8–12 | 560 | 0.052 | 0.058 |
+| 12–18 | 613 | 0.047 | 0.049 |
+| 18–25 | 324 | 0.044 | 0.039 |
+| 25–60 | 75 | 0.049 | 0.036 |
 
 We take his gap from the average for his volume over this season and up to two earlier seasons with at least 50 on-ball plays, weighted by plays, with the season before counting 0.7 as much and the one before that 0.5. We keep a share of it: real spread² ÷ (real spread² + the noise of that average). For one season the noise is single-play noise² ÷ plays.
 
 | Plays per 75 | Plays per season | Share kept, one season | Share kept, three seasons like it |
 |---|---|---|---|
-| 3 | 120 | 35% | 60% |
-| 6 | 250 | 49% | 73% |
-| 7.336 | 500 | 64% | 83% |
-| 20 | 1,200 | 31% | 55% |
-| 30 | 2,200 | 45% | 69% |
+| 3 | 120 | 31% | 56% |
+| 6 | 250 | 45% | 70% |
+| 7.78 | 500 | 60% | 81% |
+| 20 | 1,200 | 56% | 78% |
+| 30 | 2,200 | 70% | 87% |
 
 **Check.** For the same player in consecutive seasons, the top and bottom fifth by season-1 gap from the average for his volume: the part we keep against the gap the next season. On held-out pairs, the model is fit on pairs starting in even-numbered seasons and checked on the rest, and the other way round.
 
@@ -55,46 +55,46 @@ We take his gap from the average for his volume over this season and up to two e
 
 | Season-1 plays | Pairs | Top fifth: season-1 gap | Kept | Next season | Bottom fifth: season-1 gap | Kept | Next season |
 |---|---|---|---|---|---|---|---|
-| 50–300 | 1542 | +0.143 | +0.052 | +0.041 | -0.186 | -0.062 | -0.075 |
-| 300–800 | 1015 | +0.112 | +0.063 | +0.045 | -0.097 | -0.051 | -0.052 |
-| 800–1,500 | 438 | +0.086 | +0.051 | +0.046 | -0.080 | -0.041 | -0.039 |
-| 1,500+ | 79 | +0.082 | +0.039 | +0.063 | -0.066 | -0.029 | -0.043 |
+| 50–300 | 1537 | +0.141 | +0.047 | +0.031 | -0.181 | -0.054 | -0.065 |
+| 300–800 | 1044 | +0.111 | +0.062 | +0.053 | -0.099 | -0.052 | -0.053 |
+| 800–1,500 | 457 | +0.088 | +0.057 | +0.047 | -0.081 | -0.050 | -0.038 |
+| 1,500+ | 91 | +0.085 | +0.055 | +0.066 | -0.063 | -0.038 | -0.038 |
 
 *Held out, fit on even*
 
 | Season-1 plays | Pairs | Top fifth: season-1 gap | Kept | Next season | Bottom fifth: season-1 gap | Kept | Next season |
 |---|---|---|---|---|---|---|---|
-| 50–300 | 758 | +0.145 | +0.052 | +0.042 | -0.182 | -0.064 | -0.073 |
-| 300–800 | 511 | +0.115 | +0.064 | +0.043 | -0.095 | -0.048 | -0.055 |
-| 800–1,500 | 211 | +0.089 | +0.045 | +0.051 | -0.081 | -0.032 | -0.036 |
-| 1,500+ | 41 | +0.068 | +0.013 | +0.054 | -0.067 | -0.012 | -0.041 |
+| 50–300 | 754 | +0.144 | +0.044 | +0.035 | -0.178 | -0.053 | -0.067 |
+| 300–800 | 537 | +0.112 | +0.061 | +0.052 | -0.098 | -0.049 | -0.063 |
+| 800–1,500 | 217 | +0.089 | +0.055 | +0.047 | -0.079 | -0.047 | -0.034 |
+| 1,500+ | 45 | +0.077 | +0.050 | +0.054 | -0.075 | -0.046 | -0.039 |
 
 *Held out, fit on odd*
 
 | Season-1 plays | Pairs | Top fifth: season-1 gap | Kept | Next season | Bottom fifth: season-1 gap | Kept | Next season |
 |---|---|---|---|---|---|---|---|
-| 50–300 | 784 | +0.140 | +0.053 | +0.038 | -0.190 | -0.060 | -0.076 |
-| 300–800 | 504 | +0.108 | +0.062 | +0.052 | -0.097 | -0.054 | -0.044 |
-| 800–1,500 | 227 | +0.082 | +0.052 | +0.045 | -0.078 | -0.045 | -0.039 |
-| 1,500+ | 38 | +0.094 | +0.054 | +0.069 | -0.057 | -0.030 | -0.039 |
+| 50–300 | 783 | +0.137 | +0.050 | +0.027 | -0.183 | -0.055 | -0.063 |
+| 300–800 | 507 | +0.109 | +0.063 | +0.053 | -0.099 | -0.055 | -0.041 |
+| 800–1,500 | 240 | +0.088 | +0.060 | +0.046 | -0.083 | -0.055 | -0.044 |
+| 1,500+ | 46 | +0.093 | +0.058 | +0.070 | -0.049 | -0.031 | -0.044 |
 
-**Curve.** Every player on the floor is an on-ball option, however many plays he uses. We line up the league's player-seasons from the least to the most efficient (luck removed), each counted by its possessions, and scale the line to one team's on-ball load per 75 possessions. A player above his share takes plays from his teammates' weakest options first, so the value of the k-th play is the value of the player-season at that point. In 2024-25 units (team load 36.7 per 75, equal share 7.3):
+**Curve.** Every player on the floor is an on-ball option, however many plays he uses. We line up the league's player-seasons from the least to the most efficient (luck removed), each counted by its possessions, and scale the line to one team's on-ball load per 75 possessions. A player above his share takes plays from his teammates' weakest options first, so the value of the k-th play is the value of the player-season at that point. In 2024-25 units (team load 38.9 per 75, equal share 7.8):
 
 | k-th play per 75 | Share of team load | Measured | Luck removed | Cubic fit |
 |---|---|---|---|---|
-| 0 | 0% | 0.261 | 0.710 | 0.779 |
-| 2.5 | 7% | 0.747 | 0.830 | 0.818 |
-| 5 | 14% | 0.815 | 0.857 | 0.851 |
-| 7.5 | 20% | 0.855 | 0.877 | 0.877 |
-| 10 | 27% | 0.886 | 0.894 | 0.898 |
-| 7.34 | 20% | 0.854 | 0.876 | 0.875 |
-| 15 | 41% | 0.931 | 0.926 | 0.930 |
-| 20 | 55% | 0.971 | 0.957 | 0.956 |
-| 25 | 68% | 1.005 | 0.988 | 0.984 |
-| 30 | 82% | 1.045 | 1.023 | 1.022 |
-| 35 | 95% | 1.110 | 1.070 | 1.080 |
+| 0 | 0% | 0.256 | 0.680 | 0.738 |
+| 2.5 | 6% | 0.696 | 0.782 | 0.772 |
+| 5 | 13% | 0.759 | 0.804 | 0.800 |
+| 7.5 | 19% | 0.799 | 0.823 | 0.823 |
+| 10 | 26% | 0.828 | 0.839 | 0.843 |
+| 7.78 | 20% | 0.803 | 0.825 | 0.826 |
+| 15 | 39% | 0.875 | 0.869 | 0.874 |
+| 20 | 51% | 0.913 | 0.902 | 0.900 |
+| 25 | 64% | 0.951 | 0.932 | 0.927 |
+| 30 | 77% | 0.986 | 0.966 | 0.965 |
+| 35 | 90% | 1.034 | 1.008 | 1.018 |
 
-The luck-removed curve crosses the on-ball average at about play 24 of 37. Cubic in q = k ÷ team load, value vs the on-ball average: +0.5749·q^3 -0.8839·q^2 +0.6355·q^1 -0.2032.
+The luck-removed curve crosses the on-ball average at about play 26 of 39. Cubic in q = k ÷ team load, value vs the on-ball average: +0.5594·q^3 -0.7996·q^2 +0.5781·q^1 -0.1986.
 
 ![Value of the k-th on-ball play](../scripts/analysis/onball_volume_figures/displaced_value.png)
 
@@ -104,76 +104,81 @@ Excess = on-ball plays per 75 − equal share. Pairs of consecutive seasons, 600
 
 | Estimate | Fraction | 90% range |
 |---|---|---|
-| Covariance ratio (2212 stayer and 651 mover pairs) | 0.67 | 0.58–0.77 |
+| Covariance ratio (2212 stayer and 651 mover pairs) | 0.68 | 0.59–0.77 |
 | Slope ratio, with an age term | 0.91 | 0.87–0.96 |
 | Slope ratio, 1,500+ possessions both seasons (2304 pairs) | 0.90 | — |
-| Slope ratio, above the equal share in season 1 (1064 pairs) | 0.86 | — |
-| Slope ratio, at or below the equal share in season 1 (1799 pairs) | 0.84 | — |
+| Slope ratio, above the equal share in season 1 (1068 pairs) | 0.85 | — |
+| Slope ratio, at or below the equal share in season 1 (1795 pairs) | 0.82 | — |
 
-- Stayers: season-1 excess mean -0.19, SD 6.75; season-2 mean +0.05, SD 6.88.
-- Movers: season-1 excess mean -0.99, SD 5.80; season-2 mean -1.12, SD 5.91.
+- Stayers: season-1 excess mean -0.20, SD 7.02; season-2 mean +0.04, SD 7.14.
+- Movers: season-1 excess mean -1.02, SD 6.04; season-2 mean -1.15, SD 6.15.
 
 Known bias, as in step 5: teams acquire players for what they do, so movers look somewhat more persistent and the fraction runs a little high.
 
 ## 3. What it implies for PC (2024-25)
 
-Fraction 0.91, equal share 7.34 per 75, the cubic curve. Volume part per 75 = the gap between the on-ball average and the displaced plays' value, summed over the extra plays due to him (or the missing plays due to him, with the sign reversed).
+Fraction 0.91, equal share 7.78 per 75, the cubic curve. Volume part per 75 = the gap between the on-ball average and the displaced plays' value, summed over the extra plays due to him (or the missing plays due to him, with the sign reversed).
 
-Extra and missing plays balance across the league, but the curve rises, so each extra play earns less credit than each missing play costs. Before centring, the volume part totals -1.22 points per 100 team possessions. We add the same amount per possession to every player so it nets to zero each season: +0.183 per 75 in 2024-25, +0.143 to +0.188 across 2013-14 to 2025-26. The volume part and measured-curve columns below are centred this way.
+Extra and missing plays balance across the league, but the curve rises, so each extra play earns less credit than each missing play costs. Before centring, the volume part totals -1.18 points per 100 team possessions. We add the same amount per possession to every player so it nets to zero each season: +0.176 per 75 in 2024-25, +0.140 to +0.185 across 2013-14 to 2025-26. The volume part and measured-curve columns below are centred this way.
 
-Qualified players (Poss ≥ 600), 431: volume part mean -0.08, SD 0.52 per 75. With the curve and share the pipeline uses now (`scripts/calculate/config.py`: share 0.93, curve +0.5509, -0.8204, +0.4994, -0.1313), SD 0.30. Change: mean size 0.196 per 75, largest 0.384.
+Qualified players (Poss ≥ 600), 431: volume part mean -0.09, SD 0.56 per 75. With the curve and share the pipeline uses now (`scripts/calculate/config.py`: share 0.91, curve +0.5749, -0.8839, +0.6355, -0.2032), SD 0.54. Change: mean size 0.020 per 75, largest 0.074.
 
 The measured-curve column uses the curve with luck left in, on the same basis, to show what luck removal changes.
 
 | On-ball plays per 75 | Players | Volume part per 75 | Pipeline today | Measured curve, same basis |
 |---|---|---|---|---|
-| 0–5 | 245 | -0.48 | -0.28 | -0.64 |
-| 5–10 | 88 | +0.18 | +0.12 | +0.36 |
-| 10–15 | 46 | +0.58 | +0.34 | +0.77 |
-| 15–20 | 35 | +0.77 | +0.44 | +0.90 |
-| 20–25 | 12 | +0.87 | +0.49 | +0.92 |
-| 25–30 | 5 | +0.86 | +0.48 | +0.86 |
+| 0–5 | 242 | -0.52 | -0.51 | -0.69 |
+| 5–10 | 85 | +0.15 | +0.16 | +0.32 |
+| 10–15 | 44 | +0.57 | +0.55 | +0.78 |
+| 15–20 | 41 | +0.82 | +0.78 | +0.97 |
+| 20–25 | 12 | +0.97 | +0.90 | +1.02 |
+| 25–30 | 7 | +0.99 | +0.91 | +0.96 |
 
 | Player | Tm | On-ball plays per 75 | Volume part per 75 | Pipeline today | Change |
 |---|---|---|---|---|---|
-| Shai Gilgeous-Alexander | OKC | 28.5 | +0.80 | +0.45 | +0.36 |
-| Cade Cunningham | DET | 25.5 | +0.87 | +0.49 | +0.38 |
-| Jalen Brunson | NYK | 25.4 | +0.87 | +0.49 | +0.38 |
-| Trae Young | ATL | 25.4 | +0.87 | +0.49 | +0.38 |
-| James Harden | LAC | 25.0 | +0.88 | +0.49 | +0.38 |
-| LaMelo Ball | CHA | 24.1 | +0.88 | +0.50 | +0.38 |
-| Luka Dončić | LAL | 23.8 | +0.88 | +0.50 | +0.38 |
-| Jayson Tatum | BOS | 23.2 | +0.88 | +0.50 | +0.38 |
-| Zion Williamson | NOP | 22.2 | +0.88 | +0.50 | +0.38 |
-| Anthony Edwards | MIN | 22.2 | +0.88 | +0.50 | +0.38 |
-| Mouhamed Gueye | ATL | 0.5 | -0.75 | -0.46 | -0.30 |
-| Maxi Kleber | DAL | 0.4 | -0.77 | -0.47 | -0.30 |
-| John Konchar | MEM | 0.3 | -0.80 | -0.49 | -0.31 |
-| Nicolas Batum | LAC | 0.2 | -0.81 | -0.49 | -0.32 |
-| Alex Len | LAL | 0.2 | -0.82 | -0.50 | -0.32 |
+| Shai Gilgeous-Alexander | OKC | 29.2 | +0.94 | +0.87 | +0.07 |
+| Trae Young | ATL | 27.3 | +0.98 | +0.91 | +0.07 |
+| Cade Cunningham | DET | 26.7 | +0.99 | +0.92 | +0.07 |
+| James Harden | LAC | 26.4 | +0.99 | +0.92 | +0.07 |
+| Jalen Brunson | NYK | 25.8 | +1.00 | +0.92 | +0.07 |
+| LaMelo Ball | CHA | 25.2 | +1.00 | +0.93 | +0.07 |
+| Luka Dončić | LAL | 25.1 | +1.00 | +0.93 | +0.07 |
+| Jayson Tatum | BOS | 24.2 | +1.00 | +0.92 | +0.07 |
+| Zion Williamson | NOP | 23.2 | +0.99 | +0.92 | +0.07 |
+| Anthony Edwards | MIN | 22.7 | +0.98 | +0.91 | +0.07 |
+| Vít Krejčí | ATL | 3.4 | -0.36 | -0.34 | -0.02 |
+| Naz Reid | MIN | 3.4 | -0.36 | -0.34 | -0.02 |
+| A.J. Lawson | TOR | 3.4 | -0.36 | -0.34 | -0.02 |
+| Hunter Tyson | DEN | 3.4 | -0.36 | -0.34 | -0.02 |
+| Josh Okogie | CHA | 3.3 | -0.36 | -0.34 | -0.02 |
+| Zeke Nnaji | DEN | 0.6 | -0.80 | -0.79 | -0.01 |
+| Maxi Kleber | DAL | 0.6 | -0.80 | -0.79 | -0.01 |
+| John Konchar | MEM | 0.5 | -0.82 | -0.81 | -0.01 |
+| Alex Len | LAL | 0.4 | -0.84 | -0.82 | -0.01 |
+| Nicolas Batum | LAC | 0.4 | -0.84 | -0.83 | -0.01 |
 
-**Total rPC/75** with the pipeline's volume part swapped for this one: SD 1.73 today, 1.82 after; rank correlation 0.9919.
+**Total rPC/75** with the pipeline's volume part swapped for this one: SD 1.99 today, 2.00 after; rank correlation 0.9999.
 
 | Rank | Player | Tm | On-ball plays per 75 | Total rPC/75 after | Today | Rank today |
 |---|---|---|---|---|---|---|
-| 1 | Nikola Jokić | DEN | 13.7 | +7.50 | +7.23 | 1 |
-| 2 | Shai Gilgeous-Alexander | OKC | 28.5 | +6.57 | +6.22 | 2 |
-| 3 | Tyrese Haliburton | IND | 15.5 | +6.13 | +5.82 | 3 |
-| 4 | Giannis Antetokounmpo | MIL | 20.0 | +5.32 | +4.95 | 4 |
-| 5 | Jimmy Butler III | GSW | 12.6 | +4.52 | +4.27 | 5 |
-| 6 | Ty Jerome | CLE | 16.2 | +4.47 | +4.15 | 6 |
-| 7 | Darius Garland | CLE | 19.3 | +4.47 | +4.10 | 7 |
-| 8 | Tre Jones | CHI | 8.6 | +3.87 | +3.76 | 8 |
-| 9 | Stephen Curry | GSW | 15.5 | +3.81 | +3.50 | 9 |
-| 10 | Jalen Brunson | NYK | 25.4 | +3.80 | +3.42 | 10 |
-| 11 | Damian Lillard | MIL | 21.4 | +3.75 | +3.37 | 11 |
-| 12 | Luka Dončić | LAL | 23.8 | +3.58 | +3.19 | 12 |
-| 13 | Devin Booker | PHX | 17.3 | +3.27 | +2.93 | 15 |
-| 14 | Donovan Mitchell | CLE | 21.5 | +3.24 | +2.86 | 17 |
-| 15 | Tyler Herro | MIA | 14.8 | +3.16 | +2.86 | 16 |
-| 16 | Payton Pritchard | BOS | 9.2 | +3.16 | +3.02 | 14 |
-| 17 | LeBron James | LAL | 18.5 | +3.08 | +2.72 | 18 |
-| 18 | Kevin Durant | PHX | 14.5 | +2.98 | +2.69 | 19 |
-| 19 | Jayson Tatum | BOS | 23.2 | +2.93 | +2.55 | 21 |
-| 20 | Kai Jones | DAL | 2.3 | +2.90 | +3.09 | 13 |
+| 1 | Nikola Jokić | DEN | 14.6 | +7.80 | +7.78 | 1 |
+| 2 | Shai Gilgeous-Alexander | OKC | 29.2 | +7.63 | +7.56 | 2 |
+| 3 | Giannis Antetokounmpo | MIL | 20.7 | +6.33 | +6.28 | 3 |
+| 4 | Tyrese Haliburton | IND | 16.0 | +6.05 | +6.02 | 4 |
+| 5 | Darius Garland | CLE | 20.4 | +4.98 | +4.92 | 5 |
+| 6 | Ty Jerome | CLE | 17.1 | +4.88 | +4.84 | 6 |
+| 7 | Jimmy Butler III | GSW | 13.2 | +4.66 | +4.64 | 7 |
+| 8 | Jalen Brunson | NYK | 25.8 | +4.56 | +4.48 | 8 |
+| 9 | Luka Dončić | LAL | 25.1 | +4.48 | +4.41 | 9 |
+| 10 | Damian Lillard | MIL | 22.6 | +4.33 | +4.26 | 10 |
+| 11 | Stephen Curry | GSW | 16.2 | +4.29 | +4.25 | 11 |
+| 12 | Donovan Mitchell | CLE | 22.3 | +4.11 | +4.04 | 12 |
+| 13 | Devin Booker | PHX | 18.3 | +3.87 | +3.82 | 13 |
+| 14 | Jayson Tatum | BOS | 24.2 | +3.78 | +3.71 | 14 |
+| 15 | Tyler Herro | MIA | 15.8 | +3.71 | +3.67 | 15 |
+| 16 | LeBron James | LAL | 19.8 | +3.64 | +3.58 | 16 |
+| 17 | Zion Williamson | NOP | 23.2 | +3.59 | +3.52 | 17 |
+| 18 | Kevin Durant | PHX | 15.2 | +3.54 | +3.51 | 18 |
+| 19 | DeMar DeRozan | SAC | 17.2 | +3.33 | +3.29 | 20 |
+| 20 | Tre Jones | CHI | 9.0 | +3.32 | +3.32 | 19 |
 
