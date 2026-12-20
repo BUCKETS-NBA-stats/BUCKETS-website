@@ -465,6 +465,21 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
         alt = cells["POSS"].clip(lower=0.0) + 1e-9
         share = np.where(bsum > 0, basis / bsum.where(bsum > 0, 1.0), alt / alt.groupby(by).transform("sum"))
         cells[s] = (cells[s] + left * share).clip(lower=0.0)
+    # Every turnover ends a possession: a row's turnovers above its possessions (his missing turnovers
+    # spread where his turnovers already are) go to his other rows, in proportion to their turnovers,
+    # where there's room
+    cap = cells["POSS"].clip(lower=0.0)
+    for _ in range(20):
+        over = (cells["TOV"] - cap).clip(lower=0.0)
+        if over.sum() < 1e-9:
+            break
+        cells["TOV"] = cells["TOV"] - over
+        room = (cap - cells["TOV"]).clip(lower=0.0)
+        w = cells["TOV"].where(room > 1e-9, 0.0)
+        wsum = w.groupby(by).transform("sum")
+        rsum = room.groupby(by).transform("sum")
+        share = np.where(wsum > 0, w / wsum.where(wsum > 0, 1.0), room / rsum.where(rsum > 0, 1.0))
+        cells["TOV"] = cells["TOV"] + over.groupby(by).transform("sum") * share
     cells["FGM"] = np.minimum(cells["FGM"], cells["FGA"])
     cells["FG3M"] = np.minimum(cells["FG3M"], cells["FGM"])
     cells["SOURCE"] = cells["SOURCE"].fillna("filled")
