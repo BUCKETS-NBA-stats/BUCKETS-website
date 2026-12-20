@@ -10,7 +10,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=c5badffd" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
@@ -41,23 +41,6 @@
 			#playerTable .seasons-col a {
 				border-bottom: none;
 			}
-
-			/* On a phone, the name stays in place while the rest scrolls sideways */
-			@media (max-width: 767px) {
-				#playerTable {
-					overflow: visible;
-				}
-				#playerTable thead tr:first-child th:nth-child(2),
-				#playerTable tbody td.name-col {
-					position: sticky;
-					left: 0;
-					z-index: 1;
-					background-color: #fff;
-				}
-				#playerTable tbody tr:nth-child(2n + 1) td.name-col {      /* the row's stripe, over the white */
-					background-image: linear-gradient(rgba(230, 235, 237, 0.25), rgba(230, 235, 237, 0.25));
-				}
-			}
 		</style>
 	</head>
 	<body class="is-preload">
@@ -82,33 +65,24 @@
 							<h5 class="data-through" style="display:none"></h5>
 
 							<!-- Controls -->
-							<div class="row top-controls">
-								<div class="col-sm-6">
-									<div class="dt-search">
-										<label for="tableSearch">Search:</label>
-										<input type="search" id="tableSearch" class="dt-input">
-									</div>
+							<div class="filters">
+								<div class="filter-row">
+									<input type="search" id="tableSearch" aria-label="Search" placeholder="Search">
 								</div>
-								<div class="col-sm-6 custom-controls">
-									<div>
-										<label for="typeSelect">Season type:</label>
-										<select id="typeSelect">
-											<option value="regular" selected>Regular season</option>
-											<option value="playoffs">Playoffs</option>
-										</select>
-									</div>
-									<div>
-										<label for="spanSelect">Span:</label>
-										<select id="spanSelect">
-											<option value="top-1">Best season</option>
-											<option value="top-3">3 best seasons</option>
-											<option value="top-5" selected>5 best seasons</option>
-											<option value="top-7">7 best seasons</option>
-											<option value="stretch-3">Best 3 in a row</option>
-											<option value="stretch-5">Best 5 in a row</option>
-											<option value="stretch-7">Best 7 in a row</option>
-										</select>
-									</div>
+								<div class="filter-row">
+									<select id="spanSelect" aria-label="Span">
+										<option value="top-1">Best season</option>
+										<option value="top-3">3 best seasons</option>
+										<option value="top-5">5 best seasons</option>
+										<option value="top-7">7 best seasons</option>
+										<option value="stretch-3" selected>Best 3 in a row</option>
+										<option value="stretch-5">Best 5 in a row</option>
+										<option value="stretch-7">Best 7 in a row</option>
+									</select>
+									<select id="typeSelect" aria-label="Season type">
+										<option value="regular" selected>Regular season</option>
+										<option value="playoffs">Playoffs</option>
+									</select>
 								</div>
 							</div>
 
@@ -188,15 +162,14 @@
 			<script src="assets/js/main.js?v=48f29511"></script>
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=4151bfc5"></script>
+			<script src="assets/js/stat-tables.js?v=4ead2315"></script>
 
 			<script>
 				$(function () {
 					var T = BucketsTables;
 					var peaks = [];
-					var type = T.pageType(), span = 'top-5';
-
-					function spanLabel() { return $('#spanSelect option:selected').text(); }
+					var DEFAULT_SPAN = 'stretch-3';
+					var type = T.pageType(), span = DEFAULT_SPAN;
 
 					// The span's seasons by end year (2015-16: 16), each linked to its snapshot
 					function seasonLinks(r) {
@@ -206,19 +179,13 @@
 						}).join(', ');
 					}
 
-					// Overall, with the rPC column named for the span and the span's seasons after it
-					function withSeasons(groups) {
-						var cols = groups[0].cols.slice(), n = parseInt(span.split('-')[1], 10);
-						cols[0] = $.extend({}, cols[0], { label: spanLabel(), title: 'Total rPC/g over the span: ' + cols[0].title });
-						cols.splice(1, 0, { label: 'Seasons', title: 'The seasons in the span, by end year', column: {
-							data: function (r) { return r.Seasons; },
-							render: function (d, how, r) { return how === 'display' ? seasonLinks(r) : d; },
-							orderable: false,
-							className: 'seasons-col',
-							width: Math.max(5, 0.1 + 1.47 * n).toFixed(1) + 'em'     // room for n seasons on one line
-						} });
-						return [$.extend({}, groups[0], { cols: cols })].concat(groups.slice(1));
-					}
+					var seasonsCol = {
+						label: 'Seasons', title: 'The seasons in the span, by end year',
+						data: function (r) { return r.Seasons; },
+						render: function (d, how, r) { return how === 'display' ? seasonLinks(r) : d; },
+						orderable: false,
+						className: 'seasons-col'
+					};
 
 					var table = T.create({
 						el: '#playerTable',
@@ -226,11 +193,11 @@
 						pageLength: 25,
 						lead: [
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
-							{ label: 'Player', data: function (r) { return r.Player; }, width: '13em',
+							{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '13em',
 							  className: 'name-col bold-name',
-							  render: function (d, how) { return how === 'display' ? '<a href="' + T.careerURL(d, type) + '">' + d + '</a>' : d; } }
+							  render: function (d, how) { return how === 'display' ? '<a href="' + T.careerURL(d, type) + '">' + d + '</a>' : d; } },
+							seasonsCol
 						],
-						groups: withSeasons,
 						rows: function () {
 							var kind = type === 'playoffs' ? 'Playoffs' : 'RS';
 							return peaks.filter(function (r) { return r['Season type'] === kind && r.Span === span; });
@@ -244,6 +211,8 @@
 							if (wantType !== type || wantSpan !== span) return;
 							peaks = rows;
 							markEstimated();
+							var n = parseInt(span.split('-')[1], 10);
+							seasonsCol.width = Math.max(5, 0.1 + 1.47 * n).toFixed(1) + 'em';     // room for n seasons on one line
 							table.draw('overall', 'per game');
 						}, type);
 					}
@@ -269,7 +238,7 @@
 					$('#typeSelect, #spanSelect').on('change', function () {
 						type = $('#typeSelect').val();
 						span = $('#spanSelect').val();
-						var q = $.param(T.withType(span === 'top-5' ? {} : { span: span }, type));
+						var q = $.param(T.withType(span === DEFAULT_SPAN ? {} : { span: span }, type));
 						history.replaceState(null, '', q ? '?' + q : location.pathname);
 						show();
 					});

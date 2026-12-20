@@ -16,6 +16,7 @@
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
 //   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking')
 //   t.search(text)                                filter rows (League page search box)
+//   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
@@ -269,7 +270,6 @@
 	}
 
 	function statColumn(c, s, cls) {
-		if (c.column) return $.extend({}, c.column, { className: classes(cls, c.column.className) });
 		if (c.placeholder) {
 			return {
 				data: function () { return null; },
@@ -294,35 +294,48 @@
 		};
 	}
 
+	// On a phone, menu choices with a short name (data-short) show it, so the menus fit side by side
+	function shortNames() {
+		var phone = window.matchMedia('(max-width: 480px)');
+		function fill() {
+			document.querySelectorAll('option[data-short]').forEach(function (o) {
+				if (!o.dataset.long) o.dataset.long = o.textContent;
+				o.textContent = phone.matches ? o.dataset.short : o.dataset.long;
+			});
+		}
+		fill();
+		phone.addEventListener('change', fill);
+	}
+
 	// opts.el     table selector
 	// opts.lead   leading columns: { label, data(row), render(value, type, row), width, className,
-	//             orderable, type }
+	//             orderable, type, stick }; stick: on a phone the column stays in place while the rest
+	//             scrolls sideways (up to two columns)
 	// opts.rows   function returning the CSV rows to show
 	// opts.rank   true: column 0 is a rank by the current sort, ignoring the search box
-	// opts.groups function(a view's groups) → the groups to show, for a page that changes them; a column
-	//             { label, title, column } is drawn by column, a DataTables column
 	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first
 	// opts.pageLength   rows per page; default: one page with every row
 	function create(opts) {
-		var $t = $(opts.el), dt = null, searchText = '';
+		var $t = $(opts.el), dt = null, searchText = '', watcher = null;
 
 		function draw(view, unit) {
-			var s = SUFFIX[unit], top = [], bottom = [], columns = [];
+			var s = SUFFIX[unit], top = [], bottom = [], columns = [], sticky = 0;
 
 			opts.lead.forEach(function (c, i) {
-				top.push(th(c.label, c.title, 2, 1));
+				var stick = c.stick && 'stick-col' + (sticky++ ? ' stick-2' : '');
+				top.push(th(c.label, c.title, 2, 1, stick));
 				columns.push({
 					data: c.data,
 					render: c.render,
 					type: c.type,
 					width: c.width,
 					orderable: c.orderable !== false,
-					className: classes(c.className, i === opts.lead.length - 1 && 'group-separator')
+					className: classes(c.className, stick, i === opts.lead.length - 1 && 'group-separator')
 				});
 			});
 
 			var primary = columns.length;
-			(opts.groups ? opts.groups(VIEWS[view]) : VIEWS[view]).forEach(function (g) {
+			VIEWS[view].forEach(function (g) {
 				var cols = g.cols;
 				top.push(th(text(g.label, s), g.title, 1, cols.length, 'group-separator', true));
 				cols.forEach(function (c, j) {
@@ -354,6 +367,19 @@
 				          bottomStart: opts.pageLength ? 'info' : null, bottomEnd: opts.pageLength ? 'paging' : null },
 				drawCallback: opts.rank ? numberRanks : null
 			});
+			if (sticky > 1) placeSecond();
+		}
+
+		// The second column that stays in place sits against the first, whose width changes with the names shown
+		function placeSecond() {
+			if (!window.ResizeObserver) return;
+			if (watcher) watcher.disconnect();
+			var first = $t.find('th.stick-col')[0];
+			watcher = new ResizeObserver(function () {
+				var w = Math.floor(first.getBoundingClientRect().width);
+				if (w) $t[0].style.setProperty('--stick-2', w + 'px');
+			});
+			watcher.observe(first);
 		}
 
 		// Rank by the current sort over all rows, so a searched-for player keeps his rank
@@ -814,6 +840,7 @@
 
 	window.BucketsTables = {
 		create: create,
+		shortNames: shortNames,
 		views: VIEWS,
 		urlParam: urlParam,
 		types: TYPES,

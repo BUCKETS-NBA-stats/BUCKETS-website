@@ -21,7 +21,7 @@
 		<!-- Papa Parse CSV parser -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=c5badffd" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
 	</head>
 	<body class="is-preload">
 		<!-- Wrapper -->
@@ -42,52 +42,37 @@
 					<p class="snapshot-subhead" id="seasonLine"></p>
 					<h5 class="data-through" style="display:none"></h5>
 
-					<div class="table-container" style="overflow-x: auto;">
-
-						<!-- Controls -->
-						<div class="row top-controls">
-							<div class="col-sm-6 custom-controls">
-								<div>
-									<label for="teamSelect">Team: </label>
-									<select id="teamSelect"></select>
-								</div>
-								<div>
-									<label for="typeSelect">Season type:</label>
-									<select id="typeSelect">
-										<option value="regular" selected>Regular season</option>
-										<option value="playoffs">Playoffs</option>
-									</select>
-								</div>
-								<div>
-									<label for="yearSelect">Season: </label>
-									<select id="yearSelect"></select>
-								</div>
-								<div>
-									<label for="dataSelect">Data:</label>
-									<select id="dataSelect">
-										<option value="overall" selected>Overall</option>
-										<option value="onball">On-ball</option>
-										<option value="space">Space</option>
-										<option value="crash">Crash</option>
-										<option value="connect">Connect</option>
-										<option value="transition">Transition</option>
-										<option value="scoring">Scoring</option>
-										<option value="playmaking">Playmaking</option>
-									</select>
-								</div>
-								<div>
-									<label for="statUnitSelect">Units:</label>
-									<select id="statUnitSelect">
-										<option value="per game" selected>per game</option>
-										<option value="per 36 minutes">per 36 minutes</option>
-										<option value="per 75 possessions">per 75 possessions</option>
-									</select>
-								</div>
-								<div class="flex-spacer"></div>
-								<button id="copyLink" class="copy-link">Copy Link</button>
-							</div>
+					<!-- Controls -->
+					<div class="filters">
+						<div class="filter-row">
+							<select id="teamSelect" aria-label="Team"></select>
+							<select id="dataSelect" aria-label="Data">
+								<option value="overall" selected>Overall</option>
+								<option value="onball">On-ball</option>
+								<option value="space">Space</option>
+								<option value="crash">Crash</option>
+								<option value="connect">Connect</option>
+								<option value="transition">Transition</option>
+								<option value="scoring">Scoring</option>
+								<option value="playmaking">Playmaking</option>
+							</select>
+							<button id="copyLink">Copy Link</button>
 						</div>
+						<div class="filter-row">
+							<select id="yearSelect" aria-label="Season"></select>
+							<select id="typeSelect" aria-label="Season type">
+								<option value="regular" data-short="Regular" selected>Regular season</option>
+								<option value="playoffs">Playoffs</option>
+							</select>
+							<select id="statUnitSelect" aria-label="Units">
+								<option value="per game" data-short="Per game" selected>per game</option>
+								<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+								<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+							</select>
+						</div>
+					</div>
 
+					<div class="table-container" style="overflow-x: auto;">
 						<table id="playerTable" class="display compact"></table>
 
 						<p class="data-through" style="display:none"></p>
@@ -154,7 +139,7 @@
 		<script src="assets/js/main.js?v=48f29511"></script>
 		<script src="assets/js/estimated.js?v=c17f0e01"></script>
 		<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-		<script src="assets/js/stat-tables.js?v=4151bfc5"></script>
+		<script src="assets/js/stat-tables.js?v=4ead2315"></script>
 
 		<script>
 			$(function () {
@@ -167,7 +152,7 @@
 				var table = T.create({
 					el: '#playerTable',
 					lead: [
-						{ label: 'Player', data: function (r) { return r.Player; }, width: '200px', className: 'name-col',
+						{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '200px', className: 'name-col',
 						  render: function (d, how, r) { return how === 'display' ? T.playerLink(d, r.Year, type) : d; } },
 						{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 					],
@@ -218,6 +203,7 @@
 					}, type);
 				}
 
+				T.shortNames();
 				$('#typeSelect').val(type);
 				loadSeasons();
 

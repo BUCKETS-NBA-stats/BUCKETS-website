@@ -24,7 +24,7 @@
 		<!-- html2canvas: the overview's Save picture button -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=c5badffd" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
 	</head>
 	<body class="is-preload">
 
@@ -156,7 +156,7 @@
 			<script src="assets/js/main.js?v=48f29511"></script>
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=4151bfc5"></script>
+			<script src="assets/js/stat-tables.js?v=4ead2315"></script>
 
 			<script>
 				$(function () {
@@ -250,19 +250,7 @@
 						}, type);
 					}
 
-					// On a phone the season type and units menus show short names (data-short), so the season,
-					// season type and units menus fit side by side
-					var phone = window.matchMedia('(max-width: 480px)');
-					function menuNames() {
-						$('#typeSelect option, #statUnitSelect option').each(function () {
-							var o = $(this);
-							if (!o.data('long')) o.data('long', o.text());
-							o.text(phone.matches && o.data('short') ? o.data('short') : o.data('long'));
-						});
-					}
-					menuNames();
-					phone.addEventListener('change', menuNames);
-
+					T.shortNames();
 					$('#typeSelect').val(type);
 					loadPlayers();
 
