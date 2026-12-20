@@ -1,4 +1,4 @@
-// Stat tables for the League, Player Career, Team, All-time leaders and Player Snapshot pages.
+// Stat tables for the League, Player Career, Team, All-time leaders, All-time peaks and Player Snapshot pages.
 //
 // Every stat column is defined once below (label, hover text, number format, colour scale). The
 // Data menu picks a view (Overall, On-ball, Space, Crash, Connect, Transition, Scoring, Playmaking), and each view is a list of
@@ -10,6 +10,7 @@
 //   BucketsTables.loadIndex(done, type)           the seasons, and each player's seasons (menus)
 //   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns,
 //                                                 opts.type the season type
+//   BucketsTables.loadPeaks(done, type)           the All-time peaks file (both season types; scripts/site/build_peaks.py)
 // type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
 // that type's colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
@@ -268,6 +269,7 @@
 	}
 
 	function statColumn(c, s, cls) {
+		if (c.column) return $.extend({}, c.column, { className: classes(cls, c.column.className) });
 		if (c.placeholder) {
 			return {
 				data: function () { return null; },
@@ -297,6 +299,8 @@
 	//             orderable, type }
 	// opts.rows   function returning the CSV rows to show
 	// opts.rank   true: column 0 is a rank by the current sort, ignoring the search box
+	// opts.groups function(a view's groups) → the groups to show, for a page that changes them; a column
+	//             { label, title, column } is drawn by column, a DataTables column
 	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first
 	// opts.pageLength   rows per page; default: one page with every row
 	function create(opts) {
@@ -318,7 +322,7 @@
 			});
 
 			var primary = columns.length;
-			VIEWS[view].forEach(function (g) {
+			(opts.groups ? opts.groups(VIEWS[view]) : VIEWS[view]).forEach(function (g) {
 				var cols = g.cols;
 				top.push(th(text(g.label, s), g.title, 1, cols.length, 'group-separator', true));
 				cols.forEach(function (c, j) {
@@ -561,6 +565,11 @@
 	// Every season
 	function loadCSV(done, type) {
 		withRanges(fetchCSV('league-table-site' + TYPES[typeOf(type)].sfx + '.csv'), type).then(ready).then(done);
+	}
+
+	// Every player's best spans, both season types
+	function loadPeaks(done, type) {
+		withRanges(fetchCSV('all-time-peaks.csv'), type).then(done);
 	}
 
 	// {seasons: [...], players: {player: [his seasons with 600+ possessions (playoffs: 150+)]}}
@@ -814,6 +823,7 @@
 		loadCSV: loadCSV,
 		loadIndex: loadIndex,
 		loadSeason: loadSeason,
+		loadPeaks: loadPeaks,
 		copyLink: copyLink,
 		playerLink: playerLink,
 		snapshotURL: snapshotURL,

@@ -146,8 +146,8 @@ if he was traded). NBA.com's season totals sometimes give a team he joined after
   +5.1, against −3.4 to +4.0).
 - All-time leaders and All-time peaks have the Season type menu too. Peaks has a Span menu: a
   player's 1, 3, 5 or 7 best seasons, or his best 3, 5 or 7 in a row. A stretch may skip one year: in the regular
-  season a season that doesn't count, in the playoffs a year he played 2 playoff games or fewer. Regular seasons are averaged; playoff runs are added up and divided by their games,
-  so longer runs count for more. Seasons count with the League table's minimum of possessions.
+  season a season that doesn't count, in the playoffs a year he played 2 playoff games or fewer. In both season types we add up the seasons and divide by their games,
+  so seasons with more games count for more. Seasons count with the League table's minimum of possessions.
 
 ## Daily job
 

@@ -274,82 +274,94 @@ def similar_seasons():
 # ── all-time peaks ─────────────────────────────────────────────────────────────────────────────────────
 
 def peaks():
-    """One row per player and season type with his seasons that count (the League table's minimum of
-    possessions), best first, and his best span for each span. Top N: his N best seasons by Total rPC/g.
+    """For each season type and span, one row per player with such a span, made of his seasons that count
+    (the League table's minimum of possessions). Top N: his N best seasons by Total rPC/g, best first.
     Stretch N: N such seasons in a row, one year allowed in between (playoffs: only a year he played 2
-    playoff games or fewer). Regular season: the seasons' average; playoffs: rPC over games."""
+    playoff games or fewer), in order. The stats are worked out here from his totals over the span: rPC
+    over games, plays over possessions, rPC over plays; rTS and rTOV and rPE back to points and turnovers
+    by his shots, plays and passes."""
     bsc = _load("build_site_csv", "scripts/site/build_site_csv.py")
     path = os.path.join(DATA, "all-time-peaks.csv")
     if not check(P, "all-time-peaks.csv exists", os.path.exists(path), path):
         return
-    pk = pd.read_csv(path, keep_default_na=False, na_values=[""], dtype={"Player": str}, low_memory=False)
+    contexts = [f"{c} rPC/g" for c in ("On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect",
+                                       "Transition")]
+    est = "Estimated play-type share"
+    pk = pd.read_csv(path, keep_default_na=False, na_values=[""],
+                     dtype={"Player": str, "Seasons": str, "Estimated shares": str}, low_memory=False)
     ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
-                     usecols=["Player", "Year", "Season type", "Games", "Possessions", "Total rPC/g"],
+                     usecols=["Player", "Year", "Season type", "Games", "Possessions", est, "Total rPC/g",
+                              "Total rPlays/g", "Total rTS", "Total rPE", "Total rTOV", "Total Plays/g",
+                              "Scoring Plays/g", "Scoring Turnovers/g", "Playmaking Plays/g",
+                              "Playmaking Turnovers/g", *contexts],
                      float_precision="round_trip")
     ms["Year"] = ms["Year"].str.strip()
+    ms[est] = bsc.round_like_page(ms[est].astype(float), 1).fillna(0)
     spans = ["top-1", "top-3", "top-5", "top-7", "stretch-3", "stretch-5", "stretch-7"]
-    most = max(int(c.split()[1]) for c in pk.columns if c.startswith("Season ") and c.endswith(" year"))
+    extra = sorted(set(pk["Span"]) ^ set(spans)) + sorted(set(pk["Season type"]) - {"RS", "Playoffs"})
+    check(P, "Peaks: the spans the page offers, in both season types", not extra, extra)
+
+    def totals(g):
+        """His season totals: what each stat adds up."""
+        t = pd.DataFrame({"Player": g["Player"], "Year": g["Year"], "yr": g["yr"], "value": g["Total rPC/g"],
+                          "est": g[est], "games": g["Games"], "poss": g["Possessions"]})
+        for c in ["Total rPC/g", "Total rPlays/g", "Total Plays/g", *contexts]:
+            t[c] = g[c] * g["Games"]
+        t["shots"] = (g["Scoring Plays/g"] - g["Scoring Turnovers/g"]) * g["Games"]
+        t["passes"] = ((g["Playmaking Plays/g"] - g["Playmaking Turnovers/g"]) * g["Games"]).where(g["Total rPE"].notna(), 0)
+        t["ts"] = g["Total rTS"] * t["shots"]
+        t["pe"] = (g["Total rPE"] * t["passes"]).fillna(0)
+        t["tov"] = g["Total rTOV"] * t["Total Plays/g"]
+        return t
+
     for kind, minimum in (("RS", 1000), ("Playoffs", 300)):
-        q = ms[(ms["Season type"] == kind) & ms["Total rPC/g"].notna()
-               & (bsc.round_like_page(ms["Possessions"], 0) >= minimum)].copy()
-        q["yr"] = q["Year"].str[:4].astype(int) + 1
         allk = ms[ms["Season type"] == kind]
         games = {(pl, int(y[:4]) + 1): g for pl, y, g in zip(allk["Player"], allk["Year"], allk["Games"])}
-        seas = {pl: g.sort_values("yr") for pl, g in q.groupby("Player")}
-        val = ((lambda g: g["Total rPC/g"].mean()) if kind == "RS"
-               else (lambda g: (g["Total rPC/g"] * g["Games"]).sum() / g["Games"].sum()))
-        got = pk[pk["Season type"] == kind].set_index("Player")
-        diff = sorted(set(got.index) ^ set(seas))
-        check(P, f"Peaks {kind}: one row per player with a season that counts", got.index.is_unique and not diff,
-              [f"player {p}" for p in diff] + ([] if got.index.is_unique else ["players listed twice"]))
-        if not len(got):
-            continue
-        bad = []
-        for pl, r in got.iterrows():
-            g = seas.get(pl)
-            if g is None:
-                continue
-            best = g.sort_values("Total rPC/g", ascending=False, kind="mergesort")
-            v = [r[f"Season {i} rPC/g"] for i in range(1, most + 1)]
-            y = [r[f"Season {i} year"] for i in range(1, most + 1)]
-            ev = list(bsc.round_like_page(best["Total rPC/g"], 2)) + [np.nan] * (most - len(best))
-            ey = list(best["Year"]) + [np.nan] * (most - len(best))
-            if (int(r["Seasons"]) != len(best)
-                    or not all((pd.isna(a) and pd.isna(b)) or a == b for a, b in zip(y, ey))
-                    or not all((pd.isna(a) and pd.isna(b)) or abs(a - b) < 1e-9 for a, b in zip(v, ev))):
-                bad.append(pl)
-        check(P, f"Peaks {kind}: each row lists his seasons that count, best first", not bad, bad)
+        q = allk[allk["Total rPC/g"].notna() & (bsc.round_like_page(allk["Possessions"], 0) >= minimum)].copy()
+        q["yr"] = q["Year"].str[:4].astype(int) + 1
+        seas = {pl: g.sort_values("yr") for pl, g in totals(q).groupby("Player")}
+
+        def per_game(w):
+            return w["Total rPC/g"].to_numpy().sum() / w["games"].to_numpy().sum()
+
         for span in spans:
             n = int(span.split("-")[1])
             exp = {}
             for pl, g in seas.items():
                 if span.startswith("top"):
                     if len(g) >= n:
-                        exp[pl] = val(g.nlargest(n, "Total rPC/g"))
+                        exp[pl] = g.sort_values("value", ascending=False, kind="mergesort").head(n)
                 else:
                     ws = [g.iloc[i:i + n] for i in range(len(g) - n + 1)]
                     ws = [w for w in ws if w["yr"].iloc[-1] - w["yr"].iloc[0] <= n
                           and (kind == "RS" or all(games.get((pl, yy), 0) <= 2 for yy in
                                                    range(w["yr"].iloc[0], w["yr"].iloc[-1]) if yy not in set(w["yr"])))]
                     if ws:
-                        exp[pl] = max(val(w) for w in ws)
-            has = got[span].dropna()
-            diff = sorted(set(has.index) ^ set(exp))
-            err = (has - pd.Series(exp).reindex(has.index)).abs()
-            off = err[err > 0.005 + 1e-9]
-            lines = [f"{p}: has a value but no such span, or the reverse" for p in diff]
-            lines += [f"{p}: {has[p]:.2f}, his best {exp[p]:.4f}" for p in off.index]
-            if span.startswith("stretch"):
-                # its first and last season: N of his seasons that count, giving the span's value
-                for pl in has.index:
-                    if pl not in seas:
-                        continue
-                    g = seas[pl]
-                    w = g[(g["Year"] >= got.at[pl, f"{span} from"]) & (g["Year"] <= got.at[pl, f"{span} to"])]
-                    if (len(w) != n or w["Year"].iloc[0] != got.at[pl, f"{span} from"]
-                            or w["Year"].iloc[-1] != got.at[pl, f"{span} to"] or abs(val(w) - exp.get(pl, np.nan)) > 1e-9):
-                        lines.append(f"{pl}: from/to {got.at[pl, f'{span} from']}-{got.at[pl, f'{span} to']} isn't his best stretch")
-                blank = got.loc[~got.index.isin(has.index), [f"{span} from", f"{span} to"]].notna().any(axis=1)
-                lines += [f"{p}: from/to filled with no value" for p in blank[blank].index]
-            check(P, f"Peaks {kind} {span}: his best span (to the 2 digits shown), with its first and last season",
-                  not lines, lines)
+                        exp[pl] = max(ws, key=per_game)
+            got = pk[(pk["Season type"] == kind) & (pk["Span"] == span)].set_index("Player")
+            diff = sorted(set(got.index) ^ set(exp))
+            check(P, f"Peaks {kind} {span}: one row per player with such a span", got.index.is_unique and not diff,
+                  [f"player {p}" for p in diff] + ([] if got.index.is_unique else ["players listed twice"]))
+            if not got.index.is_unique or not len(got):
+                continue
+            both = [pl for pl in got.index if pl in exp]
+            if not both:
+                continue
+            got = got.loc[both]
+            bad = [pl for pl in both if got.at[pl, "Seasons"].split(" ") != list(exp[pl]["Year"])
+                   or [float(v) for v in got.at[pl, "Estimated shares"].split(" ")] != list(exp[pl]["est"])]
+            check(P, f"Peaks {kind} {span}: his best span's seasons, with their estimated shares", not bad, bad)
+            t = pd.concat([exp[pl] for pl in both]).drop(columns=["Year", "yr", "value", "est"]).groupby("Player").sum()
+            t = t.loc[both]
+            want = {"Total creation usage": (100 * t["Total Plays/g"] / t["poss"], 1),
+                    "Total rORTG": (100 * t["Total rPC/g"] / t["Total Plays/g"], 1),
+                    "Total rPlays/g": (t["Total rPlays/g"] / t["games"], 1),
+                    "Total rTS": (t["ts"] / t["shots"], 1),
+                    "Total rPE": (t["pe"] / t["passes"].where(t["passes"] > 0), 1),
+                    "Total rTOV": (t["tov"] / t["Total Plays/g"], 1),
+                    **{c: (t[c] / t["games"], 2) for c in ["Total rPC/g", *contexts]}}
+            lines = []
+            for c, (v, d) in want.items():
+                off = ((got[c] - v).abs() > 0.5 * 10 ** -d + 1e-9) | (got[c].isna() != v.isna())
+                lines += [f"{pl}: {c} {got.at[pl, c]}, from his totals {v[pl]:.4f}" for pl in off[off].index]
+            check(P, f"Peaks {kind} {span}: every stat is his total over the span (to the digits shown)", not lines, lines)
