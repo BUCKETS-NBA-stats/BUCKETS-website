@@ -35,82 +35,67 @@
 										<h2>Quantifying the value of floor raising</h2>
 									</header>
 
-									<!--Intro-->
-										<p>In his 2016-17 MVP season, Russell Westbrook averaged 41.2 on-ball plays per game (the most ever) at an efficiency of -0.5 relative offensive rating (rORTG). In the same year, Channing Frye averaged 2.7 on-ball plays per game at the same -0.5 rORTG. Who was the more effective on-ball player?</p>
-										<p>If we simply multiply volume times efficiency, Frye comes out slightly ahead of Westbrook in relative points created per game (-0.01 rPC/g to -0.19). But that feels wrong. Shouldn't Westbrook's ability to absorb 15 times as much volume while still achieving the same efficiency have some value?</p>
-										<p>This article attempts to answer that question.</p>
-									
+									<p>In his 2018-19 season, Russell Westbrook was 2nd in the league with 25.7 on-ball plays per game. He averaged 0.89 net points per play<sup><a href="#footnote-1">1</a></sup> on those. In the same year, Reggie Bullock averaged 2.1 on-ball plays per game at the same 0.89 net PPP. Both were below the league average of 0.90. Who was the more effective on-ball player?</p>
+									<p>If we simply look at efficiency vs. league average, we might conclude that Bullock was more valuable. We might even conclude that Westbrook's big volume at below average efficiency made him a damaging on-ball player. But that feels wrong. Shouldn't Westbrook's ability to absorb more than 12 times as much volume while still achieving an efficiency close to league average have some value?</p>
+									<p>This article attempts to answer that question.</p>
+
 									<h3>On-ball possessions have opportunity cost</h3>
-										<p>In the modern NBA, teams average about 90 on-ball plays per game. This is remarkably uniform from team to team: 80% of teams since 2020-21 are within 2.5 of that average, and the others aren't much further than that. This includes teams with multiple great on-ball players, who had to figure out how to share those 90 on-ball plays. And it also includes teams with no good on-ball players, who nonetheless had to cobble together 90 on-ball plays from among their bad options.</p>
-										<p>This means that if we are evaluating a player who averages 20 on-ball possessions, we can't just look at what happened on those possessions. We also have to consider the <i>opportunity cost</i>. I.e., what the value of those on-ball possessions would have been if other players had absorbed them instead.</p>
-										<p>If those possessions would have been used by less effective on-ball options, then our player has raised the performance of the offense by keeping the ball out of their hands. On the other hand, if those possessions would have been used by more effective options, then our player is lowering the offense's ceiling by hogging the ball.</p>
+									<p>In the modern NBA, teams average about 50 on-ball plays per game (isolations, pick-and-rolls as the ball handler, and post-ups, plus the passes out of them). This is quite consistent from team to team: 80% of teams since 2020-21 are within 6 of the league average. This includes teams with multiple great on-ball players, who had to figure out how to share those 50 on-ball plays. And it also includes teams with no good on-ball players, who nonetheless had to cobble together 50 on-ball plays from among their bad options.</p>
+									<p>This means that if we are evaluating a player who averages 20 on-ball possessions, we can't just look at what happened on those possessions. We also have to consider the <i>opportunity cost</i>. I.e., what the value of those on-ball possessions would have been if other players had absorbed them instead.</p>
+									<p>If those possessions would have been used by less effective on-ball options, then our player has raised the performance of the offense by keeping the ball out of their hands. On the other hand, if those possessions would have been used by more effective options, then our player is lowering the offense's ceiling by hogging the ball.</p>
 
 									<h3>Opportunity cost depends on the team context</h3>
-										<p>When evaluating a given player's on-ball value, the relevant alternatives will depend on their team context. For a player on the champion 2012-13 Heat, the replacement on-ball possession might come from Lebron James (+16.3 on-ball rORTG) or Dwyane Wade (+11.2). For a player on the tanking 2015-16 Sixers, it might be Ish Smith (-8.5) or Jahlil Okafor (-6.0).</p>
-										<p>If we want to evaluate a player's on-ball value in general, we need to abstract away from specific team situations. We can do this by looking at what would happen if our hypothetical player played with <i>random</i> teammates, drawn from the whole league. Figure 1 shows the distribution of on-ball plays and rORTG for every player-season since 2008-09.</p>
-										<figure class="image fit">
-											<img src="images/Westbrook theorem figure 1.JPG" alt="Figure 1: league-wide distribution of on-ball oRTG, 2008-2024">
-											<figcaption>Figure 1: league-wide distribution of on-ball oRTG, 2008-2024</figcaption>
-										</figure>
-										<br>
-										<p>Assessing impact with teammates randomly drawn from this distribution allows us to establish a generalized opportunity cost for a player's on-ball possessions. From there, we can can make adjustments for what we know about the specific situation a player is in.</p>
+									<p>When evaluating a given player's on-ball value, the relevant alternatives will depend on their team context. For a player on the champion 2012-13 Heat, the replacement on-ball possession might come from LeBron James (1.05 on-ball net PPP) or Dwyane Wade (0.94). For a player on the tanking 2014-15 Sixers, it might be Tony Wroten (0.71) or Nerlens Noel (0.67).</p>
+									<p>If we want to evaluate a player's on-ball value in general, we need to abstract away from specific team situations. We can do this by looking at what would happen if our hypothetical player played with <i>random</i> teammates, drawn from the whole league. Figure 1 shows the distribution of on-ball net PPP, compared with the league average that season, for every player-season with at least 50 on-ball plays from 2013-14 to 2025-26, weighted by possessions played and accounting for small sample variance.</p>
+									<figure class="image fit">
+										<img src="images/westbrook-theorem-figure-1.png" alt="Figure 1: league-wide distribution of on-ball net PPP compared with the league average, 2013-14 to 2025-26">
+										<figcaption>Figure 1: league-wide distribution of on-ball net PPP compared with the league average, 2013-14 to 2025-26</figcaption>
+									</figure>
+									<br>
+									<p>Assessing impact with teammates randomly drawn from this distribution allows us to establish a generalized opportunity cost for a player's on-ball possessions. Of course a player's specific situation will differ, and we need to keep that in mind while interpreting his stats.</p>
 
 									<h3>Bad options get displaced first</h3>
-										<p>Let's suppose that our player's hypothetical team will have 90 on-ball possessions per game. We'll give the first 20 of those to our hypothetical player, and the other 70 will be absorbed by his random teammates. But which teammates? If the team is trying to win, we can suppose that the coaches design the offense and rotations so those 70 plays come from the <i>best</i> other options on the team. That means that the opportunity cost for our player's 20 plays - the ones he is displacing - are the <i>worst</i> options on the team. Therefore, our hypothetical team's 90 on-ball plays will look something like Figure 2 below:</p>
-										<figure class="image fit">
-											<img src="images/Westbrook theorem figure 2.JPG" alt="Figure 2: opportunity cost for first 20 on-ball possessions">
-											<figcaption>Figure 2: opportunity cost for first 20 on-ball possessions</figcaption>
-										</figure>
-										<br>
-										<p>The possessions to the left of the vertical line are the opportunity cost for our player. With random teammates, those worst possessions are likely come at below average rORTG. Therefore, if our player averages only +0 rORTG himself he is improving the offense by displacing those bad options.</p>
-										<p>What if our player actually absorbs 30 on ball plays? Then he also displaces the next worst 10 of his teammates on-ball plays. This will look something like Figure 3 below:</p>
-										<figure class="image fit">
-											<img src="images/Westbrook theorem figure 3.JPG" alt="Figure 3: opportunity cost for first 30 on-ball possessions">
-											<figcaption>Figure 3: opportunity cost for first 30 on-ball possessions</figcaption>
-										</figure>
-										<br>
-										<p>Here, if our player maintains a +0 rORTG he is still imporving the offense by displacing those next 10 plays. But the returns are starting to diminish. The players who would have absorbed the 20th-30th on-ball plays would not have been that much less efficient.</p>
-										<p>We can generalize this concept to calculate the rORTG of the <i>marginal</i> on-ball possession (shown in Figure 4). This shows the opportunity cost of a player absorbing one more on-ball play, with random teammates. If a player's rORTG is above this line, he is adding value on a random team by displacing worse possessions. If his rORTG falls below this line, he is hurting his team on the margin by displacing on-ball possessions that would be more efficient than his.</p>
-										<figure class="image fit">
-											<img src="images/Westbrook theorem figure 4.JPG" alt="Figure 4: opportunity cost of marginal on-ball possession">
-											<figcaption>Figure 4: opportunity cost of marginal on-ball possession</figcaption>
-										</figure>
-										<br>
+									<p>Let's suppose that our player is on the court for 75 possessions, close to a full game for a primary creator. Over that time, his hypothetical team will have 39 on-ball possessions. We'll give the first 15 of those to our hypothetical player, and the other 24 will be absorbed by his random teammates. But which teammates? If the team is trying to win, we can suppose that the coaches design the offense and rotations so those 24 plays come from the <i>best</i> other options on the team. That means that the opportunity cost for our player's 15 plays - the ones he is displacing - are the <i>worst</i> options on the team. Therefore, our hypothetical team's 39 on-ball plays will look something like Figure 2 below:</p>
+									<figure class="image fit">
+										<img src="images/westbrook-theorem-figure-2.png" alt="Figure 2: opportunity cost for first 15 on-ball possessions">
+										<figcaption>Figure 2: opportunity cost for first 15 on-ball possessions</figcaption>
+									</figure>
+									<br>
+									<p>The possessions to the left of the vertical line are the opportunity cost for our player. With random teammates, those worst possessions are likely to come at below average net PPP. Therefore, if our player only matches the league average himself he is improving the offense by displacing those bad options.</p>
+									<p>What if our player actually absorbs 25 on-ball plays? Then he also displaces the next worst 10 of his teammates' on-ball plays. This will look something like Figure 3 below:</p>
+									<figure class="image fit">
+										<img src="images/westbrook-theorem-figure-3.png" alt="Figure 3: opportunity cost for first 25 on-ball possessions">
+										<figcaption>Figure 3: opportunity cost for first 25 on-ball possessions</figcaption>
+									</figure>
+									<br>
+									<p>Here, if our player maintains a league-average net PPP he is still improving the offense by displacing those next 10 plays. But the returns are starting to diminish. The players who would have absorbed the 15th-25th on-ball plays would not have been that much less efficient.</p>
+									<p>We can generalize this concept to calculate the net PPP of the <i>marginal</i> on-ball possession (shown in Figure 4). This shows the opportunity cost of a player absorbing one more on-ball play, with random teammates. If a player's net PPP is above this line, he is adding value on a random team by displacing worse possessions. If his net PPP falls below this line, he is hurting his team on the margin by displacing on-ball possessions that would be more efficient than his.</p>
+									<figure class="image fit">
+										<img src="images/westbrook-theorem-figure-4.png" alt="Figure 4: opportunity cost of marginal on-ball possession">
+										<figcaption>Figure 4: opportunity cost of marginal on-ball possession</figcaption>
+									</figure>
+									<br>
+									<p>The line crosses the league average at about the 26th play. Past that point, a player with average efficiency is taking the ball away from better options.</p>
 
 									<h3>Floor raising has real value, but diminishing returns</h3>
-										<p>From the above, we can see that the “bar” for adding value with on-ball possessions increases as volume increases, because the possessions getting displaced come from better and better on-ball players.</p>
-										<p>We can further use this to calculate the cumulative impact of replacing a given number of on-ball possessions with average efficiency (+0 rORTG). We can call this a player's <b>floor-raising value</b>. Floor raising value by number of on-ball possessions is shown in Figure 5 below.</p>
-											<img src="images/Westbrook theorem figure 5.JPG" alt="Figure 5: cumulative floor raising value by number of on-ball possessions">
-											<figcaption>Figure 5: cumulative floor raising value by number of on-ball possessions</figcaption>
-										</figure>
-										<br>
-										<p>We can see that even at "neutral" efficiency, there is significant value generated just by absorbing on-ball volume and preventing the team from having to rely on bad on-ball options. But we can also see that this value falls off with increasing volume, as the players getting displaced get better and better.</p>
-									
+									<p>From the above, we can see that the “bar” for adding value with on-ball possessions increases as volume increases, because the possessions getting displaced come from better and better on-ball players.</p>
+									<p>We can further use this to calculate the cumulative impact of replacing a given number of on-ball possessions with league-average efficiency, compared with a player who never creates on ball. We can call this a player's <b>floor-raising value</b>. Floor raising value by number of on-ball possessions is shown in Figure 5 below.</p>
+									<figure class="image fit">
+										<img src="images/westbrook-theorem-figure-5.png" alt="Figure 5: cumulative floor raising value by number of on-ball possessions">
+										<figcaption>Figure 5: cumulative floor raising value by number of on-ball possessions</figcaption>
+									</figure>
+									<br>
+									<p>We can see that even at "neutral" efficiency, there is significant value generated just by absorbing on-ball volume and preventing the team from having to rely on bad on-ball options. But we can also see that this value levels off at about 26 plays and then starts to fall, as the players getting displaced get better and better.</p>
+
 									<h3>Conclusion: The Westbrook theorem</h3>
-										<p>How do we incorporate this floor-raising value into our assessment of a player's overall on-ball impact? We can add the floor raising rPC/g based on the above chart to their on-ball rPC/g. The floor raising rPC/g tells us how much value the player would generate if they maintained average efficiency over that number of possessions and displaced the worst alternatives on a random team. And the on-ball rPC/g tells us how much additional value they create (or destroy) given how much more (or less) efficient they are than average.</p>
-
-									<!-- <h3>Floor raising adds more value with worse teammates</h3>
-										<p>The above numbers assume random teammates, but talent is not evenly distributed. The better the offense, the better the talent, and the higher the opportunity cost of absorbing an on-ball possession.</p>
-										<p>We can quantify this difference by using the same method as above, but limiting ourselves to top 10 and bottom 10 offenses by offensive rating each season. Figure 6 shows all on-ball possessions by top 10 (on the left) and bottom 10 (on the right) offenses.</p>
-										Figure 6
-										<p>Unsurprisingly, the best teams have more on-ball talent top to bottom. Based on this, we can calculate the rORTG of the marginal possession for a random top 10 and bottom 10 offense (see figure 7).</p>
-										Figure 7
-										<p>[discuss the results]. Again, we can use this to calculate cumulative value from replacing on-ball volume with average efficiency, and how this differs by team quality:</p>
-										Figure 8
-										<p>[discuss the results]</p> -->
-
-										<p>Typical primary creators average around 20 on-ball plays per game. Therefore their floor raising alone contributes about 2-2.2 points per game to their team's offense.
-											<!--This floor raising value rises to x-y points with bad surrounding talent, but falls to x-y points with good surrounding talent</p>
-										<p>-->The most extreme helio creators, like Westbrook, average around 40 on-ball plays per game. They similarly contribute about 2.5 points per game in floor raising value to a random team.
-											<!--This value rises to x-y points with bad surrounding talent as those teams lack other options. However it falls to x-y points with good talent as the player starts taking volume away from players who are good on-ball in their own right.-->
-											Due to diminishing returns, this isn't much more value even at twice the volume, at least on a random team.	
-										</p>
-										<p>We can simplify all of the above into what we'll call <strong>the Westbrook Theorem: A primary creator's floor raising on its own is worth about 2-2.5 points per game to most teams' offense</strong></p>
-										
-										<p>The most productive on-ball creators will generally have on-ball rPC/g (excluding floor raising) of +4 to +5. Compared to that, 2-2.5 points of additional floor raising value is significant. But when comparing primary creators to one another, this floor raising value largely cancels out, and efficiency (and the ability to maintain that efficiency at volume) matters more.</p>
-										<p>What does this mean for our original question about Westbrook and Frye? If we abstract from their actual situations to a random team, adding floor raising rPC/g to on-ball rPC/g puts Westbrook well ahead of Frye: 2.46 vs. 0.55 rPC/g. Despite Westbrook's slightly below average efficiency, a random team would have benefited much more from him than Frye as an on-ball option.</p>
-										<!--<p>If we consider a team with poor surrounding on-ball talent (which certainly describes Westbrook's 2016-17 Thunder), that advantage widens. Westbrook's on-ball value goes up to X rPC/g, while Frye's only goes up to Y.</p> -->
-
+									<p>How do we incorporate this floor-raising value into our assessment of a player's overall on-ball impact? We compare each on-ball play to the marginal value of the play he would have displaced with random teammates (Figure 4) rather than league average. His on-ball rPC/g against this adjusted baseline then combines two things: what he adds by absorbing the volume, plus (or minus) what he adds by being more (or less) efficient than average.</p>
+									<p>Typical primary creators average about 20 on-ball plays per game, while the most extreme helio creators like Westbrook can get up to 35. 20-35 plays happens to be the range where the value of floor raising hits diminishing returns (i.e. the 20th-35th worst on-ball possessions on a random team will be around league average efficiency). In this range the total value of producing average efficiency on that many possessions is about 2 points of floor raising per game.</p>
+									<p>We can simplify all of the above into what we'll call <strong>the Westbrook Theorem: A primary creator's floor raising on its own is worth about 2 points per game to most teams' offense.</strong></p>
+									<p>The most productive on-ball creators will generally have on-ball rPC/g of +2.5 to +5 before accounting for floor raising. Compared to that, about 2 points of additional floor raising value is significant. But when comparing primary creators to one another, this floor raising value largely cancels out, and efficiency (and the ability to maintain that efficiency at volume) matters more.</p>
+									<p>Of course, it would be double counting to credit every single player with displacing the worst on-ball possessions. To account for that, we shift the baseline so that we expect an average player to absorb an equal 1/5 share of the on-ball load while they are on the court. Those with less volume effectively have negative floor raising value.</p>
+									<p>What does this mean for our original question about Westbrook and Bullock? If we abstract from their actual situations to a random team, adjusting the baseline for floor raising puts Westbrook well ahead of Bullock: +0.53 vs. -0.63 rPC/g. Westbrook's efficiency may be slightly below average, but if the ball was in his hands it was not in the hands of worse on-ball creators. Bullock left a lot more difficult possessions for his teammates to absorb.</p>
+									<hr>
+									<p id="footnote-1"><small>1. Net points per play (net PPP) counts both the points he scored and the points he set up, minus an extra charge for each turnover.</small></p>
 								</section>
 
 						</div>
