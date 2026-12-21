@@ -1,16 +1,20 @@
 {
-  "generated_at_utc": "2026-12-20T09:04:00.393124+00:00",
+  "generated_at_utc": "2026-12-21T09:02:25.848615+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
   "sources": [
     {
       "source_prefix": "nba_pass__",
-      "missing_player_ids": [],
+      "missing_player_ids": [
+        1642277
+      ],
       "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [],
+      "not_found_in_prev_player_ids": [
+        1642277
+      ],
       "carried_forward_count": 0,
-      "missing_count": 0
+      "missing_count": 1
     },
     {
       "source_prefix": "nba_pt_",
@@ -28,6 +32,7 @@
         1631166,
         1641723,
         1641736,
+        1642277,
         1642578,
         1642873,
         1642911,
@@ -43,6 +48,7 @@
         1631166,
         1641723,
         1641736,
+        1642277,
         1642578,
         1642873,
         1642911,
@@ -52,18 +58,27 @@
         1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 12
+      "missing_count": 13
     },
     {
       "source_prefix": "pbp__",
-      "missing_player_ids": [],
+      "missing_player_ids": [
+        1642277
+      ],
       "carried_forward_player_ids": [],
-      "not_found_in_prev_player_ids": [],
+      "not_found_in_prev_player_ids": [
+        1642277
+      ],
       "carried_forward_count": 0,
-      "missing_count": 0
+      "missing_count": 1
     }
   ],
-  "impacted_players": [],
+  "impacted_players": [
+    {
+      "PLAYER_ID": 1642277,
+      "Player": "Johnny Furphy"
+    }
+  ],
   "pbp_unmatched_names": [],
   "notes": "If a player is missing from a secondary table today, we carry forward their last available values from the previous staging snapshot."
 }
