@@ -112,7 +112,7 @@ For each player, we start the baseline at how many points per play (scoring and 
 
 Then we adjust that baseline based on the player's volume. The key question is what kind of possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:
 
-- **On ball:** creating against a set defense is hard, but someone has to do it. A player who has more of these plays takes that burden off of his less able teammates. A player who takes fewer leaves his teammates to absorb more of those difficult plays.
+- **On ball:** creating against a set defense is hard, but someone has to do it. A player who has more of these plays takes that burden off of his less able teammates. A player who takes fewer leaves his teammates to absorb more of those difficult plays. We explain why in [The Westbrook Theorem](floor%20raising.html).
 - **Space, Crash, Connect, and Transition:** a player who creates more of these chances leaves fewer plays where his team needs to create on-ball in the half court. A player who creates fewer forces his team to fill the gap with more on-ball attempts instead.
 
 #### On ball
@@ -138,6 +138,8 @@ We build the baseline in three steps:
 - **Value of the displaced plays.** To avoid crediting or punishing a player for the quality of his teammates, we assume random teammates. To do that, we line up on-ball player-seasons from least to most efficient (accounting for variance in small samples). Then we assume a team displaces its least efficient options first. For a team of random players, their 5th on-ball play per 75 will be worth 0.79, the 10th 0.84, and the 20th 0.89; the 26th is about at the on-ball average (0.93).
 
 As a result, the heaviest creators have the lowest baselines per play, and low-usage players have the highest.
+
+[The Westbrook Theorem](floor%20raising.html) charts the values of the displaced plays and works through an example.
 
 #### Space, Crash, Connect, and Transition
 
