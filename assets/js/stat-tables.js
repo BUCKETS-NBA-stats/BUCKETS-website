@@ -555,26 +555,33 @@
 		return new URLSearchParams(window.location.search).get(name) || '';
 	}
 
-	function parseCSV(url, done) {
+	function parseCSV(url, done, fail) {
 		Papa.parse(url, {
 			download: true,
 			header: true,
 			encoding: 'UTF-8',
 			skipEmptyLines: true,
 			complete: function (results) { done(results.data); },
-			error: function (err) { console.error('Error loading ' + url + ':', err); }
+			error: function (err) { console.error('Error loading ' + url + ':', err); fail(err); }
 		});
 	}
 
-	// Loads each file once
+	// Loads each file once. A file that fails to load is forgotten, so picking it again tries again.
 	var cache = {};
-	function fetchCSV(file) {
-		if (!cache[file]) cache[file] = new Promise(function (ok) { parseCSV(DATA + file, ok); });
+	function once(file, load) {
+		if (!cache[file]) {
+			cache[file] = load();
+			cache[file].catch(function () { delete cache[file]; });
+		}
 		return cache[file];
 	}
+	function fetchCSV(file) {
+		return once(file, function () {
+			return new Promise(function (ok, fail) { parseCSV(DATA + file, ok, fail); });
+		});
+	}
 	function fetchJSON(file) {
-		if (!cache[file]) cache[file] = Promise.resolve($.getJSON(DATA + file));
-		return cache[file];
+		return once(file, function () { return Promise.resolve($.getJSON(DATA + file)); });
 	}
 	function withRanges(p, type) {
 		var file = 'site/colour-ranges' + TYPES[typeOf(type)].sfx + '.json';
