@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-21T09:02:25.848615+00:00",
+  "generated_at_utc": "2026-12-22T09:02:07.964977+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -7,11 +7,11 @@
     {
       "source_prefix": "nba_pass__",
       "missing_player_ids": [
-        1642277
+        1642880
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1642277
+        1642880
       ],
       "carried_forward_count": 0,
       "missing_count": 1
@@ -32,9 +32,9 @@
         1631166,
         1641723,
         1641736,
-        1642277,
         1642578,
         1642873,
+        1642880,
         1642911,
         1643022,
         1643265,
@@ -48,9 +48,9 @@
         1631166,
         1641723,
         1641736,
-        1642277,
         1642578,
         1642873,
+        1642880,
         1642911,
         1643022,
         1643265,
@@ -63,11 +63,11 @@
     {
       "source_prefix": "pbp__",
       "missing_player_ids": [
-        1642277
+        1642880
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        1642277
+        1642880
       ],
       "carried_forward_count": 0,
       "missing_count": 1
@@ -75,8 +75,8 @@
   ],
   "impacted_players": [
     {
-      "PLAYER_ID": 1642277,
-      "Player": "Johnny Furphy"
+      "PLAYER_ID": 1642880,
+      "Player": "Kam Jones"
     }
   ],
   "pbp_unmatched_names": [],
