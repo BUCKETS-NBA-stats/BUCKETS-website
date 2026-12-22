@@ -82,7 +82,7 @@ The overall approach: add up all the points a player generated and the plays it 
 
 **Scoring** is straightforward to measure.
 
-- **Plays:** his shots, free-throw trips, and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (using PBPStats' split of his turnovers), because we count those as passing plays.
+- **Plays:** his shots, free-throw trips, and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (the play-by-play records what kind of turnover each one was), because we count those as passing plays.
 - **Points:** every point he scored, free throws included.
 - **Turnover charge:** turnovers and misses both generate zero points, but unlike a miss a turnover doesn't create a chance at an offensive rebound. To account for this, for each turnover we subtract the expected value of an offensive rebound: the league's offensive rebound rate × putback points per play, about 0.33 points.
 
@@ -90,7 +90,7 @@ The overall approach: add up all the points a player generated and the plays it 
 
 - **Plays:**
   - **Passes followed by a shot or a shooting foul:** NBA.com's potential assists and free-throw assists.
-  - **Bad passes:** from PBPStats.
+  - **Bad passes:** from the play-by-play.
   - **Passes the receiver immediately turned over.** We add the league average chance of this, based on the play context. We use league average to avoid crediting or punishing the passer for how good his teammate is at protecting the ball.
 - **Points:**
   - **Shots after his passes:** his assisted points, counting only shots within one dribble (to match the NBA's definition of potential assists).
@@ -219,10 +219,9 @@ Finally, like with any stats, these stats are a complement to watching games, no
 We draw on several public sources that all quantify some aspect of a player's creation:
 
 - **Box score:** points, shots, free throws, assists, and turnovers.
-- **PBPStats:** turnovers split into bad passes and the rest, and possessions played.
 - **Synergy:** play types, from NBA.com and, back to 2005-06, an archive of Synergy's own files.
 - **Tracking data:** passing, and each player's jumpers split into catch-and-shoot and pull-up (from 2013-14).
-- **Play-by-play:** where each shot was taken, how it was described ("tip layup", "running dunk"), and who assisted on it.
+- **Play-by-play:** where each shot was taken, how it was described ("tip layup", "running dunk"), who assisted on it, which turnovers were bad passes, and who was on the floor for each possession.
 - **Shot quality data:** the expected FG% on each shot (from 2025-26).
 
 There are two challenges we have to deal with:
@@ -241,7 +240,7 @@ We tested this against 13 seasons of data, and our estimate is that this approac
 **Passing.** The public data leaves three gaps in a player's passing:
 
 - **Which plays his passes came from.** NBA.com doesn't split his passes between On ball, Connect, and Transition. Synergy reported this data publicly from 2009-10 to 2023-24, and we use those numbers where we can. For other seasons, we estimate some or all of the split from things like his play types, box score, and tracking data.
-- **Which plays his bad passes came from.** PBPStats tells us how many bad passes he threw, but not on which plays. NBA.com's data gives us the ones in transition. We estimate the split of the rest from his turnovers in each play type.
+- **Which plays his bad passes came from.** The play-by-play tells us how many bad passes he threw, but not which play types they came from. NBA.com's data gives us the ones in transition. We estimate the split of the rest from his turnovers in each play type.
 - **Which assists came within one dribble.** NBA.com's potential assists only count shots within one dribble, but its assisted points count every assist. We estimate how many points to leave out from how the play-by-play describes his teammates' shots (a "pullup" or "step back" came after a dribble) and where they took them.
 
 **Earlier seasons.** The further back we go, the more we have to estimate. Before 2013-14 there's no camera tracking, so we estimate a player's passing from his assists, the play-by-play, and Synergy's counts of his passes, and we show shot zones only in total. We also account for changes in scorekeeping. For example, in those years Synergy's scorekeepers filed many turnovers on plays where a player caught the ball (spot-ups, cuts, and the like) as miscellaneous plays, so we move them back onto each player's catch plays. In testing, these methods are able to replicate the full data quite closely.

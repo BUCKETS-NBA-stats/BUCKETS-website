@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:19:51.810169+00:00",
+  "season": "2008-09",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 227776,
+  "possessions_per_48": 91.91,
+  "players": 445,
+  "minutes_within_tolerance_rate": 0.9998,
+  "minutes_within_1_rate": 0.9998,
+  "minutes_total_gap": 0.000189,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0020801223",
+      "PLAYER_ID": 201596,
+      "floor": 33.8,
+      "box": 22.0
+    },
+    {
+      "game_id": "0020801223",
+      "PLAYER_ID": 1548,
+      "floor": 0.0,
+      "box": 9.0
+    },
+    {
+      "game_id": "0020800440",
+      "PLAYER_ID": 699,
+      "floor": 23.1,
+      "box": 18.0
+    },
+    {
+      "game_id": "0020800142",
+      "PLAYER_ID": 2216,
+      "floor": 42.1,
+      "box": 47.0
+    },
+    {
+      "game_id": "0020800440",
+      "PLAYER_ID": 2203,
+      "floor": 35.3,
+      "box": 40.0
+    }
+  ],
+  "turnovers": 33045,
+  "box_turnovers": 33045,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 14546,
+  "games_not_split": 0,
+  "subs": 46110,
+  "subs_unmatched": 0,
+  "short_lineups": 22,
+  "short_after_carry": 2,
+  "long_lineups": 1,
+  "seconds": 171.1,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2008-09/regular/nba_pbp_possessions.parquet"
+}

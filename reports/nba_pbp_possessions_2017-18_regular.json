@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:28:17.659819+00:00",
+  "season": "2017-18",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 239846,
+  "possessions_per_48": 96.9,
+  "players": 540,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 1.0,
+  "minutes_total_gap": 0.00032,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0021701227",
+      "PLAYER_ID": 1627772,
+      "floor": 1.5,
+      "box": 2.0
+    },
+    {
+      "game_id": "0021701230",
+      "PLAYER_ID": 1628935,
+      "floor": 34.5,
+      "box": 35.0
+    },
+    {
+      "game_id": "0021701059",
+      "PLAYER_ID": 202331,
+      "floor": 39.5,
+      "box": 40.0
+    },
+    {
+      "game_id": "0021701059",
+      "PLAYER_ID": 2546,
+      "floor": 34.5,
+      "box": 35.0
+    },
+    {
+      "game_id": "0021701227",
+      "PLAYER_ID": 1626177,
+      "floor": 1.5,
+      "box": 2.0
+    }
+  ],
+  "turnovers": 33638,
+  "box_turnovers": 33638,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 16515,
+  "games_not_split": 0,
+  "subs": 55353,
+  "subs_unmatched": 0,
+  "short_lineups": 16,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 281.5,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2017-18/regular/nba_pbp_possessions.parquet"
+}

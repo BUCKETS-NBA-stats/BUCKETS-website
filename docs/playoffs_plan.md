@@ -121,7 +121,7 @@ The padding amounts are the regular season's.
 
 NBA.com's playoff play types include some play-in games: the play-in-only teams of 2020-21
 (Charlotte, Golden State, Indiana and San Antonio), and Portland's and Zach Collins's bubble
-play-in game in 2019-20. The box score, passing and PBPStats are playoffs only. We drop play-type
+play-in game in 2019-20. The box score, passing and play-by-play are playoffs only. We drop play-type
 rows for teams and players with no playoff game. For a playoff team whose play types show more
 games than it played in the playoffs (Portland, 2019-20), each player keeps his playoff minutes ÷
 (playoff + play-in minutes) of his plays, points and shots (NBA.com play-in game log).

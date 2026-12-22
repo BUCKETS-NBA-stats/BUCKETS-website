@@ -102,10 +102,6 @@ try {
     & $VenvPython scripts/ingest/nba_playtypes.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-type ingest failed (exit code $LASTEXITCODE)." }
 
-    Write-Log "Running PBPStats ingest..."
-    & $VenvPython scripts/ingest/nba_pbpstats.py --season $Season --season-type $Type
-    if ($LASTEXITCODE -ne 0) { throw "PBPStats ingest failed (exit code $LASTEXITCODE)." }
-
     Write-Log "Running CTG league averages ingest..."
     & $VenvPython scripts/ingest/ctg_league_avgs.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "CTG league averages ingest failed (exit code $LASTEXITCODE)." }
@@ -124,6 +120,12 @@ try {
     Write-Log "Running play-by-play shots ingest..."
     & $VenvPython scripts/ingest/nba_pbp_shots.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { Write-Log "WARN: play-by-play shots ingest failed (exit code $LASTEXITCODE); using saved play-by-play." }
+
+    # Possessions and turnovers for every player, counted from the saved play-by-play (no downloads
+    # but the player game log). Fatal: staging needs them.
+    Write-Log "Running play-by-play possessions..."
+    & $VenvPython scripts/ingest/nba_pbp_possessions.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Play-by-play possessions failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Running shot quality (xFG) ingest..."
     & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type

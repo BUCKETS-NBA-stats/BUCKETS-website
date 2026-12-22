@@ -13,7 +13,7 @@ Every possession is judged against what it would otherwise have been worth. That
 - **Situation difficulty.** What would a typical team score in this kind of possession? For off-ball play types, putbacks and transition, we use the play type's league average. For on-ball plays (ISO, PNRBH, Post-Up, Misc and half-court playmaking), which are interchangeable ways of attacking a set defense, we use one league average across all on-ball plays.
 - **Opportunity cost.** If this player hadn't used the possession, what would his team have done with it instead? On-ball plays answer this with the on-ball volume part (Phase 5): a player who takes more on-ball plays than a random player pushes out his teammates' weakest options, and one who takes fewer leaves plays for the team's best remaining options. Off-ball play types, putbacks and transition answer it with the volume credit (Phases 1 and 4): plays beyond the volume expected for a player's position are partly his own doing, and his share of them is valued against the on-ball average (the on-ball play each one displaced) instead of the play type's average.
 
-All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own PBPStats split), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league. The on-ball volume part is centred so it also nets to zero. Padded passing is compared with the league's padded passing (padding adjustment, Phases 3 and 4), so it nets to zero too.
+All averages and turnover rates are per scoring or playmaking play: a player's bad-pass turnovers count as playmaking plays (his own split, from the play-by-play), the rest as scoring plays. Points and baselines are compared after the turnover penalty, so each category nets to zero across the league. The on-ball volume part is centred so it also nets to zero. Padded passing is compared with the league's padded passing (padding adjustment, Phases 3 and 4), so it nets to zero too.
 
 ---
 
@@ -140,14 +140,16 @@ These depend on the data and are computed at specific points in the pipeline. Li
 **Key columns:** Player, Team, GP, Min
 **Provides:** Team, Games, Minutes
 
-### General PBP
-**Source:** PBPStats
-**Key columns:** Player, OffPoss
+### Possessions and turnovers (play-by-play)
+**Source:** NBA.com play-by-play saved by `scripts/ingest/nba_pbp_shots.py`, split into possessions by `scripts/ingest/nba_pbp_possessions.py` (staged with the prefix `pbp__`)
+**Key columns:** PLAYER_ID, OffPoss
 **Provides:** Possessions
 
-### Turnovers PBP
-**Source:** PBPStats
-**Key columns:** Player, Turnovers, LiveBallTurnovers, DeadBallTurnovers, BadPassTurnovers, BadPassOutOfBoundsTurnovers
+We follow who is on the floor through each game's substitutions, and end a possession on a made shot (not an and-one), the last free throw of a trip made (technical, flagrant, away-from-play, clear-path and take free throws left out), a defensive rebound, a turnover, or the end of a period when the team had done something with the ball, had a miss waiting for a rebound, or had held it for 12 seconds or more. Each player on the floor for his team's possession gets one. A possession that ends on free throws goes to the five on the floor when the foul was called. Each run checks every player's minutes on the floor in each game against the box score (99.9% within a minute in recent seasons).
+
+### Turnovers (play-by-play)
+**Source:** the same play-by-play
+**Key columns:** PLAYER_ID, Turnovers, BadPassTurnovers, BadPassOutOfBoundsTurnovers. Bad passes: the live feed's "bad pass" turnovers and out-of-bounds turnovers described as a bad pass; before 2019-20, "Bad Pass", "Out of Bounds - Bad Pass Turnover", and "Lost Ball" turnovers with a steal at the same moment
 **Computed column:** ScoringShareOfTOV = `(Turnovers - BadPassTurnovers - BadPassOutOfBoundsTurnovers) / Turnovers`
 **Provides:** Playmaking TOVs for Passing (BadPass + BadPassOOB); ScoringShareOfTOV ratio for playtype scoring
 
@@ -180,7 +182,7 @@ Checked against Basketball-Reference's zone shares for players with 300+ FGA, 20
 **Key columns:** Player, Years experience
 
 ### Passing raw data
-**Source:** PBPStats
+**Source:** stats.nba.com (tracking)
 **Key columns:** Player, GP, AST, Secondary AST, Potential AST, AST PTS Created, AST Adj
 
 **Bad potential-assist games (ingest).** NBA.com later revised one game's potential assists to impossible values: BOS–MIA on April 1, 2026 (Scheierman 517 on 4 assists, Brown 281, Adebayo 261; passes made are inflated too, but we don't use them). The values NBA.com first published are in `config/potential_ast_corrections.csv`, recovered by differencing the daily staging snapshots in git from before and after the game. `run_ingest.py` fetches each listed game and, where it still shows the bad value, swaps the original back into the season total. No other season has a player above 1.8× the league's potential assists per assist.
@@ -205,7 +207,7 @@ Checked against Basketball-Reference's zone shares for players with 300+ FGA, 20
 3. **The grid.** For each team, the rows are its players and the columns the 11 play types; the cells are the plays NBA.com doesn't list.
    - Column totals: the team's play-type total minus the rows listed or kept.
    - Row totals: his box score with the team minus his listed or kept rows. Plays aren't in the box score, so his plays are FGA + 0.44 × FTA + TOV. Free throws in no play type (FILL_FT_OUTSIDE) come off his points and free throws first.
-   - Each cell starts at his expected plays: rate × his possessions with the team (his PBPStats possessions split by minutes). Rate = (his plays + K × position rate) / (his possessions + K), from his earlier seasons' filled tables and, for a traded player, this season's rows for his other teams. Earlier seasons used (FILL_HISTORY_SEASONS): last season only for ISO, PnR Ball Handler, Roll/Pop, Post-Up, Handoff and Off-Screen; the last three (weights 1, 0.7 and 0.5) for Spot-Up, Cut, Putbacks, Misc and Transition, where three seasons predict better than one by more than 0.3%. Position rate = the FILL_POSITION_COEFS cubic at his position index × the season's league rate (EXP_VOLUME_COEFS for the off-ball play types, putbacks and transition; the on-ball play types fitted the same way). K = FILL_PADDING_POSS, chosen the way PADDING_VOLUME was: predict each player's rate from earlier seasons, RMSE across players with 600+ possessions in both seasons (each counted once), and the least K within 0.3% of the best (`scripts/analysis/fill_expected_rates.py`, `docs/fill_padding_results.md`). A player with no earlier seasons gets the position rate.
+   - Each cell starts at his expected plays: rate × his possessions with the team (his play-by-play possessions split by minutes). Rate = (his plays + K × position rate) / (his possessions + K), from his earlier seasons' filled tables and, for a traded player, this season's rows for his other teams. Earlier seasons used (FILL_HISTORY_SEASONS): last season only for ISO, PnR Ball Handler, Roll/Pop, Post-Up, Handoff and Off-Screen; the last three (weights 1, 0.7 and 0.5) for Spot-Up, Cut, Putbacks, Misc and Transition, where three seasons predict better than one by more than 0.3%. Position rate = the FILL_POSITION_COEFS cubic at his position index × the season's league rate (EXP_VOLUME_COEFS for the off-ball play types, putbacks and transition; the on-ball play types fitted the same way). K = FILL_PADDING_POSS, chosen the way PADDING_VOLUME was: predict each player's rate from earlier seasons, RMSE across players with 600+ possessions in both seasons (each counted once), and the least K within 0.3% of the best (`scripts/analysis/fill_expected_rates.py`, `docs/fill_padding_results.md`). A player with no earlier seasons gets the position rate.
    - Minimums from the play-by-play (`nba_pbp_shots.parquet`), in attempts, turned into plays at the team's unlisted attempts per play and never above his attempts: Putbacks ≥ his tip and putback shots; Transition ≥ his shots tagged fast break (2019-20 on) or running (2015-16 on) that aren't putbacks; Cut + Off-Screen + Roll/Pop ≥ his cutting shots (2015-16 on).
    - The cells are scaled to the row and column totals in turn until both match. A cell stays at 10 plays or under (NBA.com lists every player with 10 or more). When the totals can't be met that way, the rest goes to the cells expected furthest above 10 (by expected plays, if none in his row is).
    - FGA, FGM, 3PM, points and turnovers are each their own grid, starting from the filled plays × the team's unlisted rate per play in that play type. In a filled cell, attempts stay at or below plays, points at or below 3 per play, turnovers at or below plays, makes at or below attempts and 3PM at or below makes.
@@ -234,14 +236,14 @@ Outputs: `staging/{season}__{type}__playtypes.parquet`, one row per player × te
 | Scoring TOVs | His half-court non-pass turnovers spread over his play types (below) | Scoring-attributed turnovers |
 | Scoring Plays | `Poss - TOV Total + Scoring TOVs` | Scoring possessions incl. scoring turnovers |
 
-**Scoring TOVs by play type.** NBA.com files a play by how the possession started for him, not by what he did with the ball, so its play-type turnovers include bad passes: a bad pass after catching a handoff is a handoff turnover. PBPStats tells us how many of his turnovers were bad passes, but not in which play types. Every bad pass counts as passing (On-ball in the half court), so the Scoring TOVs of the 10 half-court play types must add up to his half-court non-pass turnovers:
+**Scoring TOVs by play type.** NBA.com files a play by how the possession started for him, not by what he did with the ball, so its play-type turnovers include bad passes: a bad pass after catching a handoff is a handoff turnover. The play-by-play tells us how many of his turnovers were bad passes, but not in which play types. Every bad pass counts as passing (On-ball in the half court), so the Scoring TOVs of the 10 half-court play types must add up to his half-court non-pass turnovers:
 
 ```
 total           = ScoringShareOfTOV * SUM(TOV Total over the 10 play types)
 Scoring TOVs[t] = total * NONPASS_TOV_SHARE[t] * TOV Total[t] / SUM(NONPASS_TOV_SHARE * TOV Total)
 ```
 
-- NONPASS_TOV_SHARE (config.py) is the share of each play type's turnovers that are not bad passes. We fitted it on 2013-14 to 2025-26 player-seasons with 40+ turnovers: for each player, his play-type turnovers times these shares should add up as closely as possible to his non-pass turnovers from PBPStats (scaled to his play-type turnovers, since NBA.com's play types hold about 97% of all turnovers). Shares are kept between 0 and 1 (`scripts/analysis/fit_tov_nonpass_share.py`, results in `docs/tov_nonpass_share_results.md`).
+- NONPASS_TOV_SHARE (config.py) is the share of each play type's turnovers that are not bad passes. We fitted it on 2013-14 to 2025-26 player-seasons with 40+ turnovers: for each player, his play-type turnovers times these shares should add up as closely as possible to his non-pass turnovers (scaled to his play-type turnovers, since NBA.com's play types hold about 97% of all turnovers). Shares are kept between 0 and 1 (`scripts/analysis/fit_tov_nonpass_share.py`, results in `docs/tov_nonpass_share_results.md`).
 
 | ISO | PNRBH | Post-Up | Misc | Roll and Pop | Handoff | Spot-Up | Off-Screen | Cut | Putbacks |
 |---|---|---|---|---|---|---|---|---|---|
@@ -504,7 +506,7 @@ volume_part_total  = volume_part_per_75 * Possessions / 75
 
 `c` is the same amount per 75 possessions for every player, set each season so the volume part nets to zero across the league. The curve rises, so each extra play earns less credit than each missing play costs, and without `c` the total would be negative even though extra and missing plays balance (about +0.06 to +0.09 per 75).
 
-**Who gets one:** every player with possessions who appears in at least one category. His on-ball plays include play types NBA.com doesn't list for him, filled in staging. Players without pbpstats possessions get no volume part.
+**Who gets one:** every player with possessions who appears in at least one category. His on-ball plays include play types NBA.com doesn't list for him, filled in staging. Players without play-by-play possessions get no volume part.
 
 **Split:** between on-ball scoring and on-ball playmaking by his share of on-ball plays (scoring plays ÷ on-ball plays; the league share when he has none).
 

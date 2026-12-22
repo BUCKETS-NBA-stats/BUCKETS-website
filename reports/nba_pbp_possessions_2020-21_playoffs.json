@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:26:10.807143+00:00",
+  "season": "2020-21",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 85,
+  "games_saved": 85,
+  "games_split": 85,
+  "possessions": 16359,
+  "possessions_per_48": 95.74,
+  "players": 239,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 1.0,
+  "minutes_total_gap": 0.000195,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0042000134",
+      "PLAYER_ID": 1628995,
+      "floor": 3.5,
+      "box": 4.0
+    },
+    {
+      "game_id": "0042000102",
+      "PLAYER_ID": 1629003,
+      "floor": 13.5,
+      "box": 14.0
+    },
+    {
+      "game_id": "0042000314",
+      "PLAYER_ID": 101108,
+      "floor": 37.5,
+      "box": 38.0
+    },
+    {
+      "game_id": "0042000135",
+      "PLAYER_ID": 1629631,
+      "floor": 34.5,
+      "box": 35.0
+    },
+    {
+      "game_id": "0042000143",
+      "PLAYER_ID": 1629001,
+      "floor": 12.5,
+      "box": 13.0
+    }
+  ],
+  "turnovers": 1952,
+  "box_turnovers": 1952,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 914,
+  "games_not_split": 0,
+  "subs": 9492,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 22.6,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2020-21/playoffs/nba_pbp_possessions.parquet"
+}

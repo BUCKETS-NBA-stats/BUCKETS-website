@@ -98,7 +98,7 @@ def _run_pipeline(season: str):
     with open(pct_ast_path, encoding="utf-8") as f:
         bs.passing_config(cfg, season, json.load(f)["values"]["PCT_AST_PTS_IN_PA"], df)
 
-    # Suppress [WARN] from ScoringShareOfTOV — expected for ~69 players without PBPStats
+    # Suppress [WARN] from ScoringShareOfTOV — expected for players without play-by-play counts
     import io as _io
     _null = _io.StringIO()
     _orig_stdout = sys.stdout

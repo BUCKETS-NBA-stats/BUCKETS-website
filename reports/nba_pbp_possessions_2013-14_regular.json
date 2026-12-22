@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:24:34.723273+00:00",
+  "season": "2013-14",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 232953,
+  "possessions_per_48": 93.91,
+  "players": 482,
+  "minutes_within_tolerance_rate": 0.9998,
+  "minutes_within_1_rate": 0.9998,
+  "minutes_total_gap": 0.000245,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0021300103",
+      "PLAYER_ID": 201956,
+      "floor": 31.2,
+      "box": 26.0
+    },
+    {
+      "game_id": "0021300103",
+      "PLAYER_ID": 203093,
+      "floor": 27.1,
+      "box": 32.0
+    },
+    {
+      "game_id": "0021300077",
+      "PLAYER_ID": 1891,
+      "floor": 25.9,
+      "box": 21.0
+    },
+    {
+      "game_id": "0021300077",
+      "PLAYER_ID": 201572,
+      "floor": 32.2,
+      "box": 37.0
+    },
+    {
+      "game_id": "0021301004",
+      "PLAYER_ID": 200779,
+      "floor": 19.5,
+      "box": 20.0
+    }
+  ],
+  "turnovers": 34566,
+  "box_turnovers": 34566,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 15941,
+  "games_not_split": 0,
+  "subs": 50214,
+  "subs_unmatched": 0,
+  "short_lineups": 20,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 278.4,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2013-14/regular/nba_pbp_possessions.parquet"
+}

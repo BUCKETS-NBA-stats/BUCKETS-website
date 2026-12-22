@@ -11,15 +11,14 @@ BUCKETS is a custom NBA stats website hosted on GitHub Pages. The goal is to ful
 - **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
-NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play shots, shot chart before 2019-20,
+NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play (shots, possessions, turnovers), shot chart before 2019-20,
   shot quality (xFG) from 2025-26, playoff opponents)
-PBPStats API (scoring + turnovers totals)
 Cleaning the Glass (league averages, scraped)
 Basketball-Reference (positions)
 ↓
 scripts/ingest/*.py → assets/data/raw/{season}/{type}/ (not committed)
 ↓
-scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (591 cols)
+scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (354 cols)
 ↓
 scripts/qa/validate_stage_season.py (QA gate)
 ↓
@@ -56,12 +55,12 @@ tests/test_end_to_end.py (gate) → commit + push → GitHub Pages serves the we
 All data sources automated:
 - **NBA.com traditional + passing** (existed before Phase 2): `scripts/ingest/run_ingest.py`
 - **NBA.com play types ×11** (ISO, PnR BH, Roll/Pop, Post-Up, Spot-Up, Handoff, Cut, Off-Screen, Putbacks, Misc, Transition): `scripts/ingest/nba_playtypes.py`
-- **PBPStats** (scoring + turnovers, single API call): `scripts/ingest/nba_pbpstats.py`
+- **Possessions and turnovers by type** (counted from NBA.com's play-by-play): `scripts/ingest/nba_pbp_possessions.py`
 - **Cleaning the Glass** (4 league averages, HTML scrape with session auth): `scripts/ingest/ctg_league_avgs.py`
 - **bball-index**: SKIPPED — planned changes will eliminate this dependency
 
 Later additions: tracking shots, play-by-play shots, shot chart, shot quality (xFG), Basketball-Reference positions and playoff opponents.
-Staging parquet: 591 columns covering all raw source data.
+Staging parquet: 354 columns covering all raw source data.
 
 ### Phase 3 — Port calculations from Sheets to code ✅ COMPLETE
 - All calculated columns ported: PC, rPC, rORTG, cUSG%, on-ball/off-ball/transition splits, scoring/playmaking decomposition
@@ -89,10 +88,10 @@ Staging parquet: 591 columns covering all raw source data.
 |--------|---------|
 | scripts/ingest/run_ingest.py | NBA.com traditional + passing totals |
 | scripts/ingest/nba_playtypes.py | NBA.com play types (11 categories) |
-| scripts/ingest/nba_pbpstats.py | PBPStats scoring + turnovers |
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
 | scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister; and-ones after each passer's assists and the league's points per free-throw trip. Checks every game's shots and makes against the box score |
+| scripts/ingest/nba_pbp_possessions.py | Splits the saved play-by-play into possessions with the five players on the floor for each team: each player's offensive possessions, turnovers and bad passes, and one row per possession (nba_pbp_possession_log.parquet). Checks every player's minutes on the floor in each game against the box score |
 | scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |
@@ -119,9 +118,7 @@ Staging parquet: 591 columns covering all raw source data.
 | tests/test_end_to_end.py | Test suite: nightly gate (default) or `--method` before a calculation change; writes logs/test_report.txt and logs/test_failures.txt |
 
 ## Name Resolution
-- NBA.com data joins on PLAYER_ID (numeric)
-- PBPStats data joins via name → player_aliases.csv (source="pbp") → player_key → PLAYER_ID
-- Unmatched names are logged to reports/carry_forward_report.json
+- Every source joins on NBA.com's PLAYER_ID (numeric); Basketball-Reference positions and the Synergy archive match names to it through player_aliases.csv
 - To fix: update Name Fixer CSV in mappings/name_fixer_inputs/, run build_player_aliases.py
 
 ## Environment

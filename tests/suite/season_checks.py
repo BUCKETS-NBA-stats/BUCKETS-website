@@ -102,7 +102,7 @@ def shape(s, df):
         b = (v.isna() | (v <= 0)) & ~df["Player"].isin(KNOWN_NO_MINUTES.get(s.key, set()))
         lines += [f"{p}: {col} {df.at[i, col]!r}" for i, p in df.loc[b, "Player"].items()]
     v = num(df, "Possessions")
-    b = (df["Possessions"] != "") & (v.isna() | (v <= 0))   # blank: no PBPStats data
+    b = (df["Possessions"] != "") & (v.isna() | (v <= 0))   # blank: no play-by-play possessions
     lines += [f"{p}: Possessions {df.at[i, 'Possessions']!r}" for i, p in df.loc[b, "Player"].items()]
     check(P, f"{s.key}: Games and Minutes above 0; Possessions above 0 or blank", not lines, lines)
     lines = []

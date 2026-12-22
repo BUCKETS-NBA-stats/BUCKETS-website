@@ -160,20 +160,19 @@ def compute_scoring_share_of_tov(df: pd.DataFrame) -> pd.DataFrame:
 
     Edge cases:
         Turnovers == 0 → 0.0  (no turnovers means no scoring turnovers)
-        Player not in PBPStats (NaN) → 0.0  (warned, then defaulted)
+        Player with no play-by-play possessions (NaN) → 0.0  (warned, then defaulted)
     """
     df = df.copy()
 
     tov      = df["pbp__Turnovers"]
-    # Fill NaN with 0 for granular sub-columns: PBPStats omits the column when
-    # the count is zero rather than returning 0, so NaN means 0 here.
+    # Bad passes: NaN means none
     bad_pass = df["pbp__BadPassTurnovers"].fillna(0.0)
     bad_oob  = df["pbp__BadPassOutOfBoundsTurnovers"].fillna(0.0)
 
-    # Warn only for players fully absent from PBPStats (tov itself is null).
+    # Warn only for players with no play-by-play counts (tov itself is null).
     n_missing = int(tov.isna().sum())
     if n_missing > 0:
-        print(f"[WARN] ScoringShareOfTOV: {n_missing} players missing PBPStats data — defaulting to 0.0")
+        print(f"[WARN] ScoringShareOfTOV: {n_missing} players missing play-by-play turnovers — defaulting to 0.0")
 
     ratio = (tov - bad_pass - bad_oob) / tov
     df["ScoringShareOfTOV"] = ratio.where(tov > 0, 0.0).fillna(0.0)
@@ -187,7 +186,7 @@ def split_hc_scoring_tovs(df: pd.DataFrame) -> pd.DataFrame:
 
     NBA.com files a play by how the possession started for him, so its play-type turnovers
     include bad passes (a bad pass after catching a handoff is a handoff turnover). We know his
-    bad passes in total (PBPStats), not by play type.
+    bad passes in total (play-by-play), not by play type.
 
         T[t]  = his turnovers in each of the 10 half-court play types (staging, nba_pt_*__TOV)
         total = ScoringShareOfTOV * SUM(T)                his half-court non-pass turnovers
@@ -680,7 +679,7 @@ def phase3a_passing(
     )
 
     # Clip tr_playmaking_tovs so it never exceeds total (data source mismatch can
-    # cause NBA.com transition TOVs > PBPStats bad-pass TOVs for a small number
+    # cause NBA.com transition TOVs > play-by-play bad-pass TOVs for a small number
     # of low-volume players).
     base["tr_playmaking_tovs"] = base["tr_playmaking_tovs"].clip(
         upper=base["playmaking_tovs"]
@@ -1479,7 +1478,7 @@ def context_detail_columns(base: pd.DataFrame, df_stg: pd.DataFrame, pt1b: dict[
     Assists:   his NBA.com assists, split between half court (On-ball) and Transition in proportion
                to his estimated half-court and transition playmaking plays (Phase 3b).
     Turnovers: scoring turnovers in each play type (Phase 1a); On-ball adds his half-court bad-pass
-               turnovers (PBPStats); Transition is NBA.com's transition turnovers (passes included).
+               turnovers (play-by-play); Transition is NBA.com's transition turnovers (passes included).
     eFG%:      (FGM + 0.5 * 3PM) / FGA over the context's play types (3PM from staging).
     TS%:       PTS / (2 * (FGA + 0.44 * FTA)) over the context's play types. Free throws made in a play
                type are its points less 2 x FGM less 3PM; attempts are those over his season FT%

@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:20:34.111242+00:00",
+  "season": "2014-15",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 81,
+  "games_saved": 81,
+  "games_split": 81,
+  "possessions": 15454,
+  "possessions_per_48": 94.33,
+  "players": 208,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 1.0,
+  "minutes_total_gap": 0.000305,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0041400103",
+      "PLAYER_ID": 200794,
+      "floor": 34.5,
+      "box": 35.0
+    },
+    {
+      "game_id": "0041400215",
+      "PLAYER_ID": 201565,
+      "floor": 42.5,
+      "box": 43.0
+    },
+    {
+      "game_id": "0041400221",
+      "PLAYER_ID": 201585,
+      "floor": 5.5,
+      "box": 6.0
+    },
+    {
+      "game_id": "0041400212",
+      "PLAYER_ID": 202684,
+      "floor": 34.5,
+      "box": 35.0
+    },
+    {
+      "game_id": "0041400175",
+      "PLAYER_ID": 203468,
+      "floor": 38.5,
+      "box": 39.0
+    }
+  ],
+  "turnovers": 2071,
+  "box_turnovers": 2071,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 1044,
+  "games_not_split": 0,
+  "subs": 3737,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 19.4,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2014-15/playoffs/nba_pbp_possessions.parquet"
+}

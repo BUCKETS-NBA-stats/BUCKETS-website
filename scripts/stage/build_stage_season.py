@@ -21,9 +21,9 @@ from scripts.stage import early_passing                         # noqa: E402
 from scripts.stage import passer_dribble                        # noqa: E402
 from scripts.stage import shot_distances                        # noqa: E402
 
-ALIASES_PATH = os.path.join("mappings", "player_aliases.csv")
-
 PLAY_TYPE_PREFIX_MAP = fp.API_TO_SLUG
+# each player's possessions and turnovers, counted from the play-by-play (merged as pbp__*)
+PBP_COLS = ["OffPoss", "DefPoss", "Turnovers", "BadPassTurnovers", "BadPassOutOfBoundsTurnovers", "Minutes"]
 
 
 def utc_now_iso() -> str:
@@ -60,71 +60,6 @@ def _make_player_key(s: str) -> str:
                       ("Ø", "O"), ("ø", "o"), ("ß", "ss")]:
         s = s.replace(bad, good)
     return re.sub(r"[^a-z0-9]+", "", s.lower())
-
-
-def load_pbp_alias_lookup(aliases_path: str) -> dict[str, str]:
-    """Returns {source_key: player_key} for source='pbp' rows in player_aliases.csv.
-    source_key is the pre-normalized PBP name; player_key is the canonical player key."""
-    aliases = pd.read_csv(aliases_path)
-    pbp = aliases[aliases["source"] == "pbp"]
-    return dict(zip(pbp["source_key"].astype(str), pbp["player_key"].astype(str)))
-
-
-def resolve_pbp_names(
-    df_pbp: pd.DataFrame,
-    staging_df: pd.DataFrame,
-    pbp_lookup: dict[str, str],
-) -> tuple[pd.DataFrame, list[str]]:
-    """
-    Add PLAYER_ID to a PBPStats DataFrame.
-
-    Primary path: use EntityId directly (PBPStats EntityId == NBA.com PLAYER_ID).
-    Fallback: name-based resolution via player_aliases.csv for any row with null EntityId.
-    Returns (df_with_player_id, list_of_unmatched_names).
-    """
-    df_pbp = df_pbp.copy()
-
-    if "EntityId" in df_pbp.columns:
-        # EntityId is the NBA.com PLAYER_ID — use it directly, casting to Int64 to match trad data
-        df_pbp["PLAYER_ID"] = pd.to_numeric(df_pbp["EntityId"], errors="coerce").astype("Int64")
-        needs_name_resolve = df_pbp["PLAYER_ID"].isna()
-    else:
-        df_pbp["PLAYER_ID"] = pd.NA
-        needs_name_resolve = pd.Series([True] * len(df_pbp), index=df_pbp.index)
-
-    # Name-based fallback for any rows that still lack a PLAYER_ID
-    if needs_name_resolve.any():
-        df_fallback = df_pbp[needs_name_resolve].copy()
-        df_fallback["_pbp_key"] = df_fallback["Name"].apply(
-            lambda n: _make_player_key(str(n)) if pd.notna(n) else ""
-        )
-        df_fallback["_player_key"] = df_fallback["_pbp_key"].map(pbp_lookup)
-        df_fallback["_player_key"] = df_fallback["_player_key"].fillna(df_fallback["_pbp_key"])
-
-        staging_df = staging_df.copy()
-        staging_df["_player_key"] = staging_df["Player"].apply(
-            lambda n: _make_player_key(str(n)) if pd.notna(n) else ""
-        )
-        key_to_pid = (
-            staging_df.dropna(subset=["PLAYER_ID"])
-            .set_index("_player_key")["PLAYER_ID"]
-            .to_dict()
-        )
-        df_fallback["PLAYER_ID"] = df_fallback["_player_key"].map(key_to_pid)
-        df_fallback = df_fallback.drop(columns=["_pbp_key", "_player_key"])
-        df_pbp.loc[needs_name_resolve, "PLAYER_ID"] = df_fallback["PLAYER_ID"]
-
-    unmatched = (
-        df_pbp[df_pbp["PLAYER_ID"].isna()]["Name"]
-        .dropna()
-        .unique()
-        .tolist()
-    )
-    if unmatched:
-        safe = [n.encode("ascii", errors="replace").decode("ascii") for n in unmatched[:10]]
-        print(f"[WARN] PBPStats: {len(unmatched)} names could not be resolved to a PLAYER_ID: {safe}")
-
-    return df_pbp, [str(n) for n in unmatched]
 
 
 def load_prev_staging(season: str, season_type_slug: str) -> pd.DataFrame | None:
@@ -310,7 +245,7 @@ def main() -> None:
     path_trad = os.path.join(raw_dir, "nba_traditional_totals.parquet")
     path_pass = os.path.join(raw_dir, "nba_passing_totals.parquet")
     path_pt   = os.path.join(raw_dir, "nba_playtypes.parquet")
-    path_pbp  = os.path.join(raw_dir, "nba_pbpstats.parquet")
+    path_pbp  = os.path.join(raw_dir, "nba_pbp_possessions.parquet")
     path_ctg  = os.path.join(raw_dir, "ctg_league_averages.json")
 
     if not os.path.exists(path_trad):
@@ -321,7 +256,7 @@ def main() -> None:
     if not early and not os.path.exists(path_pt):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pt}. Run playtypes ingest first.")
     if not os.path.exists(path_pbp):
-        raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pbp}. Run pbpstats ingest first.")
+        raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pbp}. Run nba_pbp_possessions.py first.")
     if not os.path.exists(path_ctg):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_ctg}. Run ctg_league_avgs ingest first.")
 
@@ -350,8 +285,8 @@ def main() -> None:
         )
     if "PLAY_TYPE" not in df_pt.columns:
         raise RuntimeError("Play-type file missing PLAY_TYPE column; was it assembled correctly?")
-    if "Name" not in df_pbp.columns:
-        raise RuntimeError("PBPStats file missing Name column; cannot perform name matching.")
+    if key not in df_pbp.columns:
+        raise RuntimeError("Play-by-play possessions file missing PLAYER_ID; rerun nba_pbp_possessions.py.")
 
     keep_cols = {key}
 
@@ -415,17 +350,17 @@ def main() -> None:
     name_col = "nba_trad__PLAYER_NAME"
     df.insert(2, "Player", df[name_col] if name_col in df.columns else "")
 
-    # ---- PBPStats name resolution + merge ----
-    # Must happen after Player column is set (used for player_key → PLAYER_ID lookup)
-    pbp_lookup = load_pbp_alias_lookup(ALIASES_PATH)
-    df_pbp, unmatched_pbp = resolve_pbp_names(df_pbp, df, pbp_lookup)
-    # Drop PBP rows that couldn't be resolved to a PLAYER_ID — they can't be joined
-    df_pbp = df_pbp[df_pbp[key].notna()].copy()
+    # ---- Possessions and turnovers from the play-by-play (scripts/ingest/nba_pbp_possessions.py) ----
+    df_pbp = df_pbp[[key] + PBP_COLS].copy()
+    # a player never on the floor for one of his team's possessions (seconds at the end of a game) has
+    # no basis for per-possession numbers: blank, like a player with no play-by-play
+    df_pbp["OffPoss"] = df_pbp["OffPoss"].where(df_pbp["OffPoss"] > 0)
+    df_pbp[key] = df_pbp[key].astype(df[key].dtype)
     df_pbp_p = prefix_except(df_pbp, "pbp__", keep_cols)
     df = df.merge(df_pbp_p, on=key, how="outer")
 
     # ---- Play types: every player x play type filled so they add up to his box score ----
-    # (scripts/stage/fill_playtypes.py; needs his possessions from PBPStats)
+    # (scripts/stage/fill_playtypes.py; needs his possessions from the play-by-play)
     off_poss = df_pbp.drop_duplicates(key).set_index(key)["OffPoss"]
     off_poss.index = off_poss.index.astype("int64")
     positions = load_positions(path_pos) if os.path.exists(path_pos) else pd.Series(dtype=float)
@@ -579,7 +514,6 @@ def main() -> None:
         "staging_path": out_path.replace("\\", "/"),
         "sources": carry_reports,
         "impacted_players": impacted,
-        "pbp_unmatched_names": unmatched_pbp,
         "notes": "If a player is missing from a secondary table today, we carry forward their last available values from the previous staging snapshot.",
     }
     with open(os.path.join("reports", "carry_forward_report.json"), "w", encoding="utf-8") as f:
@@ -619,11 +553,9 @@ def main() -> None:
         )
     if pbp_report["missing_count"] > 0:
         print(
-            f"[INFO] PBPStats carry-forward: missing={pbp_report['missing_count']} "
+            f"[INFO] Play-by-play possessions carry-forward: missing={pbp_report['missing_count']} "
             f"carried_forward={pbp_report['carried_forward_count']}"
         )
-    if unmatched_pbp:
-        print(f"[INFO] PBPStats unmatched names ({len(unmatched_pbp)}): see carry_forward_report.json")
 
 
 if __name__ == "__main__":

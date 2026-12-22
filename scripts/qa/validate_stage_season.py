@@ -80,15 +80,15 @@ def main() -> None:
             f"This usually means the play-type endpoint returned unexpected data."
         )
 
-    # Ensure PBPStats merge occurred
+    # Ensure the play-by-play possessions merged
     pbp_cols = [c for c in df.columns if c.startswith("pbp__")]
     if not pbp_cols:
-        problems.append("No pbp__* columns found. PBPStats data did not merge into staging.")
+        problems.append("No pbp__* columns found. Play-by-play possessions did not merge into staging.")
     elif int(df[pbp_cols].isna().all(axis=1).sum()) > 0.9 * n:
         problems.append(
-            f"PBPStats columns exist but are missing for almost everyone "
+            f"Play-by-play possession columns exist but are missing for almost everyone "
             f"({int(df[pbp_cols].isna().all(axis=1).sum())}/{n}). "
-            f"This usually means the name join failed entirely."
+            f"Rerun scripts/ingest/nba_pbp_possessions.py."
         )
 
     # Player name sanity

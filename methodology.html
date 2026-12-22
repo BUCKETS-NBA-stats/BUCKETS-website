@@ -167,7 +167,7 @@
 <p><b>Method:</b></p>
 <p><b>Scoring</b> is straightforward to measure.</p>
 <ul><li>
-<b>Plays:</b> his shots, free-throw trips, and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (using PBPStats' split of his turnovers), because we count those as passing plays.
+<b>Plays:</b> his shots, free-throw trips, and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (the play-by-play records what kind of turnover each one was), because we count those as passing plays.
 </li><li>
 <b>Points:</b> every point he scored, free throws included.
 </li><li>
@@ -179,7 +179,7 @@
 <ul><li>
 <b>Passes followed by a shot or a shooting foul:</b> NBA.com's potential assists and free-throw assists.
 </li><li>
-<b>Bad passes:</b> from PBPStats.
+<b>Bad passes:</b> from the play-by-play.
 </li><li>
 <b>Passes the receiver immediately turned over.</b> We add the league average chance of this, based on the play context. We use league average to avoid crediting or punishing the passer for how good his teammate is at protecting the ball.
 </li></ul>
@@ -305,13 +305,11 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <ul><li>
 <b>Box score:</b> points, shots, free throws, assists, and turnovers.
 </li><li>
-<b>PBPStats:</b> turnovers split into bad passes and the rest, and possessions played.
-</li><li>
 <b>Synergy:</b> play types, from NBA.com and, back to 2005-06, an archive of Synergy's own files.
 </li><li>
 <b>Tracking data:</b> passing, and each player's jumpers split into catch-and-shoot and pull-up (from 2013-14).
 </li><li>
-<b>Play-by-play:</b> where each shot was taken, how it was described ("tip layup", "running dunk"), and who assisted on it.
+<b>Play-by-play:</b> where each shot was taken, how it was described ("tip layup", "running dunk"), who assisted on it, which turnovers were bad passes, and who was on the floor for each possession.
 </li><li>
 <b>Shot quality data:</b> the expected FG% on each shot (from 2025-26).
 </li></ul>
@@ -329,7 +327,7 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <ul><li>
 <b>Which plays his passes came from.</b> NBA.com doesn't split his passes between On ball, Connect, and Transition. Synergy reported this data publicly from 2009-10 to 2023-24, and we use those numbers where we can. For other seasons, we estimate some or all of the split from things like his play types, box score, and tracking data.
 </li><li>
-<b>Which plays his bad passes came from.</b> PBPStats tells us how many bad passes he threw, but not on which plays. NBA.com's data gives us the ones in transition. We estimate the split of the rest from his turnovers in each play type.
+<b>Which plays his bad passes came from.</b> The play-by-play tells us how many bad passes he threw, but not which play types they came from. NBA.com's data gives us the ones in transition. We estimate the split of the rest from his turnovers in each play type.
 </li><li>
 <b>Which assists came within one dribble.</b> NBA.com's potential assists only count shots within one dribble, but its assisted points count every assist. We estimate how many points to leave out from how the play-by-play describes his teammates' shots (a "pullup" or "step back" came after a dribble) and where they took them.
 </li></ul>

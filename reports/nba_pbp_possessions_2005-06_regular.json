@@ -1,0 +1,74 @@
+{
+  "generated_at_utc": "2026-12-22T14:19:37.990172+00:00",
+  "season": "2005-06",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 225414,
+  "possessions_per_48": 91.07,
+  "players": 458,
+  "minutes_within_tolerance_rate": 0.9998,
+  "minutes_within_1_rate": 0.9466,
+  "minutes_total_gap": 8.3e-05,
+  "games_box_minutes_off": [
+    "0020500347",
+    "0020500392",
+    "0020500414",
+    "0020500441",
+    "0020500522",
+    "0020500726",
+    "0020500748",
+    "0020500976",
+    "0020501089",
+    "0020501143",
+    "0020501177",
+    "0020501203"
+  ],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0020500102",
+      "PLAYER_ID": 1899,
+      "floor": 22.9,
+      "box": 35.0
+    },
+    {
+      "game_id": "0020500283",
+      "PLAYER_ID": 2738,
+      "floor": 30.1,
+      "box": 42.0
+    },
+    {
+      "game_id": "0020500291",
+      "PLAYER_ID": 1899,
+      "floor": 30.8,
+      "box": 36.0
+    },
+    {
+      "game_id": "0020500498",
+      "PLAYER_ID": 1761,
+      "floor": 27.5,
+      "box": 23.0
+    },
+    {
+      "game_id": "0020500498",
+      "PLAYER_ID": 2248,
+      "floor": 42.0,
+      "box": 46.0
+    }
+  ],
+  "turnovers": 33876,
+  "box_turnovers": 33876,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 14373,
+  "games_not_split": 0,
+  "subs": 48125,
+  "subs_unmatched": 0,
+  "short_lineups": 23,
+  "short_after_carry": 3,
+  "long_lineups": 0,
+  "seconds": 171.5,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2005-06/regular/nba_pbp_possessions.parquet"
+}

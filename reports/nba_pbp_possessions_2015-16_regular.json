@@ -1,0 +1,63 @@
+{
+  "generated_at_utc": "2026-12-22T14:25:23.708097+00:00",
+  "season": "2015-16",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 237115,
+  "possessions_per_48": 95.65,
+  "players": 476,
+  "minutes_within_tolerance_rate": 0.9998,
+  "minutes_within_1_rate": 0.9997,
+  "minutes_total_gap": 0.00026,
+  "games_box_minutes_off": [
+    "0021500916"
+  ],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0021500624",
+      "PLAYER_ID": 203093,
+      "floor": 0.0,
+      "box": 20.0
+    },
+    {
+      "game_id": "0021500624",
+      "PLAYER_ID": 203991,
+      "floor": 9.3,
+      "box": 17.0
+    },
+    {
+      "game_id": "0021500515",
+      "PLAYER_ID": 201609,
+      "floor": 33.6,
+      "box": 39.0
+    },
+    {
+      "game_id": "0021500624",
+      "PLAYER_ID": 1718,
+      "floor": 20.9,
+      "box": 26.0
+    },
+    {
+      "game_id": "0021500515",
+      "PLAYER_ID": 101123,
+      "floor": 20.8,
+      "box": 16.0
+    }
+  ],
+  "turnovers": 33936,
+  "box_turnovers": 33936,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 16798,
+  "games_not_split": 0,
+  "subs": 55030,
+  "subs_unmatched": 7,
+  "short_lineups": 20,
+  "short_after_carry": 0,
+  "long_lineups": 3,
+  "seconds": 291.9,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2015-16/regular/nba_pbp_possessions.parquet"
+}

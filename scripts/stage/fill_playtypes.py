@@ -261,7 +261,7 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
                     EFG_PCT, TOV_POSS_PCT, GP), one per player x team x play type.
         team_tot:   NBA.com team totals by TEAM_ID x PLAY_TYPE (same columns).
         team_games: player x team games, minutes and box score (nba_player_team_games.parquet).
-        off_poss:   offensive possessions by PLAYER_ID (PBPStats), season total.
+        off_poss:   offensive possessions by PLAYER_ID (play-by-play), season total.
         positions:  Basketball-Reference position index by PLAYER_ID.
         cfg:        FILL_POSITION_COEFS, FILL_RATIO_FLOOR, FILL_PADDING_POSS, FILL_HISTORY_SEASONS,
                     FILL_HISTORY_WEIGHTS, FILL_FT_OUTSIDE.
@@ -283,7 +283,7 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
     for s in ("FGA", "FGM", "FG3M", "TOV"):
         tg[f"box_{s}"] = tg[s]
 
-    # Possessions per stint: his season possessions split by minutes; without PBPStats, minutes x
+    # Possessions per stint: his season possessions split by minutes; without them, minutes x
     # the league's possessions per minute
     tg["off_poss_season"] = tg["PLAYER_ID"].map(off_poss)
     has = tg["off_poss_season"].notna()

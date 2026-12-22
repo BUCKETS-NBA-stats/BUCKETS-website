@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:29:50.305243+00:00",
+  "season": "2025-26",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 85,
+  "games_saved": 85,
+  "games_split": 85,
+  "possessions": 16351,
+  "possessions_per_48": 95.48,
+  "players": 230,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 1.0,
+  "minutes_total_gap": 2.4e-05,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0042500171",
+      "PLAYER_ID": 1629060,
+      "floor": 41.5,
+      "box": 42.0
+    },
+    {
+      "game_id": "0042500204",
+      "PLAYER_ID": 1641842,
+      "floor": 7.5,
+      "box": 8.0
+    },
+    {
+      "game_id": "0042500214",
+      "PLAYER_ID": 1642348,
+      "floor": 16.5,
+      "box": 17.0
+    },
+    {
+      "game_id": "0042500104",
+      "PLAYER_ID": 1629750,
+      "floor": 16.5,
+      "box": 17.0
+    },
+    {
+      "game_id": "0042500223",
+      "PLAYER_ID": 1629637,
+      "floor": 8.5,
+      "box": 9.0
+    }
+  ],
+  "turnovers": 2297,
+  "box_turnovers": 2297,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 1043,
+  "games_not_split": 0,
+  "subs": 11416,
+  "subs_unmatched": 0,
+  "short_lineups": 0,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 16.2,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2025-26/playoffs/nba_pbp_possessions.parquet"
+}

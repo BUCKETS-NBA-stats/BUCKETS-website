@@ -1,0 +1,63 @@
+{
+  "generated_at_utc": "2026-12-22T14:17:00.161994+00:00",
+  "season": "2005-06",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 89,
+  "games_saved": 89,
+  "games_split": 89,
+  "possessions": 16130,
+  "possessions_per_48": 89.7,
+  "players": 195,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 0.9393,
+  "minutes_total_gap": 0.0,
+  "games_box_minutes_off": [
+    "0040500113"
+  ],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0040500235",
+      "PLAYER_ID": 2209,
+      "floor": 36.5,
+      "box": 34.0
+    },
+    {
+      "game_id": "0040500235",
+      "PLAYER_ID": 208,
+      "floor": 50.0,
+      "box": 48.0
+    },
+    {
+      "game_id": "0040500312",
+      "PLAYER_ID": 1559,
+      "floor": 12.0,
+      "box": 14.0
+    },
+    {
+      "game_id": "0040500123",
+      "PLAYER_ID": 101122,
+      "floor": 21.0,
+      "box": 23.0
+    },
+    {
+      "game_id": "0040500173",
+      "PLAYER_ID": 2200,
+      "floor": 39.9,
+      "box": 38.0
+    }
+  ],
+  "turnovers": 2317,
+  "box_turnovers": 2317,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 934,
+  "games_not_split": 0,
+  "subs": 3633,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 13.6,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2005-06/playoffs/nba_pbp_possessions.parquet"
+}

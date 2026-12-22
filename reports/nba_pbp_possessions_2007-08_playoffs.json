@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:16:59.652450+00:00",
+  "season": "2007-08",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 86,
+  "games_saved": 86,
+  "games_split": 86,
+  "possessions": 15295,
+  "possessions_per_48": 88.59,
+  "players": 202,
+  "minutes_within_tolerance_rate": 0.9989,
+  "minutes_within_1_rate": 0.9989,
+  "minutes_total_gap": 0.000434,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0040700161",
+      "PLAYER_ID": 2571,
+      "floor": 35.6,
+      "box": 41.0
+    },
+    {
+      "game_id": "0040700161",
+      "PLAYER_ID": 406,
+      "floor": 25.3,
+      "box": 30.0
+    },
+    {
+      "game_id": "0040700171",
+      "PLAYER_ID": 1723,
+      "floor": 25.5,
+      "box": 26.0
+    },
+    {
+      "game_id": "0040700235",
+      "PLAYER_ID": 1938,
+      "floor": 37.5,
+      "box": 38.0
+    },
+    {
+      "game_id": "0040700174",
+      "PLAYER_ID": 2203,
+      "floor": 39.5,
+      "box": 40.0
+    }
+  ],
+  "turnovers": 2092,
+  "box_turnovers": 2092,
+  "turnovers_within_1_rate": 1.0,
+  "bad_pass_turnovers": 881,
+  "games_not_split": 0,
+  "subs": 3448,
+  "subs_unmatched": 0,
+  "short_lineups": 3,
+  "short_after_carry": 2,
+  "long_lineups": 0,
+  "seconds": 13.0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2007-08/playoffs/nba_pbp_possessions.parquet"
+}

@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-22T14:30:04.469871+00:00",
+  "season": "2021-22",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "possessions": 241923,
+  "possessions_per_48": 97.77,
+  "players": 605,
+  "minutes_within_tolerance_rate": 1.0,
+  "minutes_within_1_rate": 1.0,
+  "minutes_total_gap": 0.000207,
+  "games_box_minutes_off": [],
+  "largest_minute_gaps": [
+    {
+      "game_id": "0022101128",
+      "PLAYER_ID": 1630227,
+      "floor": 13.9,
+      "box": 15.0
+    },
+    {
+      "game_id": "0022100085",
+      "PLAYER_ID": 201152,
+      "floor": 15.9,
+      "box": 15.0
+    },
+    {
+      "game_id": "0022100124",
+      "PLAYER_ID": 201988,
+      "floor": 21.7,
+      "box": 21.0
+    },
+    {
+      "game_id": "0022101128",
+      "PLAYER_ID": 1630586,
+      "floor": 13.7,
+      "box": 13.0
+    },
+    {
+      "game_id": "0022100222",
+      "PLAYER_ID": 1626166,
+      "floor": 12.5,
+      "box": 13.0
+    }
+  ],
+  "turnovers": 32102,
+  "box_turnovers": 32117,
+  "turnovers_within_1_rate": 0.995,
+  "bad_pass_turnovers": 16201,
+  "games_not_split": 0,
+  "subs": 133010,
+  "subs_unmatched": 0,
+  "short_lineups": 8,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 249.4,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2021-22/regular/nba_pbp_possessions.parquet"
+}

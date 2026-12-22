@@ -22,7 +22,7 @@ The curve rises, so each extra play earns less than each missing play costs; we 
 per possession to every player so the volume part nets to zero across the league each season.
 
 Players covered: everyone with possessions who appears in at least one category. Players without
-pbpstats possessions get no volume part (no per-75 basis).
+play-by-play possessions get no volume part (no per-75 basis).
 """
 
 import numpy as np

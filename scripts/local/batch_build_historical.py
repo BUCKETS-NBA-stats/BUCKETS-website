@@ -31,11 +31,11 @@ SEASONS = [
 STEPS = [
     ("run_ingest",        ["scripts/ingest/run_ingest.py"]),
     ("nba_playtypes",     ["scripts/ingest/nba_playtypes.py"]),
-    ("nba_pbpstats",      ["scripts/ingest/nba_pbpstats.py"]),
     ("ctg_league_avgs",   ["scripts/ingest/ctg_league_avgs.py"]),
     ("nba_tracking_shots",["scripts/ingest/nba_tracking_shots.py"]),
     ("bbref_positions",   ["scripts/ingest/bbref_positions.py"]),
     ("nba_pbp_shots",     ["scripts/ingest/nba_pbp_shots.py"]),
+    ("nba_pbp_possessions", ["scripts/ingest/nba_pbp_possessions.py"]),
     ("nba_shot_chart",    ["scripts/ingest/nba_shot_chart.py"]),   # skips seasons from 2020-21 on
     ("nba_shot_quality",  ["scripts/ingest/nba_shot_quality.py"]),  # skips seasons before XFG_FIRST_SEASON
     ("build_stage",       ["scripts/stage/build_stage_season.py"]),

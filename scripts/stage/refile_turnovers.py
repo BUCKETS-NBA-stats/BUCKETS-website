@@ -7,7 +7,7 @@ there (play types add up to the box score); they're on the wrong plays. Each sea
 up to today's rates and the turnovers taken from where Synergy over-filed them, each player's own.
 
 Per season and season type:
-    level      the season's real turnovers that weren't bad passes (box score less PBPStats bad passes) per
+    level      the season's real turnovers that weren't bad passes (box score less play-by-play bad passes) per
                possession, over today's (REFILE_REFERENCE, NBA.com's play types), with the part its play mix
                explains taken out: mix = the season's play-type shares of possessions (Misc left out) at
                today's non-pass turnovers per possession of each type (NONPASS_TOV_SHARE; transition split
@@ -78,7 +78,7 @@ def _mix(P: dict, npr: dict) -> float:
 
 def refile(cells: pd.DataFrame, df: pd.DataFrame, season: str, slug: str) -> tuple[pd.DataFrame, dict]:
     """cells: the filled play-type table (PLAYER_ID, TEAM_ID, PLAY_TYPE, POSS, TOV, ...); df: the season's
-    staging columns so far (box score and PBPStats). Returns re-filed cells and a summary."""
+    staging columns so far (box score and play-by-play). Returns re-filed cells and a summary."""
     ref = reference(slug)
     g = cells.groupby("PLAY_TYPE")[["POSS", "TOV"]].sum()
     P, T = g["POSS"].to_dict(), g["TOV"].to_dict()
