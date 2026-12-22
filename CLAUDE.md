@@ -91,6 +91,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
 | scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister; and-ones after each passer's assists and the league's points per free-throw trip. Checks every game's shots and makes against the box score |
+| scripts/ingest/pbp_events.py | Reads one saved game's play-by-play the same way for both feeds and splits it into possessions with the five players on the floor (split_game); the one reader for every number we take from the play-by-play |
 | scripts/ingest/nba_pbp_possessions.py | Splits the saved play-by-play into possessions with the five players on the floor for each team: each player's offensive possessions, turnovers and bad passes, and one row per possession (nba_pbp_possession_log.parquet). Checks every player's minutes on the floor in each game against the box score |
 | scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
