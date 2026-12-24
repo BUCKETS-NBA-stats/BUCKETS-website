@@ -16,6 +16,8 @@ Game list: leaguegamelog (one request).
 Each game is cached under assets/data/raw/{season}/{season_type_slug}/shot_quality_games/{game_id}.csv,
 so a daily run only fetches new games. NBA.com has no xFG for a few games; a game whose shot log
 is still empty EMPTY_FINAL_DAYS after it was played is cached as empty and not requested again.
+A game played less than EMPTY_FINAL_DAYS ago whose shot log is empty or answers with a server
+error (5xx) isn't posted yet: it is skipped and requested again on the next run.
 
 Output:
     assets/data/raw/{season}/{season_type_slug}/nba_shot_quality.parquet
@@ -95,12 +97,17 @@ def with_retries(fn: Callable[[], T], label: str, attempts: int = 4) -> T:
     raise last_err
 
 
-def get_json(url: str, headers: dict, label: str) -> dict:
+def get_json(url: str, headers: dict, label: str, attempts: int = 4) -> dict:
     def _call() -> dict:
         r = requests.get(url, headers=headers, timeout=60)
         r.raise_for_status()
         return r.json()
-    return with_retries(_call, label)
+    return with_retries(_call, label, attempts)
+
+
+def is_server_error(e: Exception) -> bool:
+    resp = getattr(e, "response", None)
+    return isinstance(e, requests.HTTPError) and resp is not None and resp.status_code >= 500
 
 
 def fetch_game_list(season: str, season_type: str) -> pd.DataFrame:
@@ -112,9 +119,9 @@ def fetch_game_list(season: str, season_type: str) -> pd.DataFrame:
     return games.rename(columns={"GAME_ID": "game_id", "GAME_DATE": "game_date"}).reset_index(drop=True)
 
 
-def fetch_game(game_id: str) -> pd.DataFrame:
+def fetch_game(game_id: str, attempts: int = 4) -> pd.DataFrame:
     """Shot log joined to live play-by-play. Empty frame if NBA.com has no xFG for the game (yet)."""
-    sl = get_json(SHOT_LOG_URL.format(game_id=game_id), STATS_HEADERS, f"shot log {game_id}")
+    sl = get_json(SHOT_LOG_URL.format(game_id=game_id), STATS_HEADERS, f"shot log {game_id}", attempts)
     time.sleep(SLEEP)
     shots = sl.get("shots") or []
     if not shots:
@@ -180,9 +187,17 @@ def main() -> int:
         path = os.path.join(game_dir, f"{g.game_id}.csv")
         if os.path.exists(path):
             continue
-        df = fetch_game(g.game_id)
         age = (today - date.fromisoformat(str(g.game_date)[:10])).days
-        if df.empty and age < EMPTY_FINAL_DAYS:
+        recent = age < EMPTY_FINAL_DAYS
+        try:
+            df = fetch_game(g.game_id, attempts=2 if recent else 4)
+        except requests.HTTPError as e:
+            if not (recent and is_server_error(e)):
+                raise
+            pending += 1   # NBA.com answers with a server error until it posts a new game's xFG
+            print(f"[INFO] shot log {g.game_id} ({str(g.game_date)[:10]}) not posted yet; trying again on the next run")
+            continue
+        if df.empty and recent:
             pending += 1   # xFG may not be posted yet; try again on the next run
             continue
         tmp = path + ".tmp"
