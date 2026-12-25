@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-23T09:01:31.464952+00:00",
+  "generated_at_utc": "2026-12-25T16:12:33.224775+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "raw_dir": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular",
@@ -15,7 +15,7 @@
     {
       "id": "nba_tracking_shot_kinds",
       "path": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_tracking_shot_kinds.parquet",
-      "rows": 490,
+      "rows": 493,
       "cols": 13,
       "ok": true,
       "error": null
