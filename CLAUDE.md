@@ -86,7 +86,7 @@ Staging parquet: 354 columns covering all raw source data.
 ## Important Scripts
 | Script | Purpose |
 |--------|---------|
-| scripts/ingest/run_ingest.py | NBA.com traditional + passing totals |
+| scripts/ingest/run_ingest.py | NBA.com traditional + passing totals. Where NBA.com's player game logs disagree with its league game log for a game, corrects those players' season totals from the game's box score, each run (nothing saved) |
 | scripts/ingest/nba_playtypes.py | NBA.com play types (11 categories) |
 | scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |

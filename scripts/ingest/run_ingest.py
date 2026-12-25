@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from typing import Callable, TypeVar
 
 import pandas as pd
-from nba_api.stats.endpoints import leaguedashplayerstats, leaguedashptstats
+from nba_api.stats.endpoints import (boxscoretraditionalv3, leaguedashplayerstats, leaguedashptstats,
+                                     leaguegamelog, playergamelogs)
 
 # --- Make repo root importable so we can import scripts/ingest/nba_policy.py ---
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -65,6 +66,117 @@ def fetch_traditional_totals(season: str, season_type: str) -> pd.DataFrame:
 
     df = with_retries(_call, "NBA traditional totals", attempts=5)
     validate_player_totals_df(df, "nba_traditional_totals", min_rows=150)
+    return fix_wrong_game_logs(df, season, season_type)
+
+
+# Counting stats in the season totals that a wrong game can throw off
+GAME_STATS = ["FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "STL", "BLK",
+              "TOV", "PF", "PTS"]
+BOX_NAMES = {"FGM": "fieldGoalsMade", "FGA": "fieldGoalsAttempted", "FG3M": "threePointersMade",
+             "FG3A": "threePointersAttempted", "FTM": "freeThrowsMade", "FTA": "freeThrowsAttempted",
+             "OREB": "reboundsOffensive", "DREB": "reboundsDefensive", "REB": "reboundsTotal",
+             "AST": "assists", "STL": "steals", "BLK": "blocks", "TOV": "turnovers", "PF": "foulsPersonal",
+             "PTS": "points", "PLUS_MINUS": "plusMinusPoints"}
+
+
+def box_minutes(m) -> float:
+    """Box score minutes as NBA.com writes them ("38:60" is 38 minutes and 60 seconds)."""
+    if not isinstance(m, str) or ":" not in m:
+        return 0.0
+    mm, ss = m.split(":")
+    return int(mm) + float(ss) / 60
+
+
+def fix_wrong_game_logs(df: pd.DataFrame, season: str, season_type: str) -> pd.DataFrame:
+    """NBA.com's season totals add up its player game logs (playergamelogs). Now and then a game's
+    rows there stay wrong for days, short of what the player did (MIL-MIN on Dec 23, 2026: Bones
+    Hyland 9 FGA and 8 points against 14 and 16 in the game). The league game log (leaguegamelog)
+    and the game's box score have the game right, and add up to the final score.
+
+    Each run compares the two game logs game by game. For a game where they differ, we take the
+    players' numbers from the game's box score (checked against the league game log and the final
+    score) and correct their season totals by the difference. Nothing is saved: once NBA.com fixes
+    its game logs, the two agree, no game is corrected and the totals are NBA.com's own again."""
+    def _player_logs() -> pd.DataFrame:
+        return playergamelogs.PlayerGameLogs(season_nullable=season, season_type_nullable=season_type,
+                                             timeout=60).get_data_frames()[0]
+
+    def _league_log(level: str) -> Callable[[], pd.DataFrame]:
+        return lambda: leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
+                                                   player_or_team_abbreviation=level,
+                                                   timeout=60).get_data_frames()[0]
+
+    pgl = with_retries(_player_logs, "NBA player game logs", attempts=5)
+    time.sleep(1)
+    lgl = with_retries(_league_log("P"), "NBA league game log (players)", attempts=5)
+    time.sleep(1)
+    tgl = with_retries(_league_log("T"), "NBA league game log (teams)", attempts=5)
+    if pgl.empty or lgl.empty:
+        return df
+
+    key = ["PLAYER_ID", "GAME_ID"]
+    m = pgl[key + GAME_STATS + ["MIN"]].merge(lgl[key + GAME_STATS + ["MIN"]], on=key, how="outer",
+                                               suffixes=("", "_lg"))
+    m = m.fillna(0)
+    differs = (m[GAME_STATS].values != m[[c + "_lg" for c in GAME_STATS]].values).any(axis=1) \
+        | ((m["MIN"] - m["MIN_lg"]).abs() > 1)
+    games = sorted(m.loc[differs, "GAME_ID"].unique())
+    if not games:
+        return df
+    if len(games) > 10:
+        raise RuntimeError(f"NBA.com's two player game logs differ in {len(games)} games; "
+                           "too many to correct from box scores")
+
+    df = df.copy()
+    final = tgl.set_index(["GAME_ID", "TEAM_ID"])["PTS"]
+    # A player's totals are corrected only while they still add up his game logs, so a fix NBA.com
+    # makes to its totals first is never corrected a second time
+    log_sums = pgl.groupby("PLAYER_ID")[GAME_STATS].sum()
+    totals = df.set_index("PLAYER_ID")[GAME_STATS]
+    for gid in games:
+        def _box(gid=gid) -> pd.DataFrame:
+            return boxscoretraditionalv3.BoxScoreTraditionalV3(game_id=gid, timeout=60).get_data_frames()[0]
+
+        box = with_retries(_box, f"NBA box score {gid}", attempts=5).rename(columns={"personId": "PLAYER_ID"})
+        time.sleep(1)
+        for team_id, pts in box.groupby("teamId")["points"].sum().items():
+            if final.get((gid, team_id)) != pts:
+                raise RuntimeError(f"Box score {gid}: team {team_id} players add up to {pts} points, "
+                                   f"final score says {final.get((gid, team_id))}")
+        box = box.set_index("PLAYER_ID")
+        lg = lgl[lgl["GAME_ID"] == gid].set_index("PLAYER_ID")
+        pg = pgl[pgl["GAME_ID"] == gid].set_index("PLAYER_ID")
+        fixed = []
+        for pid in box.index:
+            b = box.loc[pid]
+            b_stats = {c: float(b[BOX_NAMES[c]]) for c in GAME_STATS}
+            if pid in lg.index and any(b_stats[c] != lg.at[pid, c] for c in GAME_STATS):
+                raise RuntimeError(f"Box score {gid}: player {pid} differs from the league game log")
+            if pid not in pg.index:
+                continue
+            delta = {c: b_stats[c] - float(pg.at[pid, c]) for c in GAME_STATS}
+            delta["MIN"] = box_minutes(b["minutes"]) - float(pg.at[pid, "MIN"])
+            delta["PLUS_MINUS"] = float(b["plusMinusPoints"]) - float(pg.at[pid, "PLUS_MINUS"])
+            if all(abs(v) < 0.02 for v in delta.values()):
+                continue
+            name = f"{b['firstName']} {b['familyName']}"
+            if pid not in totals.index or not (totals.loc[pid] == log_sums.loc[pid]).all():
+                print(f"[WARN] Game {gid}: {name}'s season totals no longer add up his game logs; left as reported")
+                continue
+            row = df["PLAYER_ID"] == pid
+            for c, v in delta.items():
+                if c in df.columns:
+                    df.loc[row, c] = df.loc[row, c] + (v if c == "MIN" else int(round(v)))
+            for made, att, pct in [("FGM", "FGA", "FG_PCT"), ("FG3M", "FG3A", "FG3_PCT"), ("FTM", "FTA", "FT_PCT")]:
+                if pct in df.columns:
+                    a = df.loc[row, att]
+                    df.loc[row, pct] = (df.loc[row, made] / a.where(a > 0)).round(3).fillna(0.0)
+            changed = ", ".join(f"{v:+.1f} {c}" if c == "MIN" else f"{int(round(v)):+d} {c}"
+                                for c, v in delta.items() if abs(v) >= 0.05)
+            fixed.append(f"{name} ({changed})")
+        date = lg["GAME_DATE"].iloc[0][:10] if len(lg) else "?"
+        print(f"[WARN] Game {gid} ({date}): NBA.com's player game logs are wrong; season totals corrected "
+              f"from the box score for {len(fixed)} players: {'; '.join(fixed)}")
     return df
 
 
