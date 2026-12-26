@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-25T16:22:26.913813+00:00",
+  "generated_at_utc": "2026-12-26T09:02:58.269567+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -7,14 +7,16 @@
     {
       "source_prefix": "nba_pass__",
       "missing_player_ids": [
-        203605
+        203605,
+        1628978
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
-        203605
+        203605,
+        1628978
       ],
       "carried_forward_count": 0,
-      "missing_count": 1
+      "missing_count": 2
     },
     {
       "source_prefix": "nba_pt_",
@@ -33,6 +35,7 @@
       "missing_player_ids": [
         203486,
         203605,
+        1628978,
         1631127,
         1631166,
         1641723,
@@ -48,6 +51,7 @@
       "not_found_in_prev_player_ids": [
         203486,
         203605,
+        1628978,
         1631127,
         1631166,
         1641723,
@@ -60,7 +64,7 @@
         1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 12
+      "missing_count": 13
     },
     {
       "source_prefix": "pbp__",
@@ -75,6 +79,10 @@
     {
       "PLAYER_ID": 203605,
       "Player": "nan"
+    },
+    {
+      "PLAYER_ID": 1628978,
+      "Player": "Donte DiVincenzo"
     }
   ],
   "notes": "If a player is missing from a secondary table today, we carry forward their last available values from the previous staging snapshot."
