@@ -29,11 +29,11 @@
 
 /* Stats not in the data yet: a gray dash, gray italic header */
 #playerTable td.placeholder-stat {
-	color: #9fa4a8;
+	color: #6b7680;
 	text-align: center;
 }
 #playerTable th.placeholder-stat {
-	color: #9fa4a8;
+	color: #6b7680;
 	font-style: italic;
 }
 
@@ -175,11 +175,11 @@ table.snapshot-table tr.child-row .row-label {
 	font-weight: normal;           /* indent set per level by stat-tables.js */
 }
 table.snapshot-table td.placeholder-stat {
-	color: #9fa4a8;
+	color: #6b7680;
 	text-align: center;
 }
 table.snapshot-table th.placeholder-stat {
-	color: #9fa4a8;
+	color: #6b7680;
 	font-style: italic;
 }
 table.snapshot-table td.group-separator,
@@ -202,7 +202,7 @@ table.snapshot-table .expander::before {
 	content: '\25B8';
 	display: inline-block;
 	width: 1em;
-	color: #9fa4a8;
+	color: #6b7680;
 }
 table.snapshot-table .expander[aria-expanded="true"]::before {
 	content: '\25BE';
@@ -214,7 +214,7 @@ table.similar-table {
 }
 table.similar-table .sim-rank {
 	width: 2.2em;
-	color: #9fa4a8;
+	color: #6b7680;
 }
 table.similar-table .sim-player,
 table.similar-table .sim-season {
@@ -232,14 +232,14 @@ table.similar-table td.sim-score {
 table.similar-table .expander {
 	margin-left: 8px;
 	font-size: 0.8em;
-	color: #9fa4a8;
+	color: #6b7680;
 }
 table.similar-table tr.sim-more td {       /* a player's other seasons: smaller and gray */
 	padding-top: 1px;
 	padding-bottom: 1px;
 	font-size: 0.8em;
 	font-weight: normal;
-	color: #9fa4a8;
+	color: #6b7680;
 }
 table.similar-table tr.sim-more a {
 	color: inherit;
@@ -318,20 +318,20 @@ table.similar-table tr.sim-more a {
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	color: #9fa4a8;
+	color: #6b7680;
 	white-space: nowrap;
 	padding-top: 5px;
 }
 .ov-name {
-	font-family: "Roboto Slab", serif;
+	font-family: "Source Sans 3", sans-serif;
 	font-weight: 700;
 	font-size: 1.25em;
-	color: #3d4449;
+	color: #16191d;
 	line-height: 1.2;
 }
 .ov-sub {
 	font-size: 0.8em;
-	color: #7f888f;
+	color: #4a5560;
 	margin-top: 2px;
 }
 .ov-row {
@@ -346,7 +346,7 @@ table.similar-table tr.sim-more a {
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	color: #9fa4a8;
+	color: #6b7680;
 }
 .ov-colhead > div:nth-child(3) {
 	padding-left: 4px;
@@ -376,7 +376,7 @@ table.similar-table tr.sim-more a {
 }
 .ov-label {
 	font-size: 0.82em;
-	color: #3d4449;
+	color: #16191d;
 	white-space: nowrap;
 }
 .ov-row.ov-lead .ov-label {
@@ -403,12 +403,12 @@ table.similar-table tr.sim-more a {
 .ov-value {
 	font-size: 0.85em;
 	font-weight: 600;
-	color: #3d4449;
+	color: #16191d;
 	text-align: right;
 	white-space: nowrap;
 }
 .ov-blank {
-	color: #9fa4a8;
+	color: #6b7680;
 }
 .ov-stat {
 	display: inline-block;
@@ -416,7 +416,7 @@ table.similar-table tr.sim-more a {
 	margin-left: 4px;
 	text-align: left;
 	font-size: 0.78em;
-	color: #9fa4a8;
+	color: #6b7680;
 	font-weight: 400;
 }
 .ov-foot {
@@ -429,7 +429,7 @@ table.similar-table tr.sim-more a {
 }
 .ov-foot-text {
 	flex: 1 1 auto;
-	color: #9fa4a8;
+	color: #6b7680;
 	line-height: 1.3;
 }
 .ov-note:empty {
@@ -444,14 +444,14 @@ table.similar-table tr.sim-more a {
 }
 .ov-link {                     /* the page's address, in the saved picture only */
 	margin-top: 4px;
-	color: #9fa4a8;
+	color: #6b7680;
 	word-break: break-all;
 	line-height: 1.3;
 }
 .ov-brand {
-	font-family: "Roboto Slab", serif;
+	font-family: "Source Sans 3", sans-serif;
 	font-weight: 700;
-	color: #f56a6a;
+	color: #e5484d;
 	font-size: 1.15em;
 	letter-spacing: 0.04em;
 }
@@ -472,7 +472,7 @@ table.similar-table tr.sim-more a {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	flex: 0 1 440px;
+	flex: 0 1 500px;
 	min-width: 0;
 }
 /* Season, season type and units side by side, on a phone too: a narrower arrow and padding so the
@@ -551,7 +551,7 @@ table.similar-table tr.sim-more a {
 		background: transparent;
 		border-radius: 999px;
 		box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
-		color: #3d4449 !important;
+		color: #16191d !important;
 		flex: none;
 		font-size: 0.75em;
 		font-weight: 600;
@@ -562,7 +562,7 @@ table.similar-table tr.sim-more a {
 		text-transform: none;
 	}
 	.group-switch button[aria-pressed="true"] {
-		background: #3d4449;
+		background: #16191d;
 		box-shadow: none;
 		color: #fff !important;
 	}
@@ -578,11 +578,11 @@ table.similar-table tr.sim-more a {
 /* On a phone, a smaller, tighter table, so a player's name and a group of columns fit the screen */
 @media (max-width: 767px) {
 	#playerTable {
-		font-size: 0.85em;
+		font-size: 13px;
 	}
 	#playerTable th,
 	#playerTable td {
-		padding: 4px 3px !important;
+		padding: 4px 2px !important;
 	}
 	#playerTable thead th.dt-orderable-asc,
 	#playerTable thead th.dt-orderable-desc {
@@ -616,7 +616,7 @@ table.similar-table tr.sim-more a {
 	border-radius: 0;
 	box-shadow: none;
 	border-bottom: 3px solid transparent;
-	color: #7f888f !important;
+	color: #4a5560 !important;
 	font-size: 0.85em;
 	height: auto;
 	letter-spacing: 0.06em;
@@ -625,11 +625,11 @@ table.similar-table tr.sim-more a {
 	padding: 0.6em 0 0.75em;
 }
 .player-tabs [role="tab"]:hover {
-	color: #3d4449 !important;
+	color: #16191d !important;
 }
 .player-tabs [role="tab"][aria-selected="true"] {
-	border-bottom-color: #f56a6a;
-	color: #3d4449 !important;
+	border-bottom-color: #e5484d;
+	color: #16191d !important;
 }
 @media (max-width: 767px) {
 	.player-head h1 { font-size: 1.6em; }
@@ -668,7 +668,7 @@ select.head-select:focus,
 input.head-select:hover,
 input.head-select:focus {
 	border: 0;
-	box-shadow: inset 0 -2px 0 #f56a6a;
+	box-shadow: inset 0 -2px 0 #e5484d;
 }
 input.head-select {
 	cursor: text;
@@ -687,7 +687,7 @@ input.head-select:focus {
 	background: #fff;
 	border-radius: 0.375em;
 	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-	font: 400 1rem "Open Sans", sans-serif;
+	font: 400 1rem "Source Sans 3", sans-serif;
 	left: 0;
 	letter-spacing: normal;
 	list-style: none;
@@ -709,15 +709,15 @@ input.head-select:focus {
 	background: rgba(230, 235, 237, 0.8);
 }
 .pick-list li.pick-none {
-	color: #9fa4a8;
+	color: #6b7680;
 	cursor: default;
 }
 select.head-select option {
-	font: 400 1rem "Open Sans", sans-serif;
+	font: 400 1rem "Source Sans 3", sans-serif;
 	letter-spacing: normal;
 }
 select.head-select.head-season {
-	color: #9fa4a8;
+	color: #6b7680;
 	font-weight: 400;
 }
 .team-heading,
@@ -730,7 +730,7 @@ select.head-select.head-season {
 
 /* "Data updated through ...", under the table */
 p.data-through {
-	color: #9fa4a8;
+	color: #6b7680;
 	font-size: 0.85em;
 	margin: 0.75em 0 0;
 }
@@ -758,7 +758,7 @@ p.data-through {
 	z-index: 4;
 }
 .table-wrap::before {                /* an arrow beside the headings */
-	color: #3d4449;
+	color: #16191d;
 	content: '\203A';
 	font-size: 1.6em;
 	font-weight: 700;

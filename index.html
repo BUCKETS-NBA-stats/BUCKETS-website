@@ -9,9 +9,9 @@
 		<title>BUCKETS NBA Stats</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
+		<link rel="stylesheet" href="assets/css/main.css?v=a6a1d27d" />
 		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=73f5ba3e" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=e2b86ae3" />
 		<style>
 			/* Homepage: the leaders table, rows on one line */
 			.home-leaders #playerTable { table-layout: auto; width: 100% !important; margin-left: 0 !important; }
@@ -27,21 +27,21 @@
 			#main > .inner { max-width: 110em; margin: 0 auto; }
 			.home-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2.5em; padding-top: 1em; }
 			.home-intro h1 { font-size: 2.75em; line-height: 1.15; margin: 0 0 0.4em; }
-			@media (max-width: 736px) { .home-intro h1 { font-size: 2.1em; } }
+			@media (max-width: 736px) { .home-intro h1 { font-size: 1.8em; } .home-grid h2 { font-size: 1.2em; } }
 			.home-intro p { font-size: 1.1em; margin-bottom: 1.25em; }
 			.home-intro .actions, .home-feature .actions { margin: 0 0 0 -1em; }
 			.home-grid h2 { font-size: 1.35em; margin: 0; }
 			/* Section headings link to the full page: the League summary, Insights */
 			.home-grid h2 a { border-bottom: 0; color: inherit; }
-			.home-grid h2 a::after { color: #f56a6a; content: "\00a0\203A"; }
-			.home-grid h2 a:hover { color: #f56a6a !important; }
-			.home-head { align-items: center; border-bottom: 2px solid #f56a6a; display: flex; gap: 1em;
+			.home-grid h2 a::after { color: #e5484d; content: "\00a0\203A"; }
+			.home-grid h2 a:hover { color: #e5484d !important; }
+			.home-head { align-items: center; border-bottom: 2px solid #e5484d; display: flex; gap: 1em;
 				justify-content: space-between; margin-bottom: 1em; padding-bottom: 0.5em; }
 			.home-head select { width: auto; height: 2.25em; }
 			.home-feature h3 { margin: 0 0 0.1em; }
-			.home-feature h3 a { border-bottom: 0; color: inherit; }
-			.home-feature h3 a:hover { color: #f56a6a !important; }
-			.home-feature .article-date { color: #7f888f; font-size: 0.85em; margin: 0 0 0.5em; }
+			.home-feature h3 a { color: var(--link); }
+			.home-feature h3 a:hover { text-decoration: underline; }
+			.home-feature .article-date { color: #4a5560; font-size: 0.85em; margin: 0 0 0.5em; }
 			@media (min-width: 1000px) {
 				.home-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas:
 					"intro intro intro intro intro . main main main main main main"
@@ -58,9 +58,12 @@
 		<meta property="og:site_name" content="BUCKETS NBA Stats" />
 		<meta property="og:type" content="website" />
 		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
-		<meta name="theme-color" content="#3d4449" />
+		<meta name="theme-color" content="#16191d" />
 		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
-		<link rel="stylesheet" href="assets/css/site.css?v=3b0ce7e1" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
+		<link rel="stylesheet" href="assets/css/site.css?v=7000e30c" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload">
@@ -125,12 +128,12 @@
 
 								<!-- Featured article -->
 								<section class="home-feature">
-									<h2><a href="insights.html">Featured article</a></h2>
-									<h3><a href="wemby%20off%20ball.html">The off-ball GOAT?</a></h3>
+									<h2>Featured article</h2>
+									<h3><a href="wemby%20off%20ball.html">The Off-Ball GOAT?</a></h3>
 									<p class="article-date"><time datetime="2026-12-26">December 26, 2026</time></p>
 									<p>How Victor Wembanyama adds his value without the ball in his hands.</p>
 									<ul class="actions">
-										<li><a href="wemby%20off%20ball.html" class="button">Read it</a></li>
+										<li><a href="insights.html" class="button">All articles</a></li>
 									</ul>
 								</section>
 							</div>
@@ -160,7 +163,7 @@
 			<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
 			<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=ae5c0dc7"></script>
+			<script src="assets/js/stat-tables.js?v=da6236c3"></script>
 
 			<script>
 				// This season's top 10 by relative points created per game (regular season, same minimum

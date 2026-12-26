@@ -245,7 +245,7 @@
 		if (v === null || !range) return;
 		var c = shade(v, kind, range);
 		td.style.backgroundColor = 'rgb(' + c.join(',') + ')';
-		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#3d4449' : '#ffffff';
+		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#16191d' : '#ffffff';
 	}
 
 	// Colour scale of a column in the current unit, or null (no scale: the cell stays white)
@@ -952,7 +952,7 @@
 		});
 	}
 
-	// "Copy Link" buttons: copy this page's URL with the given query parameters
+	// "Copy link" buttons: copy this page's URL with the given query parameters
 	function copyLink(page, params) {
 		// relative to this page, so it works when the site lives in a folder (GitHub Pages)
 		var url = new URL(page + '?' + $.param(params), window.location.href).href;

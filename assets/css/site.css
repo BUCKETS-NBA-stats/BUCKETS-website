@@ -3,9 +3,11 @@
    (main.css) and the table styles, so these rules win. */
 
 :root {
-	--ink: #3d4449;          /* headings, the stats bar */
-	--text: #7f888f;
-	--accent: #f56a6a;
+	--ink: #16191d;          /* headings, the stats bar */
+	--text: #4a5560;
+	--accent: #e5484d;       /* buttons, underlines, the bar's current page */
+	--link: #c9363b;         /* link text: the same red, dark enough to read */
+	--muted: #6b7680;        /* secondary text: dates, notes */
 	--line: rgba(210, 215, 217, 0.75);
 	--bar-h: 3.5rem;         /* the bar's height (site.js measures it): what stays at the top while scrolling */
 }
@@ -25,7 +27,7 @@
 }
 @media screen and (max-width: 736px) {
 	#main > .inner {
-		padding: 1.25em 1em 1.5em;
+		padding: 1.25em 14px 1.5em;
 	}
 }
 
@@ -41,7 +43,7 @@
 	.bar-inner { padding: 0 2em; }
 }
 @media screen and (max-width: 736px) {
-	.bar-inner { padding: 0 1em; gap: 0.75em; }
+	.bar-inner { padding: 0 14px; gap: 0.75em; }
 }
 
 /* ------------------------------------------------------------------ *
@@ -62,7 +64,7 @@
 .bar-brand {
 	border-bottom: 0;
 	color: #fff !important;
-	font-family: "Roboto Slab", serif;
+	font-family: "Source Sans 3", sans-serif;
 	font-size: 1.2em;
 	white-space: nowrap;
 }
@@ -82,11 +84,11 @@
 .bar-drop-btn {
 	border-bottom: 2px solid transparent;
 	color: rgba(255, 255, 255, 0.85) !important;
-	font-size: 0.85em;
+	font-size: 0.95em;
 	font-weight: 600;
-	letter-spacing: 0.06em;
+	letter-spacing: 0;
 	padding: 0.35em 0;
-	text-transform: uppercase;
+	text-transform: none;
 	white-space: nowrap;
 }
 .bar-drop-btn {
@@ -234,9 +236,9 @@
 		line-height: 2.75rem;
 	}
 	.bar-brand span { display: none; }
-	.bar-main { gap: 0.9em; }
+	.bar-main { gap: 0.75em; }
 	.bar-main > a,
-	.bar-drop-btn { font-size: 0.78em; letter-spacing: 0.02em; }
+	.bar-drop-btn { font-size: 0.88em; letter-spacing: 0; }
 	.bar-search {
 		flex: 1 1 100%;
 		order: 3;
@@ -331,7 +333,7 @@ body[data-section="insights"] #main > .inner > section {
 .article-list .article-title {
 	border-bottom: 0;
 	color: var(--ink);
-	font-family: "Roboto Slab", serif;
+	font-family: "Source Sans 3", sans-serif;
 	font-size: 1.35em;
 	font-weight: 700;
 }
@@ -357,4 +359,94 @@ a.chart-link {
 	border-bottom: 0;
 	cursor: zoom-in;
 	display: block;
+}
+
+/* ------------------------------------------------------------------------------------------------
+   Type and controls. One typeface (Source Sans 3, loaded in partials/head.html) at a size that reads
+   well on a phone; a few text sizes; near-black text; sentence-case buttons and tabs; links underlined
+   in running text, plain in tables and menus; numbers of equal width so columns line up.
+   ------------------------------------------------------------------------------------------------ */
+body, input, select, textarea {
+	color: var(--text);
+	font-family: "Source Sans 3", sans-serif;
+	font-size: 17px;
+	line-height: 1.55;
+}
+h1, h2, h3, h4, h5, h6 {
+	color: var(--ink);
+	font-family: "Source Sans 3", sans-serif;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.25;
+}
+h1 { font-size: 2.35em; }
+h2 { font-size: 1.5em; }
+h3 { font-size: 1.2em; }
+h4 { font-size: 1.05em; }
+@media screen and (max-width: 736px) {
+	h1 { font-size: 1.8em; line-height: 1.2; }
+	h2 { font-size: 1.3em; }
+}
+strong, b {
+	color: var(--ink);
+	font-weight: 600;
+}
+p { margin-bottom: 1.25em; }
+
+/* The theme's red bar under section headings: hierarchy comes from size and weight instead */
+header.major > :first-child:after {
+	display: none;
+}
+header.major > :first-child {
+	margin-bottom: 0.5em;
+	padding-bottom: 0;
+}
+
+/* Links: underlined in running text */
+a {
+	border-bottom: 0;
+	color: var(--link);
+	text-decoration: underline;
+	text-decoration-color: rgba(201, 54, 59, 0.35);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+a:hover {
+	color: var(--link) !important;
+	text-decoration-color: currentColor;
+}
+/* ...and plain where the place makes them links: tables, the bar, menus, buttons, headings, the footer */
+table a, .site-bar a, .site-foot a, .bar-results a, .article-title, .button, h1 a, h2 a, h3 a, h4 a,
+.player-tabs a, .tabs a, nav.toc a {
+	text-decoration: none;
+}
+table a:hover, .site-foot a:hover, nav.toc a:hover {
+	text-decoration: underline;
+}
+
+/* Buttons: sentence case, a size that reads like the text around them */
+input[type="submit"], input[type="reset"], input[type="button"], button, .button {
+	border-radius: 8px;
+	font-family: "Source Sans 3", sans-serif;
+	font-size: 0.95em;
+	font-weight: 600;
+	height: 2.5em;
+	letter-spacing: 0;
+	line-height: 2.5em;
+	padding: 0 1.25em;
+	text-transform: none;
+}
+.button.small, button.small {
+	font-size: 0.85em;
+}
+
+/* Numbers of equal width, so a column of them lines up */
+table, .overview-card {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Menus and search boxes the same height as the buttons beside them */
+select:not(.head-select),
+.filters input[type="search"] {
+	height: 2.5em;
 }
