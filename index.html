@@ -168,21 +168,21 @@
 					var T = BucketsTables, type = 'regular', minPoss = T.types[type].minPoss;
 					var CONTEXTS = [
 						{ label: 'Overall', key: 'Total rPC/g',
-						  note: 'All of a player\'s scoring and playmaking. Players with at least ' + minPoss.toLocaleString() + ' possessions this season.' },
+						  note: 'All of a player\'s scoring and playmaking.' },
 						{ label: 'On-ball', key: 'On-ball rPC/g',
-						  note: 'On-ball: isolations, pick-and-roll ball handling and post-ups, and his passes out of those plays.' },
+						  note: 'Scoring and playmaking from isolation, pick-and-roll ball handler and post-up plays.' },
 						{ label: 'Space', key: 'Off-ball: Space rPC/g',
-						  note: 'Space: spot-ups, off-screen plays and handoffs, and pops (roll or pop shots from 16 feet out, or catch-and-shoot shots from 10 to 16 feet).' },
+						  note: 'Scoring from half-court actions that attack the perimeter: spot-ups, off-screen plays, handoffs, and pops.' },
 						{ label: 'Crash', key: 'Off-ball: Crash rPC/g',
-						  note: 'Crash: cuts and putbacks, and rolls (roll or pop shots inside 10 feet, or shots on the move from 10 to 16 feet).' },
+						  note: 'Scoring from half-court actions that attack the basket: cuts, putbacks, and rolls.' },
 						{ label: 'Connect', key: 'Off-ball: Connect rPC/g',
-						  note: 'Connect: half-court passes other than out of his own isolations, pick-and-rolls or post-ups.' },
+						  note: 'Half-court playmaking outside of on-ball plays, such as entering the ball into the post, facilitating from the elbow, or swinging the ball around the perimeter.' },
 						{ label: 'Transition', key: 'Transition rPC/g',
-						  note: 'Transition: his scoring and playmaking in transition.' },
+						  note: 'Scoring and playmaking in transition.' },
 						{ label: 'Scoring', key: 'Scoring rPC/g',
-						  note: 'Scoring: his own shots and free throws, and his turnovers other than bad passes.' },
+						  note: 'All plays resulting in the player\'s shot attempts, free throws, or scoring turnovers.' },
 						{ label: 'Playmaking', key: 'Playmaking rPC/g',
-						  note: 'Playmaking: his passes that lead to a shot or a shooting foul within one dribble, and his bad passes.' }
+						  note: 'Passes leading to a shot or free throws within one dribble, or passing turnovers.' }
 					];
 					var rows = [], table = null;
 
