@@ -111,6 +111,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type) |
 | scripts/site/build_peaks.py | All-time peaks file |
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
+| scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load) into _site/ for Cloudflare Pages, and checks every page's links |
 | scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |

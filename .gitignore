@@ -18,3 +18,7 @@ scripts/analysis/credit_curve_cache/*
 !scripts/analysis/credit_curve_cache/fit_results_*.pkl
 !scripts/analysis/credit_curve_cache/recovery.txt
 !scripts/analysis/credit_curve_cache/*.sh
+
+# Cloudflare Pages publish folder (scripts/site/build_publish.py)
+_site/
+_site.tmp/

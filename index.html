@@ -11,6 +11,18 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
+		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
+		<style>
+			/* Homepage: the leaders table only as wide as its contents, on the left, rows on one line */
+			.home-leaders #playerTable { table-layout: auto; width: auto !important; margin-left: 0 !important; }
+			.home-leaders #playerTable td, .home-leaders #playerTable th { white-space: nowrap; }
+			.home-leaders #playerTable th.num, .home-leaders #playerTable td.num { text-align: right; }
+			.home-leaders #playerTable th.bold-name { text-align: left; }
+			.home-leaders #playerTable thead th { white-space: normal; vertical-align: bottom; }
+			.home-note { font-size: 0.9em; margin: 0.75em 0 1.5em; max-width: 40em; }
+			.home-links { flex-wrap: wrap; row-gap: 0.75em; }
+		</style>
 	</head>
 	<body class="is-preload">
 
@@ -25,7 +37,6 @@
 								<header id="header">
 									<a href="index.html" class="logo"><strong>BUCKETS</strong> NBA Stats</a>
 									<ul class="icons">
-										<li><a href="twitter.com" class="icon brands fa-twitter"><span class="label">Twitter</span></a></li>
 										<li><a href="mailto:BUCKETS.stat@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
 									</ul>
 								</header>
@@ -34,112 +45,47 @@
 								<section id="banner">
 									<div class="content">
 										<header>
-											<h1>BUCKETS </h1>
-											<h2>Role-aware NBA analytics</h2>	
+											<h1>Who are the best offensive creators in the NBA?</h1>
 										</header>
-										<p>New stats that measure production, volume, and efficiency as an offensive creator, and account for the differences between operating on-ball, off-ball, and in transition.</p>
-										<div class="row">
-											<div class="col-6 col-12-small">
-												<ul class="actions">
-													<li><a href="methodology.html" class="button big">Our stats explained</a></li>
-												</ul>
-											</div>
-										</div>										
+										<p>We count the points a player creates by scoring and playmaking, and value them against what a random player would have done in the same context and role.</p>
+										<ul class="actions">
+											<li><a href="methodology.html" class="button">How our stats work</a></li>
+										</ul>
 									</div>
-									<!--<span class="image object">
-										<img src="images/pic10.jpg" alt="" />
-									</span> -->
-									
 								</section>
 
-								<!-- Section -->
+								<!-- This season's leaders -->
 								<section>
 									<header class="major">
-										<h2>Explore the stats</h2>
+										<h2>This season's leaders</h2>
 									</header>
-									<div class="features">
-										<article>
-											<span class="icon solid fa-person"></span>
-											<div class="content">
-												<h3>Player</h3>
-												<p>Get a snapshot into a player's game, the role he plays, and how effective he is in those roles.</p>
-												<ul class="actions">
-													<li><a href="player.html" class="button big">Player career</a></li>
-												</ul>
-											</div>
-										</article>
-										<article>
-											<span class="icon solid fa-people-group"></span>
-											<div class="content">
-												<h3>Team</h3>
-												<p>Analyze who fills what offensive roles, and how well the pieces synergize or don't.</p>
-												<ul class="actions">
-													<li><a href="team.html" class="button big">Team overview</a></li>
-												</ul>
-											</div>
-										</article>
-										<article>
-											<span class="icon solid fa-basketball-ball"></span>
-											<div class="content">
-												<h3>League</h3>
-												<p>Contextualize where players stand relative to the league.</p>
-												<ul class="actions">
-													<li><a href="league.html" class="button big">League summary</a></li>
-												</ul>
-											</div>
-										</article>
-										<article>
-											<span class="icon solid fa-signal"></span>
-											<div class="content">
-												<h3>All-time</h3>
-												<p>Get perspectives on how players stack up all-time.</p>
-												<ul class="actions">
-													<li><a href="leaders.html" class="button big">All-time leaders</a></li>
-												</ul>
-											</div>
-										</article>
+									<p class="data-through" style="display:none"></p>
+									<div class="filters"><select id="homeContext" aria-label="Data"></select></div>
+									<div class="home-leaders">
+										<table id="playerTable" class="display compact"></table>
 									</div>
+									<p class="home-note" id="homeNote"></p>
+									<ul class="actions small home-links">
+										<li><a href="league.html" class="button small">Every player this season</a></li>
+										<li><a href="player.html" class="button small">Player career</a></li>
+										<li><a href="team.html" class="button small">Team overview</a></li>
+										<li><a href="leaders.html" class="button small">All-time leaders</a></li>
+										<li><a href="all%20time%20peaks.html" class="button small">All-time peaks</a></li>
+									</ul>
 								</section>
 
+								<!-- Featured article -->
 								<section>
 									<header class="major">
-										<h2>Insights</h2>
+										<h2>Featured article</h2>
 									</header>
-									<div class="posts">
-										<article>
-											<a title="Keith Allison from Owings Mills, USA, CC BY-SA 2.0 &lt;https://creativecommons.org/licenses/by-sa/2.0&gt;, via Wikimedia Commons" href="https://commons.wikimedia.org/wiki/File:Russell_Westbrook.jpg"><img width="256" alt="Russell Westbrook" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Russell_Westbrook.jpg/256px-Russell_Westbrook.jpg?20110315051242"></a>
-											<h3>The Westbrook Theorem</h3>
-											<p>Quantifying the value of floor-raising.</p>
-											<ul class="actions">
-												<li><a href="floor raising.html" class="button">More</a></li>
-											</ul>
-										</article>
-										<article>
-											<h3>More insights coming soon</h3>
-											<p>Check back for more articles.</p>
-										</article>
-									</div>
+									<h3>The Westbrook Theorem</h3>
+									<p>Quantifying the value of floor-raising.</p>
+									<ul class="actions">
+										<li><a href="floor%20raising.html" class="button">Read it</a></li>
+									</ul>
 								</section>
 
-								<section>
-									<!-- Hide datawrapper table
-									<div style="min-height:2401px" id="datawrapper-vis-WzblB">
-										<script type="text/javascript" defer src="https://datawrapper.dwcdn.net/WzblB/embed.js" charset="utf-8" data-target="#datawrapper-vis-WzblB"></script>
-										<noscript>
-											<img src="https://datawrapper.dwcdn.net/WzblB/full.png" alt="" />
-										</noscript>
-									</div>
-									-->
-									<!-- Hide bubble chart
-									<div style="min-height:390px" id="datawrapper-vis-nCFe7">
-										<script type="text/javascript" defer src="https://datawrapper.dwcdn.net/nCFe7/embed.js" charset="utf-8" data-target="#datawrapper-vis-nCFe7"></script>
-										<noscript>
-											<img src="https://datawrapper.dwcdn.net/nCFe7/full.png" alt="" />
-										</noscript>
-									</div>
-									-->
-								</section>
-								
 						</div>
 					</div>
 
@@ -178,7 +124,6 @@
 										<span class="opener">Insights</span>
 										<ul>
 											<li><a href="floor raising.html">The Westbrook Theorem</a></li>
-											<li><a href="#">More coming soon</a></li>
 										</ul>
 									</li>
 									<li><a href="methodology.html">Our stats explained</a></li>
@@ -192,13 +137,12 @@
 								</header>
 								<ul class="contact">
 									<li class="icon solid fa-envelope"><a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a></li>
-								<!--<li class="icon brands fa-twitter"><a href="twitter.com">Twitter.com</a></li> -->
 								</ul>
 							</section>
 
 						<!-- Footer -->
 							<footer id="footer">
-								<p class="copyright">&copy; 2024 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+								<p class="copyright">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
 							</footer>
 
 					</div>
@@ -211,6 +155,70 @@
 			<script src="assets/js/breakpoints.min.js?v=0e2cd2bc"></script>
 			<script src="assets/js/util.js?v=3ece9010"></script>
 			<script src="assets/js/main.js?v=48f29511"></script>
+			<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
+			<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
+			<script src="assets/js/stat-tables.js?v=734a612b"></script>
+
+			<script>
+				// This season's top 10 by relative points created per game (regular season, same minimum
+				// as the League summary), overall or in one context. The note under the table defines
+				// the context shown.
+				$(function () {
+					var T = BucketsTables, type = 'regular', minPoss = T.types[type].minPoss;
+					var CONTEXTS = [
+						{ label: 'Overall', key: 'Total rPC/g',
+						  note: 'All of a player\'s scoring and playmaking. Players with at least ' + minPoss.toLocaleString() + ' possessions this season.' },
+						{ label: 'On-ball', key: 'On-ball rPC/g',
+						  note: 'On-ball: isolations, pick-and-roll ball handling and post-ups, and his passes out of those plays.' },
+						{ label: 'Space', key: 'Off-ball: Space rPC/g',
+						  note: 'Space: spot-ups, off-screen plays and handoffs, and pops (roll or pop shots from 16 feet out, or catch-and-shoot shots from 10 to 16 feet).' },
+						{ label: 'Crash', key: 'Off-ball: Crash rPC/g',
+						  note: 'Crash: cuts and putbacks, and rolls (roll or pop shots inside 10 feet, or shots on the move from 10 to 16 feet).' },
+						{ label: 'Connect', key: 'Off-ball: Connect rPC/g',
+						  note: 'Connect: half-court passes other than out of his own isolations, pick-and-rolls or post-ups.' },
+						{ label: 'Transition', key: 'Transition rPC/g',
+						  note: 'Transition: his scoring and playmaking in transition.' },
+						{ label: 'Scoring', key: 'Scoring rPC/g',
+						  note: 'Scoring: his own shots and free throws, and his turnovers other than bad passes.' },
+						{ label: 'Playmaking', key: 'Playmaking rPC/g',
+						  note: 'Playmaking: his passes that lead to a shot or a shooting foul within one dribble, and his bad passes.' }
+					];
+					var rows = [], table = null;
+
+					function show(i) {
+						var c = CONTEXTS[i];
+						$('#homeNote').text(c.note);
+						var top = rows.filter(function (r) { return r[c.key] !== '' && r[c.key] != null; })
+							.sort(function (a, b) { return parseFloat(b[c.key]) - parseFloat(a[c.key]); })
+							.slice(0, 10)
+							.map(function (r, n) { return [n + 1, T.playerLink(r.Player, r.Year, type), parseFloat(r[c.key]).toFixed(2)]; });
+						table.clear().rows.add(top).draw();
+					}
+
+					$('#homeContext').html(CONTEXTS.map(function (c, i) {
+						return '<option value="' + i + '">' + c.label + '</option>';
+					}).join('')).on('change', function () { show(+this.value); });
+
+					T.loadIndex(function (index) {
+						var season = index.seasons[index.seasons.length - 1];
+						T.loadSeason(season, function (all) {
+							rows = all.filter(function (r) {
+								return parseFloat(r.Possessions) >= minPoss && r.Year.trim() === season;
+							});
+							table = $('#playerTable').DataTable({
+								columns: [
+									{ title: 'Rk', className: 'num' },
+									{ title: 'Player', className: 'bold-name' },
+									{ title: 'Relative points created per game', className: 'num' }
+								],
+								paging: false, searching: false, info: false, ordering: false, autoWidth: false
+							});
+							show(0);
+						}, { type: type });
+					}, type);
+				});
+			</script>
 
 	</body>
 </html>
