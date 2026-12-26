@@ -645,7 +645,8 @@ table.similar-table tr.sim-more a {
 
 /* Menus in a page heading (player name; team and season; league season): they read as the heading,
    with a small red arrow, and underline on hover */
-select.head-select {
+select.head-select,
+input.head-select {
 	background: transparent url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f56a6a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.05em center / 0.45em;
 	border: 0;
 	border-radius: 0;
@@ -663,9 +664,53 @@ select.head-select {
 	width: auto;
 }
 select.head-select:hover,
-select.head-select:focus {
+select.head-select:focus,
+input.head-select:hover,
+input.head-select:focus {
 	border: 0;
 	box-shadow: inset 0 -2px 0 #f56a6a;
+}
+input.head-select {
+	cursor: text;
+	min-width: 3em;
+}
+input.head-select:focus {
+	background-image: none;
+}
+/* The names that match what was typed, under the heading */
+.head-pick {
+	display: inline-block;
+	max-width: 100%;
+	position: relative;
+}
+.pick-list {
+	background: #fff;
+	border-radius: 0.375em;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+	font: 400 1rem "Open Sans", sans-serif;
+	left: 0;
+	letter-spacing: normal;
+	list-style: none;
+	margin: 0.3em 0 0;
+	max-width: calc(100vw - 2em);
+	min-width: 16em;
+	padding: 0.3em 0;
+	position: absolute;
+	top: 100%;
+	z-index: 20;
+}
+.pick-list li {
+	cursor: pointer;
+	padding: 0.4em 0.9em;
+	white-space: nowrap;
+}
+.pick-list li[aria-selected="true"],
+.pick-list li[role="option"]:hover {
+	background: rgba(230, 235, 237, 0.8);
+}
+.pick-list li.pick-none {
+	color: #9fa4a8;
+	cursor: default;
 }
 select.head-select option {
 	font: 400 1rem "Open Sans", sans-serif;
@@ -754,4 +799,14 @@ table.snapshot-table thead th {
 	table.snapshot-table td {
 		padding: 4px 5px;
 	}
+}
+
+/* Season columns (Player Career, All-time leaders): the season centred under its heading */
+#playerTable td.season-col {
+	text-align: center;
+}
+
+/* A table in its own starting order (Player Career, by season): no darker sorted column until someone sorts */
+#playerTable.quiet-sort tbody td.sorting_1 {
+	box-shadow: none !important;
 }

@@ -24,7 +24,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=58e77738" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=73f5ba3e" />
 		<!-- site-head -->
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
@@ -75,7 +75,7 @@
 
 							<!-- The player, his seasons, and the two tabs -->
 							<header class="player-head">
-								<h1><select id="playerSelect" class="head-select" aria-label="Player"></select></h1>
+								<h1><span class="head-pick"><input type="text" id="playerPick" class="head-select" aria-label="Player" placeholder="Type a name"></span></h1>
 								<div class="player-tabs" role="tablist" aria-label="Player pages">
 									<button type="button" role="tab" id="tabSeason" aria-controls="paneSeason" data-view="season">Season</button>
 									<button type="button" role="tab" id="tabCareer" aria-controls="paneCareer" data-view="career">Career</button>
@@ -183,7 +183,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=17bacf69"></script>
+			<script src="assets/js/stat-tables.js?v=ae5c0dc7"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -226,8 +226,7 @@
 					/* ---------------- Header: name and tabs ---------------- */
 
 					function header() {
-						$('#playerSelect').val(player);
-						T.fitHeads();
+						if (picker) picker.set(player);
 						document.title = player + (view === 'season' && season ? ' ' + season + (playoffs() ? ' playoffs' : '') : '') +
 							' | BUCKETS';
 					}
@@ -299,7 +298,7 @@
 					var career = T.create({
 						el: '#playerTable',
 						lead: [
-							{ label: 'Season', data: function (r) { return r.Year.trim(); }, stick: true, width: '6em', className: 'nowrap',
+							{ label: 'Season', data: function (r) { return r.Year.trim(); }, stick: true, width: '5em', className: 'nowrap season-col',
 							  render: function (d, how, r) {
 								  if (how !== 'display') return d;
 								  return '<a href="' + T.snapshotURL(r.Player, d, type) + '">' + T.seasonText(d) + '</a>' +
@@ -349,10 +348,6 @@
 							index = idx;
 							if (!index.players[player] && !started) player = DEFAULT_PLAYER;
 							started = true;
-							// Every player with a season of this type, by name (and one picked earlier who has none)
-							var names = Object.keys(index.players).sort();
-							if (names.indexOf(player) < 0) names.unshift(player);
-							$('#playerSelect').empty().append(names.map(function (n) { return $('<option>', { value: n, text: n }); }));
 							fillSeasons();
 							showView(view);
 						}, type);
@@ -383,7 +378,13 @@
 					$('.unit-select').on('change', function () { setUnit($(this).val()); });
 					$('#dataSelect').on('change', drawCareer);
 					$('#yearSelect').on('change', function () { season = $(this).val(); header(); remember(); showSeason(); });
-					$('#playerSelect').on('change', function () { player = $(this).val(); fillSeasons(); showView(view); });
+					// The name in the heading: type to find another player with a season of this type
+					var picker = T.headPicker(document.getElementById('playerPick'), function () {
+						return Object.keys(index.players).map(function (n) {
+							var s = index.players[n];
+							return { name: n, last: s[s.length - 1] };
+						});
+					}, function (name) { player = name; fillSeasons(); showView(view); });
 
 					$('#savePicture').on('click', function () {
 						T.savePicture(document.getElementById('overview'),

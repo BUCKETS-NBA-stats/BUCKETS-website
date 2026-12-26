@@ -18,6 +18,7 @@
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
 //   BucketsTables.fitHeads()                      size the menus in a page heading (select.head-select) to their choice
+//   BucketsTables.headPicker(input, names, pick)  a page heading you can type a name into (player page)
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
@@ -375,10 +376,14 @@
 	//             scrolls sideways (up to two columns)
 	// opts.rows   function returning the CSV rows to show
 	// opts.rank   true: column 0 is a rank by the current sort, ignoring the search box
-	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first
+	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first. With
+//             its own order (Player Career: by season), the sorted column isn't shaded darker until
+//             someone sorts by a heading
 	// opts.pageLength   rows per page; default: one page with every row
 	function create(opts) {
 		var $t = $(opts.el), dt = null, searchText = '', watcher = null, shown = 0, shownView = null;
+
+		$t.on('click', 'thead th', function () { $t.removeClass('quiet-sort'); });
 
 		function draw(view, unit) {
 			var s = SUFFIX[unit], top = [], bottom = [], columns = [], sticky = 0;
@@ -429,6 +434,7 @@
 				          bottomStart: opts.pageLength ? 'info' : null, bottomEnd: opts.pageLength ? 'paging' : null },
 				drawCallback: opts.rank ? numberRanks : null
 			});
+			$t.toggleClass('quiet-sort', !!opts.sort);
 			if (sticky > 1) placeSecond();
 			stickHead($t[0]);
 			edges($t.closest('.table-container'));
@@ -989,17 +995,94 @@
 	// as wide as its current choice, not its longest one
 	var measure = null;
 	function fitHead(sel) {
-		var opt = sel.options[sel.selectedIndex];
-		if (!opt) return;
+		var text = sel.tagName === 'INPUT' ? sel.value || sel.placeholder
+		         : sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].text;
+		if (!text) return;
 		var cs = getComputedStyle(sel);
 		measure = measure || document.createElement('canvas').getContext('2d');
 		measure.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-		var w = measure.measureText(opt.text).width + (parseFloat(cs.letterSpacing) || 0) * opt.text.length +
+		var w = measure.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * text.length +
 			parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
 		sel.style.width = Math.ceil(w) + 'px';
 	}
 	function fitHeads() {
-		$('select.head-select').each(function () { fitHead(this); });
+		$('select.head-select, input.head-select').each(function () { fitHead(this); });
+	}
+
+	// A heading you can type a name into: it shows the current name; a tap or click empties it, ready to
+	// type (the current name stays as the grey hint); typing lists up to 10 names that
+	// match (accents ignored; names that start with it first, then a word that starts with it, then
+	// any part), most recent players first. Pick with a click, or the arrow keys and Enter; Escape or
+	// leaving the box puts the current name back.
+	//   names(): [{ name, last }] (last: the player's latest season, for the order)
+	//   pick(name): called with the chosen name
+	function plainName(s) {
+		return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+	}
+	function headPicker(input, names, pick) {
+		var $in = $(input), list = $('<ul class="pick-list" role="listbox" hidden>').insertAfter($in);
+		var current = '', shown = [], at = -1;
+		$in.attr({ role: 'combobox', 'aria-expanded': 'false', autocomplete: 'off', spellcheck: 'false' });
+
+		function close() { list.prop('hidden', true); $in.attr('aria-expanded', 'false'); at = -1; }
+		function restore() { close(); $in.val(current).attr('placeholder', 'Type a name'); fitHead(input); }
+		function choose(name) {
+			close();
+			if (name && name !== current) { current = name; pick(name); }
+			restore();
+		}
+		function find(q) {
+			q = plainName(q).trim();
+			if (!q) return [];
+			return names().map(function (p) {
+				var k = plainName(p.name);
+				var rank = k.indexOf(q) === 0 ? 0 : (' ' + k).indexOf(' ' + q) >= 0 ? 1 : k.indexOf(q) >= 0 ? 2 : -1;
+				return { p: p, rank: rank };
+			}).filter(function (h) { return h.rank >= 0; }).sort(function (a, b) {
+				return a.rank - b.rank || (b.p.last > a.p.last ? 1 : b.p.last < a.p.last ? -1 : a.p.name < b.p.name ? -1 : 1);
+			}).slice(0, 10).map(function (h) { return h.p.name; });
+		}
+		function mark() {
+			list.children().each(function (i) { $(this).attr('aria-selected', i === at); });
+		}
+		function render() {
+			shown = find($in.val());
+			at = shown.length ? 0 : -1;
+			list.empty();
+			if (!$in.val().trim()) { close(); return; }
+			if (!shown.length) list.append('<li class="pick-none">No player found</li>');
+			shown.forEach(function (name) {
+				$('<li role="option">').text(name).on('mousedown', function (e) {
+					e.preventDefault();                  // keep the box from losing focus first
+					choose(name);
+				}).appendTo(list);
+			});
+			mark();
+			list.prop('hidden', false);
+			$in.attr('aria-expanded', 'true');
+		}
+
+		$in.on('focus', function () { $in.attr('placeholder', current).val(''); fitHead(input); })
+			.on('input', function () { fitHead(input); render(); })
+			.on('blur', restore)
+			.on('keydown', function (e) {
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					if (!shown.length) return;
+					e.preventDefault();
+					at = (at + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length;
+					mark();
+				} else if (e.key === 'Enter') {
+					e.preventDefault();
+					if (at >= 0) choose(shown[at]);
+					input.blur();
+				} else if (e.key === 'Escape') {
+					input.blur();
+				}
+			});
+
+		return {
+			set: function (name) { current = name; if (document.activeElement !== input) restore(); }
+		};
 	}
 	$(document).on('change', 'select.head-select', function () { fitHead(this); });
 	$(window).on('resize', fitHeads);
@@ -1009,6 +1092,7 @@
 		create: create,
 		shortNames: shortNames,
 		fitHeads: fitHeads,
+		headPicker: headPicker,
 		seasonText: seasonText,
 		views: VIEWS,
 		urlParam: urlParam,
