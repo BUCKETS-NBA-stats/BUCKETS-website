@@ -43,7 +43,7 @@
 	border-right: 1px solid #0000004D !important;
 }
 
-/* Player names: one line on desktop, wrap on phones */
+/* Player names: always one line */
 #playerTable .name-col {
 	white-space: nowrap;
 }
@@ -58,9 +58,8 @@
 		table-layout: auto;
 		overflow: visible;
 	}
-	#playerTable .name-col {
-		width: auto !important;
-		white-space: normal !important;
+	#playerTable .name-col {          /* as wide as the longest name, no wider */
+		width: 1% !important;
 	}
 	/* Names (and seasons) stay in place while the rest scrolls sideways (stat-tables.js, stick) */
 	#playerTable .stick-col {
@@ -520,5 +519,239 @@ table.similar-table tr.sim-more a {
 	.snapshot-menus {
 		flex-basis: auto;
 		order: -1;
+	}
+}
+
+/* Column headings that move down with the page (stat-tables.js, stickHead): white behind them, and a
+   line under them once they have moved */
+#playerTable thead {
+	position: relative;
+	z-index: 3;
+}
+#playerTable thead th {
+	background-color: #fff;
+}
+#playerTable thead.is-stuck tr:last-child th,
+#playerTable thead.is-stuck th[rowspan] {
+	box-shadow: inset 0 -1px 0 #0000004D;
+}
+
+/* On a phone, one group of columns at a time, picked with these buttons (stat-tables.js, groupSwitch) */
+.group-switch {
+	display: none;
+}
+@media (max-width: 767px) {
+	.group-switch {
+		display: flex;
+		gap: 6px;
+		margin: -8px 0 12px;
+		overflow-x: auto;
+	}
+	.group-switch button {
+		background: transparent;
+		border-radius: 999px;
+		box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
+		color: #3d4449 !important;
+		flex: none;
+		font-size: 0.75em;
+		font-weight: 600;
+		height: 2.5em;
+		letter-spacing: 0.02em;
+		line-height: 2.5em;
+		padding: 0 1.1em;
+		text-transform: none;
+	}
+	.group-switch button[aria-pressed="true"] {
+		background: #3d4449;
+		box-shadow: none;
+		color: #fff !important;
+	}
+	.group-view:not(.show-0) .grp-0,
+	.group-view:not(.show-1) .grp-1,
+	.group-view:not(.show-2) .grp-2,
+	.group-view:not(.show-3) .grp-3,
+	.group-view th.grp-head {
+		display: none;
+	}
+}
+
+/* On a phone, a smaller, tighter table, so a player's name and a group of columns fit the screen */
+@media (max-width: 767px) {
+	#playerTable {
+		font-size: 0.85em;
+	}
+	#playerTable th,
+	#playerTable td {
+		padding: 4px 3px !important;
+	}
+	#playerTable thead th.dt-orderable-asc,
+	#playerTable thead th.dt-orderable-desc {
+		padding-right: 3px !important;
+	}
+	#playerTable thead th span.dt-column-order {
+		display: none;
+	}
+}
+
+/* Player page (player.html): the name, his seasons, and the Season and Career tabs */
+.player-head {
+	margin-bottom: 1.5em;
+}
+.player-head h1 {
+	font-size: 2.25em;
+	margin: 0 0 0.5em;
+	line-height: 1.25;
+}
+.player-facts {
+	margin: 0.2em 0 1em;
+	font-size: 0.95em;
+}
+.player-tabs {
+	display: flex;
+	gap: 1.75em;
+	border-bottom: 1px solid rgba(210, 215, 217, 0.75);
+}
+.player-tabs [role="tab"] {
+	background: transparent;
+	border-radius: 0;
+	box-shadow: none;
+	border-bottom: 3px solid transparent;
+	color: #7f888f !important;
+	font-size: 0.85em;
+	height: auto;
+	letter-spacing: 0.06em;
+	line-height: 1;
+	margin-bottom: -1px;
+	padding: 0.6em 0 0.75em;
+}
+.player-tabs [role="tab"]:hover {
+	color: #3d4449 !important;
+}
+.player-tabs [role="tab"][aria-selected="true"] {
+	border-bottom-color: #f56a6a;
+	color: #3d4449 !important;
+}
+@media (max-width: 767px) {
+	.player-head h1 { font-size: 1.6em; }
+	.player-tabs { gap: 1.25em; }
+}
+#main > .inner > section.player-pane {
+	padding: 1.5em 0 0;
+	border-top: 0;
+}
+.player-pane[hidden] {
+	display: none !important;
+}
+
+/* Menus in a page heading (player name; team and season; league season): they read as the heading,
+   with a small red arrow, and underline on hover */
+select.head-select {
+	background: transparent url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f56a6a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.05em center / 0.45em;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+	display: inline-block;
+	font: inherit;
+	height: auto;
+	letter-spacing: inherit;
+	line-height: inherit;
+	max-width: 100%;
+	padding: 0 0.75em 0 0;
+	vertical-align: baseline;
+	width: auto;
+}
+select.head-select:hover,
+select.head-select:focus {
+	border: 0;
+	box-shadow: inset 0 -2px 0 #f56a6a;
+}
+select.head-select option {
+	font: 400 1rem "Open Sans", sans-serif;
+	letter-spacing: normal;
+}
+select.head-select.head-season {
+	color: #9fa4a8;
+	font-weight: 400;
+}
+.team-heading,
+.league-heading {
+	margin-bottom: 0.75em;
+}
+.team-heading select.head-select + select.head-select {
+	margin-left: 0.35em;
+}
+
+/* "Data updated through ...", under the table */
+p.data-through {
+	color: #9fa4a8;
+	font-size: 0.85em;
+	margin: 0.75em 0 0;
+}
+
+/* Seasons as 13-14 on a phone (stat-tables.js, seasonText) */
+@media (max-width: 767px) {
+	.yr-c { display: none; }
+}
+
+/* A fade at the right edge while a table has more columns to scroll to (stat-tables.js, edges) */
+.table-wrap {
+	position: relative;
+}
+.table-wrap::after {
+	background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95) 70%);
+	bottom: 0;
+	content: '';
+	opacity: 0;
+	pointer-events: none;
+	position: absolute;
+	right: 0;
+	top: 0;
+	transition: opacity 0.15s;
+	width: 2.25em;
+	z-index: 4;
+}
+.table-wrap::before {                /* an arrow beside the headings */
+	color: #3d4449;
+	content: '\203A';
+	font-size: 1.6em;
+	font-weight: 700;
+	line-height: 1;
+	opacity: 0;
+	pointer-events: none;
+	position: absolute;
+	right: 0.1em;
+	top: 0.35em;
+	transition: opacity 0.15s;
+	z-index: 5;
+}
+.table-wrap.more-right::after,
+.table-wrap.more-right::before {
+	opacity: 1;
+}
+
+/* Player page, Season tab: on a phone the row names stay in place while the rest scrolls sideways */
+table.snapshot-table thead {
+	position: relative;
+	z-index: 3;
+}
+table.snapshot-table thead th {
+	background-color: #fff;
+}
+@media (max-width: 767px) {
+	table.snapshot-table .row-label {
+		background-color: #fff;
+		left: 0;
+		position: sticky;
+		width: auto;
+		z-index: 1;
+	}
+	table.snapshot-table {
+		font-size: 0.9em;
+	}
+	table.snapshot-table th,
+	table.snapshot-table td {
+		padding: 4px 5px;
 	}
 }

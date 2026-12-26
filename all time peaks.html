@@ -6,11 +6,10 @@
 -->
 <html>
 	<head>
-		<title>BUCKETS - All-time peaks</title>
+		<title>All-time peaks | BUCKETS</title>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=58e77738" />
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
@@ -42,8 +41,46 @@
 				border-bottom: none;
 			}
 		</style>
+		<!-- site-head -->
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
+		<meta name="theme-color" content="#3d4449" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="assets/css/site.css?v=3b0ce7e1" />
+		<!-- /site-head -->
 	</head>
-	<body class="is-preload">
+	<body class="is-preload" data-section="stats">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="leaders.html">All-time leaders</a>
+							<a href="all%20time%20peaks.html">All-time peaks</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
 
 		<!-- Wrapper -->
 			<div id="wrapper">
@@ -52,16 +89,7 @@
 					<div id="main">
 						<div class="inner">
 
-							<!-- Header -->
-								<header id="header">
-									<a href="index.html" class="logo"><strong>BUCKETS</strong> NBA Stats</a>
-									<ul class="icons">
-										<li><a href="mailto:BUCKETS.stat@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
-									</ul>
-								</header>
-
 							<h2>All-time peaks</h2>
-							<h5 class="data-through" style="display:none"></h5>
 
 							<!-- Controls -->
 							<div class="filters">
@@ -88,78 +116,32 @@
 							<div class="table-container" style="overflow-x: auto;">
 								<table id="playerTable" class="display compact"></table>
 							</div>
+							<p class="data-through" style="display:none"></p>
 
 						</div>
 					</div>
 
-				<!-- Sidebar -->
-				<div id="sidebar">
-					<div class="inner">
-
-						<!-- Search -->
-							 <!-- not sure how to get Search to work
-								<section id="search" class="alt">
-									<form method="post" action="#">
-										<input type="text" name="query" id="query" placeholder="Search" />
-									</form>
-								</section>
-							-->
-
-						<!-- Menu -->
-							<nav id="menu">
-								<header class="major">
-									<h2>Menu</h2>
-								</header>
-								<ul>
-									<li><a href="index.html">Homepage</a></li>
-									<li>
-										<span class="opener">Stats</span>
-										<ul>
-											<li><a href="player.html">Player career</a></li>
-											<li><a href="snapshot.html">Player snapshot</a></li>
-											<li><a href="team.html">Team overview</a></li>
-											<li><a href="league.html">League summary</a></li>
-											<li><a href="leaders.html">All-time leaders</a></li>
-											<li><a href="all time peaks.html">All-time peaks</a></li>
-										</ul>
-									</li>
-									<li>
-										<span class="opener">Insights</span>
-										<ul>
-											<li><a href="floor raising.html">The Westbrook Theorem</a></li>
-										</ul>
-									</li>
-									<li><a href="methodology.html">Our stats explained</a></li>
-								</ul>
-							</nav>
-						
-						<!-- Section -->
-							<section>
-								<header class="major">
-									<h2>Get in touch</h2>
-								</header>
-								<ul class="contact">
-									<li class="icon solid fa-envelope"><a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a></li>
-								</ul>
-							</section>
-
-						<!-- Footer -->
-							<footer id="footer">
-								<p class="copyright">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
-							</footer>
-
-					</div>
-				</div>
 			</div>
 
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=308375e3"></script>
+		<!-- /site-footer -->
+
 			<!-- Scripts -->
-			<script src="assets/js/browser.min.js?v=ede97d6f"></script>
-			<script src="assets/js/breakpoints.min.js?v=0e2cd2bc"></script>
-			<script src="assets/js/util.js?v=3ece9010"></script>
-			<script src="assets/js/main.js?v=48f29511"></script>
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=734a612b"></script>
+			<script src="assets/js/stat-tables.js?v=17bacf69"></script>
 
 			<script>
 				$(function () {
@@ -187,7 +169,7 @@
 					var table = T.create({
 						el: '#playerTable',
 						rank: true,
-						pageLength: 25,
+						pageLength: 100,
 						lead: [
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '13em',
@@ -242,7 +224,6 @@
 					$('#tableSearch').on('input', function () { table.search(this.value); });
 				});
 			</script>
-
 
 	</body>
 </html>

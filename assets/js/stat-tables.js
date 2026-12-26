@@ -17,6 +17,7 @@
 //   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking')
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
+//   BucketsTables.fitHeads()                      size the menus in a page heading (select.head-select) to their choice
 //   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
@@ -294,6 +295,67 @@
 		};
 	}
 
+	// The bar at the top of the page stays in place (assets/css/site.css), so a table's column
+	// headings stay in place just under it
+	function barHeight() {
+		var bar = document.querySelector('.site-bar');
+		return bar ? bar.getBoundingClientRect().height : 0;
+	}
+
+	// Column headings stay in view while the page scrolls past a table: its header row moves down
+	// to sit just under the stats bar. (Done here rather than with CSS position: sticky, which can't
+	// work inside a box that scrolls sideways, as tables do on a phone.)
+	var heads = [], headsWaiting = false;
+	function moveHeads() {
+		headsWaiting = false;
+		var top = barHeight();
+		heads = heads.filter(function (t) { return document.body.contains(t); });
+		heads.forEach(function (t) {
+			var head = t.tHead;
+			if (!head) return;
+			var box = t.getBoundingClientRect(), h = head.offsetHeight;
+			var dy = Math.max(0, Math.min(top - box.top, box.height - h - (t.tBodies[0] && t.tBodies[0].rows[0] ? t.tBodies[0].rows[0].offsetHeight : 0)));
+			head.style.transform = dy > 0 ? 'translateY(' + dy + 'px)' : '';
+			head.classList.toggle('is-stuck', dy > 0);
+		});
+	}
+	function queueHeads() {
+		if (!headsWaiting) { headsWaiting = true; window.requestAnimationFrame(moveHeads); }
+	}
+	function stickHead(t) {
+		if (heads.indexOf(t) < 0) heads.push(t);
+		if (heads.length === 1 && !stickHead.on) {
+			stickHead.on = true;
+			window.addEventListener('scroll', queueHeads, { passive: true });
+			window.addEventListener('resize', queueHeads);
+		}
+		moveHeads();
+	}
+
+	// A fade at the right edge of a table's box while it has more columns to scroll to
+	// (stat-tables.css, .table-wrap)
+	function edges(box) {
+		box = $(box);
+		if (!box.length) return;
+		if (!box.parent().hasClass('table-wrap')) {
+			box.wrap('<div class="table-wrap"></div>');
+			box.on('scroll', function () { edge(box); });
+			$(window).on('resize', function () { edge(box); });
+		}
+		edge(box);
+	}
+	function edge(box) {
+		var b = box[0];
+		if (!b) return;
+		box.parent().toggleClass('more-right', b.scrollLeft + b.clientWidth < b.scrollWidth - 2);
+	}
+
+	// A season as 2013-14, or 13-14 on a phone (stat-tables.css, .yr-c)
+	function seasonText(season) {
+		season = String(season).trim();
+		return /^\d{4}-\d{2}$/.test(season) ? '<span class="yr-c">' + season.slice(0, 2) + '</span>' + season.slice(2) : season;
+	}
+
 	// On a phone, menu choices with a short name (data-short) show it, so the menus fit side by side
 	function shortNames() {
 		var phone = window.matchMedia('(max-width: 480px)');
@@ -316,14 +378,14 @@
 	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first
 	// opts.pageLength   rows per page; default: one page with every row
 	function create(opts) {
-		var $t = $(opts.el), dt = null, searchText = '', watcher = null;
+		var $t = $(opts.el), dt = null, searchText = '', watcher = null, shown = 0, shownView = null;
 
 		function draw(view, unit) {
 			var s = SUFFIX[unit], top = [], bottom = [], columns = [], sticky = 0;
 
 			opts.lead.forEach(function (c, i) {
 				var stick = c.stick && 'stick-col' + (sticky++ ? ' stick-2' : '');
-				top.push(th(c.label, c.title, 2, 1, stick));
+				top.push(th(c.label, c.title, 2, 1, classes(stick, 'grp-lead')));
 				columns.push({
 					data: c.data,
 					render: c.render,
@@ -335,16 +397,17 @@
 			});
 
 			var primary = columns.length;
-			VIEWS[view].forEach(function (g) {
-				var cols = g.cols;
-				top.push(th(text(g.label, s), g.title, 1, cols.length, 'group-separator', true));
+			VIEWS[view].forEach(function (g, gi) {
+				var cols = g.cols, grp = 'grp-' + gi;
+				top.push(th(text(g.label, s), g.title, 1, cols.length, classes('group-separator', 'grp-head', grp), true));
 				cols.forEach(function (c, j) {
 					var cls = classes(columns.length === primary && 'primary-stat',
-					                  j === cols.length - 1 && 'group-separator');
-					bottom.push(th(text(c.label, s), c.title, 1, 1, c.placeholder && 'placeholder-stat'));
+					                  j === cols.length - 1 && 'group-separator', grp);
+					bottom.push(th(text(c.label, s), c.title, 1, 1, classes(c.placeholder && 'placeholder-stat', grp)));
 					columns.push(statColumn(c, s, cls));
 				});
 			});
+			groupSwitch(view, s);
 
 			if (dt) { dt.destroy(); dt = null; }
 			$t.html('<thead><tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr></thead><tbody></tbody>');
@@ -362,12 +425,48 @@
 				pageLength: opts.pageLength,
 				info: !!opts.pageLength,
 				autoWidth: false,
-				fixedHeader: true,
 				layout: { topStart: null, topEnd: null,
 				          bottomStart: opts.pageLength ? 'info' : null, bottomEnd: opts.pageLength ? 'paging' : null },
 				drawCallback: opts.rank ? numberRanks : null
 			});
 			if (sticky > 1) placeSecond();
+			stickHead($t[0]);
+			edges($t.closest('.table-container'));
+		}
+
+		// On a phone, one group of columns at a time (Overall, Drivers, by context…), picked with a row
+		// of buttons above the table; the columns that lead the table always show (stat-tables.css)
+		function groupSwitch(view, s) {
+			var box = $t.closest('.table-container');
+			if (!box.length) return;
+			var groups = VIEWS[view];
+			if (view !== shownView) { shown = 0; shownView = view; }
+			shown = Math.min(shown, groups.length - 1);
+			// One row of buttons per table, kept across redraws (edges() wraps the box after the first)
+			var bar = box.data('switch');
+			if (!bar) {
+				bar = $('<div class="group-switch" role="group" aria-label="Columns">').insertBefore(box.parent('.table-wrap').length ? box.parent() : box);
+				box.data('switch', bar);
+			}
+			bar.empty();
+			groups.forEach(function (g, gi) {
+				$('<button type="button">').html(text(g.label, s).replace(/&shy;/g, ''))
+					.attr('aria-pressed', gi === shown)
+					.on('click', function () {
+						shown = gi;
+						bar.children().attr('aria-pressed', false);
+						$(this).attr('aria-pressed', true);
+						setShown(box, groups.length);
+					}).appendTo(bar);
+			});
+			box.addClass('group-view');
+			setShown(box, groups.length);
+		}
+		function setShown(box, n) {
+			for (var i = 0; i < 4; i++) box.toggleClass('show-' + i, i === shown);
+			box.scrollLeft(0);
+			moveHeads();
+			edge(box);
 		}
 
 		// The second column that stays in place sits against the first, whose width changes with the names shown
@@ -459,6 +558,9 @@
 	var SNAPSHOT = {
 		contexts: {
 			groups: [{ label: '', size: 3 }, { label: 'Drivers', title: TIP.drivers, size: 4 }],
+			// On a phone, one of these at a time (each lists the groups above it shows)
+			phone: [{ label: function (s) { return 'rPC' + s + ', cUSG%, rORTG'; }, groups: [0] },
+			        { label: 'Drivers', groups: [1] }],
 			rows: [
 				contextRow('Overall', 'Total', null, 'Total', 'Total', 'lead'),
 				contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball', 'gap'),
@@ -474,6 +576,8 @@
 			groups: [{ label: 'Total', size: 2 }, { label: 'Free throws', size: 2 }]
 				.concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
 				.concat({ label: 'Catch & shoot %', size: 2 }),
+			phone: [{ label: 'Total, free throws', groups: [0, 1] }, { label: '0-3 ft, 3-10 ft', groups: [2, 3] },
+			        { label: '10-16 ft, 16 ft-3P', groups: [4, 5] }, { label: '3P, catch & shoot', groups: [6, 7] }],
 			rows: [
 				{ label: 'Overall', cells: shotCells('Total', true) },
 				shotGroup('On-ball', 'On-ball', TIP.onball, ['ISO', 'PnR ball handler', 'Post-up', 'Misc']),
@@ -489,12 +593,21 @@
 		var spec = SNAPSHOT[key], s = SUFFIX[unit], heads = spec.rows[0].cells;
 		var two = !spec.noGroupRow ? 2 : 1;
 		var top = [th('', null, two, 1, 'row-label group-separator')], bottom = [], groupEnd = {}, i = 0;
-		spec.groups.forEach(function (g) {
-			if (two === 2) top.push(th(g.label, g.title, 1, g.size, 'group-separator'));
+		var phone = spec.phone || [], colGroup = {};
+		function phoneGroup(gi) {
+			for (var k = 0; k < phone.length; k++) if (phone[k].groups.indexOf(gi) >= 0) return k;
+			return -1;
+		}
+		spec.groups.forEach(function (g, gi) {
+			var k = phoneGroup(gi), grp = k >= 0 ? 'grp-' + k : null;
+			// A group shown on its own on a phone loses its header there: its button names it
+			var alone = k >= 0 && phone[k].groups.length === 1 && 'grp-head';
+			if (two === 2) top.push(th(g.label, g.title, 1, g.size, classes('group-separator', alone, grp)));
 			for (var j = 0; j < g.size; j++, i++) {
 				var c = heads[i];
+				colGroup[i] = grp;
 				bottom.push(th(text(c.label, s), c.title, 1, 1,
-					classes(j === g.size - 1 && 'group-separator', c.placeholder && 'placeholder-stat')));
+					classes(j === g.size - 1 && 'group-separator', c.placeholder && 'placeholder-stat', grp)));
 			}
 			groupEnd[i - 1] = true;
 		});
@@ -520,7 +633,7 @@
 				: rd.label;
 			rd.cells.forEach(function (c, j) {
 				var td = tr.insertCell();
-				td.className = classes(groupEnd[j] && 'group-separator', c && c.placeholder && 'placeholder-stat');
+				td.className = classes(groupEnd[j] && 'group-separator', c && c.placeholder && 'placeholder-stat', colGroup[j]);
 				if (!c) return;
 				if (c.placeholder) { td.innerHTML = '&ndash;'; td.title = c.title; return; }
 				var v = c.value(row, s);
@@ -545,6 +658,32 @@
 			});
 		}
 		spec.rows.forEach(function (rd) { addRow(rd, 0); });
+		if (phone.length) snapshotSwitch(table, phone, s);
+		stickHead(table);
+		edges($(table).closest('.table-container'));
+	}
+
+	// On a phone, one group of a Player page table's columns at a time, picked with a row of buttons
+	// above it (as on the other tables)
+	function snapshotSwitch(table, phone, s) {
+		var $tb = $(table), shown = Math.min($tb.data('shown') || 0, phone.length - 1);
+		var bar = $tb.prev('.group-switch');
+		if (!bar.length) bar = $('<div class="group-switch" role="group" aria-label="Columns">').insertBefore($tb);
+		bar.empty();
+		function set(k) {
+			shown = k;
+			$tb.data('shown', k);
+			for (var i = 0; i < 4; i++) $tb.toggleClass('show-' + i, i === k);
+			bar.children().each(function (i) { $(this).attr('aria-pressed', i === k); });
+			$tb.closest('.table-container').scrollLeft(0);
+			moveHeads();
+			edge($tb.closest('.table-container'));
+		}
+		phone.forEach(function (p, k) {
+			$('<button type="button">').text(text(p.label, s)).on('click', function () { set(k); }).appendTo(bar);
+		});
+		$tb.addClass('group-view');
+		set(shown);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -827,8 +966,9 @@
 	}
 
 	// Player Snapshot page for one player-season
+	// A player's page: with a season, its Season tab; without, its Career tab
 	function snapshotURL(name, season, type) {
-		return 'snapshot.html?' + $.param(withType({ player: name, season: season }, type));
+		return 'player.html?' + $.param(withType({ player: name, season: season }, type));
 	}
 
 	// A player's name, linked to that player-season's snapshot
@@ -845,9 +985,31 @@
 		return '<a href="team.html?' + $.param(withType({ team: team, season: season }, type)) + '">' + team + '</a>';
 	}
 
+	// A menu in a page heading (select.head-select, stat-tables.css) reads as the heading's text: it is
+	// as wide as its current choice, not its longest one
+	var measure = null;
+	function fitHead(sel) {
+		var opt = sel.options[sel.selectedIndex];
+		if (!opt) return;
+		var cs = getComputedStyle(sel);
+		measure = measure || document.createElement('canvas').getContext('2d');
+		measure.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+		var w = measure.measureText(opt.text).width + (parseFloat(cs.letterSpacing) || 0) * opt.text.length +
+			parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
+		sel.style.width = Math.ceil(w) + 'px';
+	}
+	function fitHeads() {
+		$('select.head-select').each(function () { fitHead(this); });
+	}
+	$(document).on('change', 'select.head-select', function () { fitHead(this); });
+	$(window).on('resize', fitHeads);
+	if (document.fonts) document.fonts.ready.then(fitHeads);
+
 	window.BucketsTables = {
 		create: create,
 		shortNames: shortNames,
+		fitHeads: fitHeads,
+		seasonText: seasonText,
 		views: VIEWS,
 		urlParam: urlParam,
 		types: TYPES,

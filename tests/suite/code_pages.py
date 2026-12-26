@@ -30,3 +30,10 @@ def run():
                         "--check"], capture_output=True, text=True)
     check(P, "Pages' style and script links have current version tags (stamp_assets.py --check)",
           r.returncode == 0, [ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip()])
+
+    # Every page has the current copy of the shared head, top bar and footer (partials/, copied in by
+    # scripts/site/build_nav.py); otherwise a menu change reaches only some pages
+    r = subprocess.run([sys.executable, os.path.join(REPO_ROOT, "scripts", "site", "build_nav.py"),
+                        "--check"], capture_output=True, text=True)
+    check(P, "Pages have the current shared head, bar and footer (build_nav.py --check)",
+          r.returncode == 0, [ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip()])

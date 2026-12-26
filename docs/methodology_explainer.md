@@ -57,13 +57,13 @@ Our stats show the very different jobs these players did:
 
 ![Isaiah Thomas, 2016-17](images/methodology/isaiah-thomas-2016-17.png) ![Stephen Curry, 2018-19](images/methodology/stephen-curry-2018-19.png) ![Giannis Antetokounmpo, 2020-21](images/methodology/giannis-antetokounmpo-2020-21.png)
 
-- [Thomas](snapshot.html?player=Isaiah%20Thomas&season=2016-17) was an on-ball engine, adding a lot of value there on huge volume. When he didn't have the ball, he was also one of the most valuable spacers in the league, and he added some value in transition.
-- [Curry](snapshot.html?player=Stephen%20Curry&season=2018-19) was the inverse. He was the most valuable spacer in the league, and complemented it with a smaller but efficient on-ball role. He also played a lot in transition and added some value there.
-- [Giannis](snapshot.html?player=Giannis%20Antetokounmpo&season=2020-21)'s volume was skewed more to transition and attacking the rim off ball. He also had a sizable on-ball role and added good value there, but not to the elite heights that Thomas reached. And he was a negative as a spacer.
+- [Thomas](player.html?player=Isaiah%20Thomas&season=2016-17) was an on-ball engine, adding a lot of value there on huge volume. When he didn't have the ball, he was also one of the most valuable spacers in the league, and he added some value in transition.
+- [Curry](player.html?player=Stephen%20Curry&season=2018-19) was the inverse. He was the most valuable spacer in the league, and complemented it with a smaller but efficient on-ball role. He also played a lot in transition and added some value there.
+- [Giannis](player.html?player=Giannis%20Antetokounmpo&season=2020-21)'s volume was skewed more to transition and attacking the rim off ball. He also had a sizable on-ball role and added good value there, but not to the elite heights that Thomas reached. And he was a negative as a spacer.
 
 If you watched those players in those years, you'll hopefully see that the stats are painting a picture that matches what you saw on the court.
 
-You can see any player-season this way on the [Player Snapshot](snapshot.html) page, follow a career on [Player Career](player.html), see how a team's roles fit together on [Team overview](team.html), or compare to the league that year on [League summary](league.html). To put a player in broader context, every season since 2005-06 is in the [All-time leaders](leaders.html) and [All-time peaks](all%20time%20peaks.html) pages.
+You can see any player-season this way on a [player's page](player.html?view=season), follow his career on its [Career tab](player.html), see how a team's roles fit together on [Team overview](team.html), or compare to the league that year on [League summary](league.html). To put a player in broader context, every season since 2005-06 is in the [All-time leaders](leaders.html) and [All-time peaks](all%20time%20peaks.html) pages.
 
 ---
 

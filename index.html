@@ -8,23 +8,86 @@
 	<head>
 		<title>BUCKETS NBA Stats</title>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
 		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=591fd745" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=58e77738" />
 		<style>
-			/* Homepage: the leaders table only as wide as its contents, on the left, rows on one line */
-			.home-leaders #playerTable { table-layout: auto; width: auto !important; margin-left: 0 !important; }
+			/* Homepage: the leaders table, rows on one line */
+			.home-leaders #playerTable { table-layout: auto; width: 100% !important; margin-left: 0 !important; }
 			.home-leaders #playerTable td, .home-leaders #playerTable th { white-space: nowrap; }
 			.home-leaders #playerTable th.num, .home-leaders #playerTable td.num { text-align: right; }
 			.home-leaders #playerTable th.bold-name { text-align: left; }
 			.home-leaders #playerTable thead th { white-space: normal; vertical-align: bottom; }
-			.home-note { font-size: 0.9em; margin: 0.75em 0 1.5em; max-width: 40em; }
-			.home-links { flex-wrap: wrap; row-gap: 0.75em; }
+			.home-note { font-size: 0.9em; margin: 0.75em 0 0; }
+
+			/* One centred column on a 12-column grid. Wide screens: what the site measures and the featured
+			   article on the left (5 columns), this season's leaders on the right (7), all on the first screen.
+			   Narrower: one column, in the order intro, leaders, article. */
+			#main > .inner { max-width: 110em; margin: 0 auto; }
+			.home-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2.5em; padding-top: 1em; }
+			.home-intro h1 { font-size: 2.75em; line-height: 1.15; margin: 0 0 0.4em; }
+			@media (max-width: 736px) { .home-intro h1 { font-size: 2.1em; } }
+			.home-intro p { font-size: 1.1em; margin-bottom: 1.25em; }
+			.home-intro .actions, .home-feature .actions { margin: 0 0 0 -1em; }
+			.home-grid h2 { font-size: 1.35em; margin: 0; }
+			.home-head { align-items: center; border-bottom: 2px solid #f56a6a; display: flex; gap: 1em;
+				justify-content: space-between; margin-bottom: 1em; padding-bottom: 0.5em; }
+			.home-head select { width: auto; height: 2.25em; }
+			.home-feature h3 { margin: 0 0 0.1em; }
+			.home-feature h3 a { border-bottom: 0; color: inherit; }
+			.home-feature h3 a:hover { color: #f56a6a !important; }
+			.home-feature .article-date { color: #7f888f; font-size: 0.85em; margin: 0 0 0.5em; }
+			@media (min-width: 1000px) {
+				.home-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas:
+					"intro intro intro intro intro . main main main main main main"
+					"feature feature feature feature feature . main main main main main main";
+					column-gap: 2em; row-gap: 3em; align-items: start; padding-top: 2em; }
+				.home-intro { grid-area: intro; }
+				.home-main { grid-area: main; }
+				.home-feature { grid-area: feature; border-top: 1px solid rgba(210, 215, 217, 0.75); padding-top: 2em; }
+			}
 		</style>
+		<!-- site-head -->
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
+		<meta name="theme-color" content="#3d4449" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="assets/css/site.css?v=3b0ce7e1" />
+		<!-- /site-head -->
 	</head>
 	<body class="is-preload">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="leaders.html">All-time leaders</a>
+							<a href="all%20time%20peaks.html">All-time peaks</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
 
 		<!-- Wrapper -->
 			<div id="wrapper">
@@ -33,132 +96,67 @@
 					<div id="main">
 						<div class="inner">
 
-							<!-- Header -->
-								<header id="header">
-									<a href="index.html" class="logo"><strong>BUCKETS</strong> NBA Stats</a>
-									<ul class="icons">
-										<li><a href="mailto:BUCKETS.stat@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
+							<div class="home-grid">
+								<!-- What the site measures -->
+								<div class="home-intro">
+									<h1>Measuring creation in the NBA</h1>
+									<p>We count the points a player creates by scoring and playmaking, and value them against what a typical player would have done in the same context and role.</p>
+									<ul class="actions">
+										<li><a href="methodology.html" class="button">How our stats work</a></li>
 									</ul>
-								</header>
-
-							<!-- Banner -->
-								<section id="banner">
-									<div class="content">
-										<header>
-											<h1>Who are the best offensive creators in the NBA?</h1>
-										</header>
-										<p>We count the points a player creates by scoring and playmaking, and value them against what a random player would have done in the same context and role.</p>
-										<ul class="actions">
-											<li><a href="methodology.html" class="button">How our stats work</a></li>
-										</ul>
-									</div>
-								</section>
+								</div>
 
 								<!-- This season's leaders -->
-								<section>
-									<header class="major">
+								<section class="home-main">
+									<div class="home-head">
 										<h2>This season's leaders</h2>
-									</header>
-									<p class="data-through" style="display:none"></p>
-									<div class="filters"><select id="homeContext" aria-label="Data"></select></div>
+										<select id="homeContext" aria-label="Data"></select>
+									</div>
 									<div class="home-leaders">
 										<table id="playerTable" class="display compact"></table>
 									</div>
 									<p class="home-note" id="homeNote"></p>
-									<ul class="actions small home-links">
-										<li><a href="league.html" class="button small">Every player this season</a></li>
-										<li><a href="player.html" class="button small">Player career</a></li>
-										<li><a href="team.html" class="button small">Team overview</a></li>
-										<li><a href="leaders.html" class="button small">All-time leaders</a></li>
-										<li><a href="all%20time%20peaks.html" class="button small">All-time peaks</a></li>
-									</ul>
+									<p class="data-through" style="display:none"></p>
 								</section>
 
 								<!-- Featured article -->
-								<section>
-									<header class="major">
-										<h2>Featured article</h2>
-									</header>
-									<h3>The Westbrook Theorem</h3>
-									<p>Quantifying the value of floor-raising.</p>
+								<section class="home-feature">
+									<h2>Featured article</h2>
+									<h3><a href="wemby%20off%20ball.html">The off-ball GOAT?</a></h3>
+									<p class="article-date"><time datetime="2026-12-26">December 26, 2026</time></p>
+									<p>How Victor Wembanyama adds his value without the ball in his hands.</p>
 									<ul class="actions">
-										<li><a href="floor%20raising.html" class="button">Read it</a></li>
+										<li><a href="wemby%20off%20ball.html" class="button">Read it</a></li>
 									</ul>
 								</section>
+							</div>
 
 						</div>
 					</div>
 
-				<!-- Sidebar -->
-				<div id="sidebar">
-					<div class="inner">
-
-						<!-- Search -->
-							 <!-- not sure how to get Search to work
-								<section id="search" class="alt">
-									<form method="post" action="#">
-										<input type="text" name="query" id="query" placeholder="Search" />
-									</form>
-								</section>
-							-->
-
-						<!-- Menu -->
-							<nav id="menu">
-								<header class="major">
-									<h2>Menu</h2>
-								</header>
-								<ul>
-									<li><a href="index.html">Homepage</a></li>
-									<li>
-										<span class="opener">Stats</span>
-										<ul>
-											<li><a href="player.html">Player career</a></li>
-											<li><a href="snapshot.html">Player snapshot</a></li>
-											<li><a href="team.html">Team overview</a></li>
-											<li><a href="league.html">League summary</a></li>
-											<li><a href="leaders.html">All-time leaders</a></li>
-											<li><a href="all time peaks.html">All-time peaks</a></li>
-										</ul>
-									</li>
-									<li>
-										<span class="opener">Insights</span>
-										<ul>
-											<li><a href="floor raising.html">The Westbrook Theorem</a></li>
-										</ul>
-									</li>
-									<li><a href="methodology.html">Our stats explained</a></li>
-								</ul>
-							</nav>
-						
-						<!-- Section -->
-							<section>
-								<header class="major">
-									<h2>Get in touch</h2>
-								</header>
-								<ul class="contact">
-									<li class="icon solid fa-envelope"><a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a></li>
-								</ul>
-							</section>
-
-						<!-- Footer -->
-							<footer id="footer">
-								<p class="copyright">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
-							</footer>
-
-					</div>
-				</div>
 			</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=308375e3"></script>
+		<!-- /site-footer -->
 
 		<!-- Scripts -->
 			<script src="assets/js/jquery.min.js?v=b82d238d"></script>
-			<script src="assets/js/browser.min.js?v=ede97d6f"></script>
-			<script src="assets/js/breakpoints.min.js?v=0e2cd2bc"></script>
-			<script src="assets/js/util.js?v=3ece9010"></script>
-			<script src="assets/js/main.js?v=48f29511"></script>
 			<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
 			<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=734a612b"></script>
+			<script src="assets/js/stat-tables.js?v=17bacf69"></script>
 
 			<script>
 				// This season's top 10 by relative points created per game (regular season, same minimum

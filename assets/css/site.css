@@ -1,0 +1,360 @@
+/* Layout shared by every page: the bar at the top, the page body and the footer
+   (partials/*.html, copied into each page by scripts/site/build_nav.py). Loaded after the theme
+   (main.css) and the table styles, so these rules win. */
+
+:root {
+	--ink: #3d4449;          /* headings, the stats bar */
+	--text: #7f888f;
+	--accent: #f56a6a;
+	--line: rgba(210, 215, 217, 0.75);
+	--bar-h: 3.5rem;         /* the bar's height (site.js measures it): what stays at the top while scrolling */
+}
+
+/* The theme's sidebar layout is gone: one column, full width */
+#wrapper {
+	display: block;
+	min-height: 0;
+}
+#main > .inner {
+	padding: 1.75em 4em 2em;
+}
+@media screen and (max-width: 1280px) {          /* lined up with the bar */
+	#main > .inner {
+		padding: 1.5em 2em 2em;
+	}
+}
+@media screen and (max-width: 736px) {
+	#main > .inner {
+		padding: 1.25em 1em 1.5em;
+	}
+}
+
+.bar-inner {
+	max-width: 110em;
+	margin: 0 auto;
+	padding: 0 4em;
+	display: flex;
+	align-items: center;
+	gap: 1.5em;
+}
+@media screen and (max-width: 1280px) {
+	.bar-inner { padding: 0 2em; }
+}
+@media screen and (max-width: 736px) {
+	.bar-inner { padding: 0 1em; gap: 0.75em; }
+}
+
+/* ------------------------------------------------------------------ *
+ *  The bar at the top: name, search, and the four sections. Stays at  *
+ *  the top. Stats opens a list of the stats pages. On a phone the     *
+ *  search box takes a second line.                                    *
+ * ------------------------------------------------------------------ */
+
+.site-bar {
+	background: var(--ink);
+	position: sticky;
+	top: 0;
+	z-index: 1000;
+}
+.site-bar .bar-inner {
+	height: 3.5rem;
+}
+.bar-brand {
+	border-bottom: 0;
+	color: #fff !important;
+	font-family: "Roboto Slab", serif;
+	font-size: 1.2em;
+	white-space: nowrap;
+}
+.bar-brand strong {
+	color: #fff;
+}
+.bar-brand span {
+	color: rgba(255, 255, 255, 0.65);
+}
+.bar-main {
+	align-items: center;
+	display: flex;
+	gap: 1.75em;
+	margin-left: auto;
+}
+.bar-main > a,
+.bar-drop-btn {
+	border-bottom: 2px solid transparent;
+	color: rgba(255, 255, 255, 0.85) !important;
+	font-size: 0.85em;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	padding: 0.35em 0;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+.bar-drop-btn {
+	background: none;
+	border-radius: 0;
+	box-shadow: none;
+	height: auto;
+	line-height: inherit;
+}
+.bar-drop-btn::after {          /* a small arrow: it opens a list */
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	content: '';
+	display: inline-block;
+	height: 0.4em;
+	margin: 0 0 0.2em 0.45em;
+	transform: rotate(45deg);
+	width: 0.4em;
+}
+.bar-main > a:hover,
+.bar-drop-btn:hover,
+.bar-main > [aria-current],
+.bar-drop-btn[aria-current],
+.bar-drop-btn[aria-expanded="true"] {
+	border-bottom-color: var(--accent);
+	color: #fff !important;
+}
+
+/* The stats pages, under Stats */
+.bar-drop {
+	position: relative;
+}
+.bar-sub {
+	background: #fff;
+	border-radius: 0.375em;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+	display: none;
+	flex-direction: column;
+	left: -1em;
+	min-width: 13em;
+	padding: 0.4em 0;
+	position: absolute;
+	top: calc(100% + 0.6em);
+}
+.bar-sub.is-open {
+	display: flex;
+}
+.bar-sub a {
+	border-bottom: 0;
+	border-left: 3px solid transparent;
+	color: var(--ink) !important;
+	padding: 0.55em 1em;
+	white-space: nowrap;
+}
+.bar-sub a:hover {
+	background: rgba(230, 235, 237, 0.6);
+}
+.bar-sub a[aria-current] {
+	border-left-color: var(--accent);
+	font-weight: 600;
+}
+
+/* Search */
+.bar-search {
+	flex: 0 1 20em;
+	position: relative;
+}
+.bar-search input[type="search"] {
+	background: rgba(255, 255, 255, 0.12);
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	border-radius: 0.375em;
+	color: #fff;
+	height: 2.25em;
+	padding: 0 0.75em;
+	width: 100%;
+}
+.bar-search input[type="search"]::placeholder {
+	color: rgba(255, 255, 255, 0.65);
+}
+.bar-search input[type="search"]:focus {
+	background: #fff;
+	border-color: #fff;
+	box-shadow: none;
+	color: var(--ink);
+}
+.bar-search input[type="search"]:focus::placeholder {
+	color: var(--text);
+}
+.bar-results {
+	background: #fff;
+	border-radius: 0.375em;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+	left: 0;
+	list-style: none;
+	margin: 0.3em 0 0;
+	max-width: calc(100vw - 2em);
+	min-width: 100%;
+	padding: 0.3em 0;
+	position: absolute;
+	top: 100%;
+	width: max-content;
+}
+.bar-results li {
+	padding: 0;
+}
+.bar-results a {
+	border-bottom: 0;
+	color: var(--ink);
+	display: flex;
+	gap: 1.5em;
+	justify-content: space-between;
+	padding: 0.45em 0.9em;
+	white-space: nowrap;
+}
+.bar-results li.is-active a,
+.bar-results a:hover {
+	background: rgba(230, 235, 237, 0.6);
+	color: var(--ink) !important;
+}
+.bar-results .bar-name {
+	font-weight: 600;
+}
+.bar-results .bar-none {
+	color: var(--text);
+	padding: 0.45em 0.9em;
+}
+
+/* Laptop widths: a little tighter */
+@media screen and (max-width: 1100px) {
+	.bar-main { gap: 1.25em; }
+	.bar-search { flex-basis: 15em; }
+}
+
+/* Phone and small tablet: name and sections on the first line, search on the second; the stats
+   pages open as a full-width list */
+@media screen and (max-width: 860px) {
+	.site-bar .bar-inner {
+		flex-wrap: wrap;
+		height: auto;
+		padding-bottom: 0.6em;
+		row-gap: 0;
+	}
+	.bar-brand {
+		font-size: 1.05em;
+		line-height: 2.75rem;
+	}
+	.bar-brand span { display: none; }
+	.bar-main { gap: 0.9em; }
+	.bar-main > a,
+	.bar-drop-btn { font-size: 0.78em; letter-spacing: 0.02em; }
+	.bar-search {
+		flex: 1 1 100%;
+		order: 3;
+	}
+	.bar-drop {
+		position: static;
+	}
+	.bar-sub {
+		border-radius: 0;
+		left: 0;
+		right: 0;
+		top: 100%;
+	}
+	.bar-sub a {
+		padding: 0.75em 1em;
+	}
+}
+@media screen and (max-width: 360px) {
+	.bar-main { gap: 0.6em; }
+	.bar-main > a,
+	.bar-drop-btn { letter-spacing: 0; }
+	.bar-drop-btn::after { margin-left: 0.3em; }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Footer                                                             *
+ * ------------------------------------------------------------------ */
+
+.site-foot {
+	border-top: 1px solid var(--line);
+	font-size: 0.9em;
+	margin-top: 2em;
+	padding: 1.75em 0 2.5em;
+}
+.site-foot .bar-inner {
+	align-items: flex-start;
+	flex-direction: column;
+	gap: 0.6em;
+}
+.foot-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em 1.5em;
+}
+.foot-copy {
+	font-size: 0.85em;
+	margin: 0;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Text pages (About, Insights): a column wide enough to read        *
+ * ------------------------------------------------------------------ */
+
+/* Reading pages (About, Insights and its articles; Methodology in its own page styles) sit on the
+   homepage's 12-column grid, whose edges are the bar's. On a wide screen the text takes columns 4 to 9,
+   a comfortable line length, and the title 4 to 11 so it fits on a line; narrower, one centred column. */
+body[data-section="about"] #main > .inner > section,
+body[data-section="insights"] #main > .inner > section {
+	margin: 0 auto;
+	max-width: 46em;
+}
+@media (min-width: 1100px) {
+	body[data-section="about"] #main > .inner > section,
+	body[data-section="insights"] #main > .inner > section {
+		column-gap: 2em;
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		max-width: none;
+	}
+	body[data-section="about"] #main > .inner > section > *,
+	body[data-section="insights"] #main > .inner > section > * {
+		grid-column: 4 / span 6;
+		min-width: 0;
+	}
+	body[data-section="about"] #main > .inner > section > header.main,
+	body[data-section="insights"] #main > .inner > section > header.main {
+		grid-column: 4 / span 8;
+	}
+}
+.text-page h1 {
+	font-size: 2.5em;
+}
+.article-list {
+	list-style: none;
+	margin: 2em 0 0;
+	padding: 0;
+}
+.article-list li {
+	border-top: 1px solid var(--line);
+	padding: 1.25em 0 0.25em;
+}
+.article-list .article-title {
+	border-bottom: 0;
+	color: var(--ink);
+	font-family: "Roboto Slab", serif;
+	font-size: 1.35em;
+	font-weight: 700;
+}
+.article-list .article-title:hover {
+	color: var(--accent) !important;
+}
+.article-list p {
+	margin: 0.4em 0 1em;
+}
+.article-list p.article-date {
+	color: var(--text);
+	font-size: 0.85em;
+	margin: 0.15em 0 0;
+}
+
+/* Links to a place on a page (#section) land below the stats bar, not under it */
+html {
+	scroll-padding-top: calc(var(--bar-h) + 1em);
+}
+
+/* Article charts open full size when tapped (site.js) */
+a.chart-link {
+	border-bottom: 0;
+	cursor: zoom-in;
+	display: block;
+}
