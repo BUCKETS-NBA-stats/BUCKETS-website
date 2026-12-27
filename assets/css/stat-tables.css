@@ -863,6 +863,27 @@ table.snapshot-table thead th {
 	box-shadow: none !important;
 }
 
+/* Player page, Season tab, between a phone and a wide screen: the menus in a row above the card, as on
+   either side of this width */
+@media (min-width: 768px) and (max-width: 980px) {
+	.snapshot-top {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 1.75em;
+	}
+	.snapshot-menus {
+		flex: none;
+		max-width: 500px;
+		order: -1;
+		width: 100%;
+	}
+	.snapshot-graphic {
+		flex: none;
+		max-width: 400px;
+		width: 100%;
+	}
+}
+
 /* Player page, Season tab, on a wide screen: the menus in a row at the top (as on the Career tab), then
    the overview card beside the most similar seasons, then Summary and Shot chart across the full
    width, each under a rule. The same 12 columns as the homepage; a phone keeps one column. */
