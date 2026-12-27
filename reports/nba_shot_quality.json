@@ -1,10 +1,10 @@
 {
-  "generated_at_utc": "2026-12-26T09:02:45.372889+00:00",
+  "generated_at_utc": "2026-12-27T09:04:05.922839+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
-  "games_played": 457,
-  "games_with_xfg": 454,
+  "games_played": 465,
+  "games_with_xfg": 462,
   "games_pending": 0,
   "games_without_xfg": [
     "0022600189",
@@ -12,8 +12,8 @@
     "0022601212"
   ],
   "coverage_of_final_games": 0.9934,
-  "shots": 74672,
-  "assisted_makes": 23199,
+  "shots": 75973,
+  "assisted_makes": 23590,
   "shooter_match_rate": 0.9988,
   "league_xfg": 0.483,
   "league_fg_pct": 0.4741,

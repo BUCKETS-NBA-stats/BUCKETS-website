@@ -1,17 +1,17 @@
 {
-  "generated_at_utc": "2026-12-26T09:02:26.645935+00:00",
+  "generated_at_utc": "2026-12-27T09:03:39.679837+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
-  "games": 457,
-  "games_saved": 457,
-  "games_split": 457,
-  "possessions": 90004,
-  "possessions_per_48": 98.03,
-  "players": 506,
-  "minutes_within_tolerance_rate": 0.9981,
-  "minutes_within_1_rate": 0.9971,
-  "minutes_total_gap": 0.000174,
+  "games": 465,
+  "games_saved": 465,
+  "games_split": 465,
+  "possessions": 91551,
+  "possessions_per_48": 98.0,
+  "players": 507,
+  "minutes_within_tolerance_rate": 0.999,
+  "minutes_within_1_rate": 0.9984,
+  "minutes_total_gap": 0.000188,
   "games_box_minutes_off": [
     "0022600111",
     "0022600127"
@@ -24,41 +24,41 @@
       "box": 0.0
     },
     {
-      "game_id": "0022600432",
-      "PLAYER_ID": 1631172,
-      "floor": 23.2,
-      "box": 16.0
+      "game_id": "0022600445",
+      "PLAYER_ID": 202978,
+      "floor": 12.0,
+      "box": 0.0
     },
     {
-      "game_id": "0022600432",
-      "PLAYER_ID": 1631250,
-      "floor": 26.3,
-      "box": 33.0
-    },
-    {
-      "game_id": "0022600432",
-      "PLAYER_ID": 1626168,
-      "floor": 19.7,
-      "box": 13.0
+      "game_id": "0022600445",
+      "PLAYER_ID": 203932,
+      "floor": 13.7,
+      "box": 22.0
     },
     {
       "game_id": "0022600346",
       "PLAYER_ID": 1642863,
       "floor": 12.5,
       "box": 19.0
+    },
+    {
+      "game_id": "0022601219",
+      "PLAYER_ID": 1630530,
+      "floor": 33.9,
+      "box": 39.0
     }
   ],
-  "turnovers": 13068,
-  "box_turnovers": 13066,
+  "turnovers": 13292,
+  "box_turnovers": 13290,
   "turnovers_within_1_rate": 0.998,
-  "bad_pass_turnovers": 6329,
+  "bad_pass_turnovers": 6430,
   "games_not_split": 0,
-  "subs": 62186,
+  "subs": 63262,
   "subs_unmatched": 0,
   "short_lineups": 4,
   "short_after_carry": 0,
-  "long_lineups": 3,
-  "seconds": 68.3,
+  "long_lineups": 5,
+  "seconds": 68.7,
   "problems": [],
   "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_pbp_possessions.parquet"
 }
