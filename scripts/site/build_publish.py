@@ -14,6 +14,8 @@ What goes in:
   - assets/css, assets/js, assets/webfonts, images
   - the data the pages load: assets/data/site/, league-table-site*.csv, all-time-peaks.csv,
     reports/data_through.json
+  - robots.txt, and sitemap.xml, which it writes: the address of every page except 404.html (the page
+    Cloudflare shows for an address that doesn't exist), as Cloudflare serves them (no .html)
 
 Then it checks that every local file a page links to (src= and href=) is in the folder, that no file is
 over Cloudflare's 25 MiB limit, and that there are fewer than 20,000 files. Exits 1 if any check fails, so
@@ -32,7 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -53,11 +55,15 @@ OLD_PAGES = {
 
 FOLDERS = ["assets/css/", "assets/js/", "assets/webfonts/", "images/", "assets/data/site/"]
 FILES = [
+    "robots.txt",
     "assets/data/league-table-site.csv",
     "assets/data/league-table-site-playoffs.csv",
     "assets/data/all-time-peaks.csv",
     "reports/data_through.json",
 ]
+
+SITE_URL = "https://creatingbuckets.com/"
+NOT_FOUND = "404.html"
 
 MAX_FILE_BYTES = 25 * 1024 * 1024      # Cloudflare Pages: 25 MiB per file
 MAX_FILES = 20000                      # Cloudflare Pages free plan: 20,000 files
@@ -83,9 +89,11 @@ def tracked_files() -> list[str]:
 
 
 def wanted(path: str) -> bool:
+    if path in FILES:
+        return True
     if "/" not in path:
         return path.endswith(".html") and path not in OLD_PAGES
-    return path in FILES or any(path.startswith(f) for f in FOLDERS)
+    return any(path.startswith(f) for f in FOLDERS)
 
 
 def local_links(html: str) -> list[str]:
@@ -95,10 +103,22 @@ def local_links(html: str) -> list[str]:
     for link in LINK.findall(html):
         if re.match(r"^[a-z]+:", link, re.I) or link.startswith(("#", "//")) or "'" in link or "+" in link:
             continue
-        path = unquote(link.split("#")[0].split("?")[0].replace("&amp;", "&"))
+        path = unquote(link.split("#")[0].split("?")[0].replace("&amp;", "&")).lstrip("/")
         if path:
             paths.append(path)
     return paths
+
+
+def sitemap(pages: list[str]) -> str:
+    """sitemap.xml listing each page at the address Cloudflare serves it from."""
+    urls = []
+    for p in sorted(pages):
+        if p == NOT_FOUND:
+            continue
+        name = "" if p == "index.html" else quote(p[:-len(".html")])
+        urls.append(f"  <url><loc>{SITE_URL}{name}</loc></url>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n")
 
 
 def main() -> int:
@@ -119,6 +139,11 @@ def main() -> int:
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(src, dst)
         total += os.path.getsize(dst)
+
+    pages = [p for p in files if p.endswith(".html")]
+    os.makedirs(tmp, exist_ok=True)
+    with open(os.path.join(tmp, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(sitemap(pages))
 
     problems = []
     have = set(files)
@@ -146,8 +171,7 @@ def main() -> int:
     if os.path.exists(out):
         shutil.rmtree(out)
     os.replace(tmp, out)
-    pages = sum(p.endswith(".html") for p in files)
-    print(f"[OK]   {args.out}/: {len(files)} files ({pages} pages), {total / 2**20:.1f} MiB")
+    print(f"[OK]   {args.out}/: {len(files) + 1} files ({len(pages)} pages), {total / 2**20:.1f} MiB")
     return 0
 
 

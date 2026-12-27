@@ -1,11 +1,12 @@
 # BUCKETS Project Plan & Progress
 
 ## Overview
-BUCKETS is a custom NBA stats website hosted on GitHub Pages. The goal is to fully automate the data pipeline from raw source data → calculated metrics → published website, replacing manual Google Sheets workflows.
+BUCKETS is a custom NBA stats website at creatingbuckets.com, hosted on Cloudflare Pages. The goal is to fully automate the data pipeline from raw source data → calculated metrics → published website, replacing manual Google Sheets workflows.
 
 ## Architecture
 - **Website**: Static HTML (HTML5 UP Editorial theme), DataTables, jQuery, Papa Parse, Select2, Highcharts
-- **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub where Actions rebuild the combined CSV and deploy via GitHub Pages
+- **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub
+- **Hosting**: Cloudflare Pages (project buckets-website) builds the site on every push to main: scripts/site/build_publish.py copies the site's files into _site/, which Cloudflare publishes at creatingbuckets.com (and www.creatingbuckets.com). The old GitHub Pages address (buckets-nba-stats.github.io/BUCKETS-website) still serves the repo, but every page sends its visitors on to the same page at creatingbuckets.com (the first line of partials/head.html)
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
 - **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` early each morning (registered by `scripts/local/create_scheduled_task.ps1`)
 - **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
@@ -29,7 +30,7 @@ scripts/build_master.py → assets/data/league-table-combined.csv, shot-chart-co
 ↓
 scripts/site/build_site_data.py, build_peaks.py → assets/data/site/, league-table-site*.csv, all-time-peaks.csv
 ↓
-tests/test_end_to_end.py (gate) → commit + push → GitHub Pages serves the website
+tests/test_end_to_end.py (gate) → commit + push → Cloudflare Pages publishes the website (scripts/site/build_publish.py)
 
 ## Key Metrics / Columns
 - PC = Points created: points the player scored or set up, including free throws
@@ -111,7 +112,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type) |
 | scripts/site/build_peaks.py | All-time peaks file |
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
-| scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load) into _site/ for Cloudflare Pages, and checks every page's links |
+| scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load, robots.txt) into _site/ for Cloudflare Pages, writes sitemap.xml, and checks every page's links. A new page is published if it is at the top of the repo and not in OLD_PAGES; a new data file or folder must be added to FILES or FOLDERS |
 | scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |

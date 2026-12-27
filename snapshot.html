@@ -9,6 +9,7 @@
 			location.replace('player.html' + (location.search || '?') + (location.search ? '&' : '') + 'view=season' + location.hash);
 		</script>
 		<!-- site-head -->
+		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
 		<meta property="og:site_name" content="BUCKETS NBA Stats" />
