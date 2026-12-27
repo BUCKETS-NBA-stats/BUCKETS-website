@@ -7,8 +7,13 @@ is rounded to the digits the tables show (build_site_csv.py), so the pages only 
     python scripts/site/build_site_data.py
 
 Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoffs"):
-    assets/data/league-table-site.csv     every season, one row per player-season (Player Career and
-                                          All-time leaders, which show seasons from every year)
+    assets/data/league-table-site.csv     every season, one row per player-season (All-time leaders,
+                                          which shows seasons from every year)
+    assets/data/site/players/{file}.csv   one player's seasons with the type's snapshot minimum of
+                                          possessions (the Player page's Career tab), for each player in
+                                          index.json. {file} is player_file(name): "LeBron James" ->
+                                          lebron-james (assets/js/stat-tables.js names it the same way).
+                                          Files for players no longer in the index are removed
     assets/data/site/{season}.csv         one season of the same (League, Team, Player Snapshot)
     assets/data/site/{season}-shots.csv   one season of the shot chart file (Player Snapshot)
     assets/data/site/index.json           {"seasons": [...], "players": {player: [seasons]}}: the seasons,
@@ -39,6 +44,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -194,6 +200,29 @@ def similar_lists(df: pd.DataFrame, snapshot_min: float, pool_min: float, lo: np
     return out
 
 
+def player_file(name: str) -> str:
+    """A player's file name in site/players/, without the season type's suffix: lower case, each run of
+    other characters a hyphen. stat-tables.js (playerFile) does the same."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "player"
+
+
+def write_players(snap: pd.DataFrame, folder: str, sfx: str) -> int:
+    """One CSV per player in folder (two names with the same file name share it; the page picks its
+    player's rows by name). Removes the type's files for players no longer listed. Returns the file count."""
+    os.makedirs(folder, exist_ok=True)
+    names = {}
+    for name in snap["Player"].unique():
+        names.setdefault(player_file(name), []).append(name)
+    for f, group in names.items():
+        write_csv(snap[snap["Player"].isin(group)], os.path.join(folder, f + sfx + ".csv"))
+    keep = {f + sfx + ".csv" for f in names}
+    for old in os.listdir(folder):
+        mine = old.endswith("-playoffs.csv") if sfx else (old.endswith(".csv") and not old.endswith("-playoffs.csv"))
+        if mine and old not in keep:
+            os.remove(os.path.join(folder, old))
+    return len(names)
+
+
 def write_csv(df: pd.DataFrame, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -257,6 +286,7 @@ def main() -> int:
         players = {name: sorted(g["Year"].str.strip().unique()) for name, g in snap.groupby("Player")}
         write_json({"seasons": seasons, "players": dict(sorted(players.items()))},
                    os.path.join(site_dir, f"index{sfx}.json"))
+        n_files = write_players(snap, os.path.join(site_dir, "players"), sfx)
 
         ranges = colour_ranges([m, sh, fga_rates(m, sh)], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
@@ -281,6 +311,7 @@ def main() -> int:
               f"{len(seasons)} season files (latest {size(last + '.csv'):.2f} MB + {size(last + '-shots.csv'):.2f} MB shots "
               f"+ {size(last + '-similar.json') * 1e3:.0f} KB similar seasons), "
               f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
+              f"{n_files} player files, "
               f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)"
               + ("" if sfx else f", overview-scale.json ({size('overview-scale.json') * 1e3:.1f} KB)"))
     return 0

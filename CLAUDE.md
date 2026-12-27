@@ -109,7 +109,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/calculate/shot_zones.py | Estimates each player's shots by zone in each play type |
 | scripts/build_master.py | Combines all season CSVs into master |
 | scripts/build_player_aliases.py | Builds canonical name mappings |
-| scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type) |
+| scripts/site/build_site_data.py | Files the website loads (rounded, split by season and season type, and one file per player for the Player page's Career tab) |
 | scripts/site/build_peaks.py | All-time peaks file |
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
 | scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load, robots.txt) into _site/ for Cloudflare Pages, writes sitemap.xml, and checks every page's links. A new page is published if it is at the top of the repo and not in OLD_PAGES; a new data file or folder must be added to FILES or FOLDERS |

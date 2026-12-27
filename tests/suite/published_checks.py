@@ -148,6 +148,17 @@ def site_files():
                                                            and index["players"][n] != exp[n]]
         check(P, f"site/index{sfx}.json: each player's seasons with {snap_min}+ possessions", not diff,
               [f"player {n}" for n in diff])
+        # Player files (the Player page's Career tab): one per file name for the index's players, nothing
+        # else, and together the same rows as the full file's player-seasons with the snapshot minimum
+        folder = os.path.join(SITE, "players")
+        want = {bsd.player_file(n) + sfx + ".csv" for n in exp}
+        have = {f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
+                if (f.endswith("-playoffs.csv") if sfx else (f.endswith(".csv") and not f.endswith("-playoffs.csv")))}
+        if check(P, f"site/players/: a file for each player in index{sfx}.json, and no others", want == have,
+                 [f"missing {f}" for f in sorted(want - have)][:10] + [f"extra {f}" for f in sorted(have - want)][:10]):
+            order = lambda df: df.sort_values(KEYS, kind="mergesort").reset_index(drop=True)
+            same_values(bsc, order(snap), order(pd.concat([_read(os.path.join(folder, f)) for f in sorted(have)],
+                                                          ignore_index=True)), f"site/players/*{sfx}.csv, all players")
         # Colour scales: each column's values over the type's minimum of possessions (as shown), sorted; the
         # scale runs from the value at round(0.02 x (n - 1)) to the one at round(0.98 x (n - 1)); none where
         # they're equal

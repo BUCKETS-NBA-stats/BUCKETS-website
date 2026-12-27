@@ -6,7 +6,9 @@
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
 // Data (all written by scripts/site/build_site_data.py; numbers already rounded to what we show):
-//   BucketsTables.loadCSV(done, type)             every season (Player Career, All-time leaders)
+//   BucketsTables.loadCSV(done, type)             every season (All-time leaders)
+//   BucketsTables.loadPlayer(player, done, type, fail)  one player's seasons (Player page's Career tab);
+//                                                 fail runs if the file doesn't load
 //   BucketsTables.loadIndex(done, type)           the seasons, and each player's seasons (menus)
 //   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns,
 //                                                 opts.type the season type
@@ -800,6 +802,17 @@
 		withRanges(fetchCSV('league-table-site' + TYPES[typeOf(type)].sfx + '.csv'), type).then(ready).then(done);
 	}
 
+	// One player's seasons with the type's snapshot minimum of possessions (site/players/; only players in
+	// the type's index have a file). The file name is build_site_data.py's player_file: "LeBron James" ->
+	// lebron-james. Two names with the same file name share it, so pick the player's rows by name.
+	function playerFile(name) {
+		return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'player';
+	}
+	function loadPlayer(player, done, type, fail) {
+		withRanges(fetchCSV('site/players/' + playerFile(player) + TYPES[typeOf(type)].sfx + '.csv'), type)
+			.then(ready).then(done, fail);
+	}
+
 	// Every player's best spans, both season types
 	function loadPeaks(done, type) {
 		withRanges(fetchCSV('all-time-peaks.csv'), type).then(done);
@@ -1157,6 +1170,7 @@
 		withType: withType,
 		loadCSV: loadCSV,
 		loadIndex: loadIndex,
+		loadPlayer: loadPlayer,
 		loadSeason: loadSeason,
 		loadPeaks: loadPeaks,
 		copyLink: copyLink,

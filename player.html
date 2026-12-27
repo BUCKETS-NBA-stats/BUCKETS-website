@@ -195,7 +195,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=89880dcf"></script>
+			<script src="assets/js/stat-tables.js?v=eb831eff"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -204,7 +204,7 @@
 				//   Career  one row per season (what the Player Career page showed)
 				// Address: player.html?player=Name[&season=2024-25][&view=season|career][&type=playoffs].
 				// With a season and no view, the Season tab; with neither, the Career tab. The Career tab
-				// loads every player's seasons (the largest file on the site), so only when it is opened.
+				// loads the player's own file (site/players/), only when it is opened.
 				$(function () {
 					var T = BucketsTables;
 					var DEFAULT_PLAYER = 'LeBron James';
@@ -212,7 +212,7 @@
 					// site/index.json: each player's seasons with the type's minimum of possessions
 					var index = { seasons: [], players: {} };
 					var row = null;                              // the player-season shown on the Season tab
-					var careerRows = null, careerType = null;    // every player's seasons, for the Career tab
+					var careerRows = null, careerKey = null;     // the player's seasons, for the Career tab (type|player)
 					var player = T.urlParam('player').trim() || DEFAULT_PLAYER;
 					var season = T.urlParam('season').trim();
 					var view = T.urlParam('view') === 'season' || T.urlParam('view') === 'career' ? T.urlParam('view')
@@ -346,15 +346,23 @@
 					}
 
 					function showCareer() {
-						if (careerRows && careerType === type) { drawCareer(); return; }
-						var wantType = type;
-						$('#careerLine').text('Loading every season\u2026');
-						T.loadCSV(function (rows) {
-							if (wantType !== type) return;
+						var key = type + '|' + player;
+						if (careerRows && careerKey === key) { drawCareer(); return; }
+						if (!(index.players[player] || []).length) {   // no file: no seasons of this type
+							careerRows = [];
+							careerKey = key;
+							drawCareer();
+							return;
+						}
+						$('#careerLine').text('Loading\u2026');
+						T.loadPlayer(player, function (rows) {
+							if (key !== type + '|' + player) return;
 							careerRows = rows;
-							careerType = type;
+							careerKey = key;
 							if (view === 'career') drawCareer();
-						}, type);
+						}, type, function () {
+							if (key === type + '|' + player) $('#careerLine').text('Couldn\u2019t load these seasons. Try reloading the page.');
+						});
 					}
 
 					/* ---------------- Loading and menus ---------------- */
