@@ -63,7 +63,7 @@ Our stats show the very different jobs these players did:
 
 If you watched those players in those years, you'll hopefully see that the stats are painting a picture that matches what you saw on the court.
 
-You can see any player's season or career on his [Player page](player.html), see how a team's players fit together on [Team overview](team.html), or compare to the league that year on [League summary](league.html). To put a player in broader context, every season since 2005-06 is in the [All-time leaders](leaders.html) and [All-time peaks](all%20time%20peaks.html) pages.
+You can see any player's season or career on his [Player page](player.html), see how a team's players fit together on [Team overview](team.html), or compare to the league that year on [League summary](league.html). To put a player in broader context, every season since 2005-06 is in the [All seasons](leaders.html) and [Peaks](all%20time%20peaks.html) pages.
 
 ---
 

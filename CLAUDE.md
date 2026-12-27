@@ -71,7 +71,7 @@ Staging parquet: 354 columns covering all raw source data.
 - Test suite: tests/test_end_to_end.py (checks in tests/suite/). Nightly mode (the default) checks what the night changes: code and pages, the current season's staging, season CSV and shot chart (plus any season changed since the last daily refresh commit), the current season's shot quality, and the combined and site files. The daily job commits only if every check passes. Run `--method` in dev before pushing a calculation change: every season, the calculation's steps on 2024-25, and every past season rebuilt with today's code and compared with the committed files
 
 ### Phase 4 — Website improvements ✅ COMPLETE
-- Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All-time leaders, All-time peaks
+- Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All seasons (leaders.html), Peaks (all time peaks.html)
 - Methodology page (methodology.html, built from docs/methodology_explainer.md by scripts/site/build_methodology.py)
 
 ### Phase 5 — Playoffs ✅ COMPLETE
