@@ -450,3 +450,26 @@ select:not(.head-select),
 .filters input[type="search"] {
 	height: 2.5em;
 }
+
+/* Footnotes: shown beside their marker on hover or tap (assets/js/site.js) */
+sup a[href^="#footnote-"] {
+	cursor: help;
+	font-weight: 600;
+	padding: 0 0.15em;
+	text-decoration: none;
+}
+.note-tip {
+	background: #fff;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	box-shadow: 0 6px 24px rgba(22, 25, 29, 0.14);
+	color: var(--text);
+	font-size: 0.9em;
+	line-height: 1.45;
+	padding: 0.7em 0.9em;
+	position: absolute;
+	z-index: 1000;
+}
+.note-tip[hidden] {
+	display: none;
+}

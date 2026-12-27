@@ -205,6 +205,90 @@
 		});
 	}
 
+	// Footnotes: a note's marker shows the note beside it, on hover or tap, instead of jumping to the
+	// bottom of the page. A page writes them as <sup><a href="#footnote-1">1</a></sup> in the text and
+	// <p id="footnote-1"><small>1. ...</small></p> at the end; the notes at the end show only without
+	// this script.
+	function footnotes() {
+		var links = document.querySelectorAll('sup a[href^="#footnote-"]');
+		if (!links.length) return;
+		var tip = document.createElement('div');
+		tip.className = 'note-tip';
+		tip.id = 'note-tip';
+		tip.setAttribute('role', 'tooltip');
+		tip.hidden = true;
+		document.body.appendChild(tip);
+		var current = null, pinned = false, timer = null;
+
+		function noteFor(a) {
+			return document.getElementById(a.getAttribute('href').slice(1));
+		}
+		function show(a) {
+			var note = noteFor(a);
+			if (!note) return;
+			clearTimeout(timer);
+			var inner = note.querySelector('small') || note;
+			tip.innerHTML = inner.innerHTML.replace(/^\s*\d+\.\s*/, '');
+			tip.hidden = false;
+			var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+			tip.style.maxWidth = Math.min(352, vw - 28) + 'px';
+			var r = a.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+			var left = Math.max(14, Math.min(r.left + r.width / 2 - w / 2, vw - w - 14));
+			var top = r.bottom + 8;
+			if (top + h > vh - 8 && r.top - h - 8 > 60) top = r.top - h - 8;
+			tip.style.left = (left + window.scrollX) + 'px';
+			tip.style.top = (top + window.scrollY) + 'px';
+			if (current && current !== a) current.removeAttribute('aria-describedby');
+			current = a;
+			a.setAttribute('aria-describedby', 'note-tip');
+		}
+		function hide() {
+			clearTimeout(timer);
+			tip.hidden = true;
+			pinned = false;
+			if (current) current.removeAttribute('aria-describedby');
+			current = null;
+		}
+		function hideSoon() {
+			if (pinned) return;
+			clearTimeout(timer);
+			timer = setTimeout(hide, 150);
+		}
+
+		links.forEach(function (a) {
+			a.addEventListener('mouseenter', function () { if (!pinned) show(a); });
+			a.addEventListener('mouseleave', hideSoon);
+			a.addEventListener('click', function (e) {
+				e.preventDefault();
+				if (current === a && !tip.hidden && pinned) { hide(); return; }
+				show(a);
+				pinned = true;
+			});
+		});
+		tip.addEventListener('mouseenter', function () { clearTimeout(timer); });
+		tip.addEventListener('mouseleave', hideSoon);
+		document.addEventListener('click', function (e) {
+			if (tip.hidden || tip.contains(e.target) || (current && current.contains(e.target))) return;
+			hide();
+		});
+		document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+		window.addEventListener('resize', hide);
+
+		// The notes at the end, and a rule just above them, are shown beside their markers instead
+		var notes = [];
+		links.forEach(function (a) {
+			var n = noteFor(a);
+			if (n && notes.indexOf(n) < 0) notes.push(n);
+		});
+		notes.forEach(function (n) { n.hidden = true; });
+		var prev = notes.length && notes[0].previousElementSibling;
+		if (prev && prev.tagName === 'HR') {
+			var el = prev.nextElementSibling, onlyNotes = true;
+			for (; el; el = el.nextElementSibling) if (notes.indexOf(el) < 0) onlyNotes = false;
+			if (onlyNotes) prev.hidden = true;
+		}
+	}
+
 	function start() {
 		barHeight();
 		window.addEventListener('resize', barHeight);
@@ -212,6 +296,7 @@
 		menu();
 		search();
 		charts();
+		footnotes();
 	}
 
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
