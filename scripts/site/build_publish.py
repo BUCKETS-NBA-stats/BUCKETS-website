@@ -11,7 +11,8 @@ Cloudflare runs it on every push to main:
 
 What goes in:
   - every page (*.html at the top of the repo) except the old test pages in OLD_PAGES and sidebar.html
-  - assets/css, assets/js, assets/webfonts, images
+  - assets/css, assets/js and images, except the old theme's files in THEME_FILES, which only the old
+    test pages use
   - the data the pages load: assets/data/site/, league-table-site*.csv, all-time-peaks.csv,
     reports/data_through.json
   - robots.txt, and sitemap.xml, which it writes: the address of every page except 404.html (the page
@@ -53,7 +54,18 @@ OLD_PAGES = {
     "sidebar.html",          # the menu every page copies; not a page itself
 }
 
-FOLDERS = ["assets/css/", "assets/js/", "assets/webfonts/", "images/", "assets/data/site/"]
+FOLDERS = ["assets/css/", "assets/js/", "images/", "assets/data/site/"]
+
+# The HTML5 UP theme's files (and the Font Awesome icons it loaded): only the old test pages use them,
+# so the published site leaves them out
+THEME_FILES = {
+    "assets/css/main.css",
+    "assets/css/fontawesome-all.min.css",
+    "assets/js/main.js",
+    "assets/js/util.js",
+    "assets/js/browser.min.js",
+    "assets/js/breakpoints.min.js",
+}
 FILES = [
     "robots.txt",
     "assets/data/league-table-site.csv",
@@ -91,6 +103,8 @@ def tracked_files() -> list[str]:
 def wanted(path: str) -> bool:
     if path in FILES:
         return True
+    if path in THEME_FILES:
+        return False
     if "/" not in path:
         return path.endswith(".html") and path not in OLD_PAGES
     return any(path.startswith(f) for f in FOLDERS)

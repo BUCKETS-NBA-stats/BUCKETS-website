@@ -1,0 +1,310 @@
+/* BUCKETS base styles: the defaults every page starts from (spacing, text, lists, forms, buttons,
+   tables, page frame). site.css sets the look on top of these, and stat-tables.css the stats tables. */
+
+/* Start every element from zero */
+html, body, div, span, iframe, h1, h2, h3, h4, h5, h6, p, blockquote, pre, a, abbr, cite, code, del,
+em, img, ins, kbd, q, s, samp, small, strong, sub, sup, var, b, u, i, dl, dt, dd, ol, ul, li,
+fieldset, form, label, legend, table, caption, tbody, tfoot, thead, tr, th, td, article, aside,
+canvas, details, embed, figure, figcaption, footer, header, menu, nav, output, section, summary,
+time, mark, audio, video {
+	border: 0;
+	font: inherit;
+	margin: 0;
+	padding: 0;
+	vertical-align: baseline;
+}
+article, aside, details, figcaption, figure, footer, header, menu, nav, section {
+	display: block;
+}
+html {
+	box-sizing: border-box;
+}
+*, *::before, *::after {
+	box-sizing: inherit;
+}
+body {
+	background: #fff;
+	color: #4a5560;
+	line-height: 1.65;
+	-webkit-text-size-adjust: none;
+}
+@media screen and (max-width: 480px) {
+	html, body { min-width: 320px; }
+}
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+mark {
+	background-color: transparent;
+	color: inherit;
+}
+input, select, textarea {
+	-webkit-appearance: none;
+	appearance: none;
+}
+/* While the page loads (site.js removes the class), nothing animates */
+body.is-preload *, body.is-preload *::before, body.is-preload *::after {
+	animation: none !important;
+	transition: none !important;
+}
+
+/* Text */
+body, input, select, textarea {
+	font-family: "Source Sans 3", sans-serif;
+	font-weight: 400;
+}
+a {
+	transition: color 0.2s ease-in-out, text-decoration-color 0.2s ease-in-out;
+}
+strong, b {
+	font-weight: 600;
+}
+em, i {
+	font-style: italic;
+}
+p {
+	margin: 0 0 2em 0;
+}
+h1, h2, h3, h4, h5, h6 {
+	margin: 0 0 1em 0;
+}
+h1 {
+	margin-bottom: 0.5em;
+}
+h1 a, h2 a, h3 a, h4 a, h5 a, h6 a {
+	color: inherit;
+}
+sub, sup {
+	font-size: 0.8em;
+	position: relative;
+}
+sub { top: 0.5em; }
+sup { top: -0.5em; }
+blockquote {
+	border-left: solid 3px rgba(210, 215, 217, 0.75);
+	font-style: italic;
+	margin: 0 0 2em 0;
+	padding: 0.5em 0 0.5em 2em;
+}
+code {
+	background: #f7f9fa;
+	border: solid 1px rgba(210, 215, 217, 0.75);
+	border-radius: 0.375em;
+	font-family: "Courier New", monospace;
+	font-size: 0.9em;
+	margin: 0 0.25em;
+	padding: 0.25em 0.65em;
+}
+pre {
+	font-family: "Courier New", monospace;
+	font-size: 0.9em;
+	margin: 0 0 2em 0;
+}
+hr {
+	border: 0;
+	border-bottom: solid 1px rgba(210, 215, 217, 0.75);
+	margin: 2em 0;
+}
+hr.major {
+	margin: 3em 0;
+}
+
+/* Lists */
+ol, ul {
+	margin: 0 0 2em 0;
+}
+ol {
+	list-style: decimal;
+	padding-left: 1.25em;
+}
+ol li {
+	padding-left: 0.25em;
+}
+ul {
+	list-style: disc;
+	padding-left: 1em;
+}
+ul li {
+	padding-left: 0.5em;
+}
+/* A row of buttons */
+ul.actions {
+	cursor: default;
+	display: flex;
+	list-style: none;
+	margin-left: -1em;
+	padding-left: 0;
+}
+ul.actions li {
+	padding: 0 0 0 1em;
+	vertical-align: middle;
+}
+
+/* A picture with its frame */
+.image {
+	border-radius: 0.375em;
+	display: inline-block;
+	position: relative;
+}
+.image img {
+	border-radius: 0.375em;
+	display: block;
+}
+.image.fit {
+	display: block;
+	margin: 0 0 2em 0;
+	width: 100%;
+}
+.image.fit img {
+	width: 100%;
+}
+
+/* Form fields */
+input[type="text"], input[type="search"], input[type="email"], select, textarea {
+	background: #fff;
+	border: solid 1px rgba(210, 215, 217, 0.75);
+	border-radius: 0.375em;
+	color: inherit;
+	display: block;
+	height: 2.75em;
+	outline: 0;
+	padding: 0 1em;
+	text-decoration: none;
+	width: 100%;
+}
+textarea {
+	height: auto;
+	padding: 0.75em 1em;
+}
+input[type="text"]:focus, input[type="search"]:focus, input[type="email"]:focus, select:focus,
+textarea:focus {
+	border-color: #e5484d;
+	box-shadow: 0 0 0 1px #e5484d;
+}
+/* A menu's arrow: a grey chevron at the right */
+select {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23d2d7d9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-position: calc(100% - 1em) center;
+	background-repeat: no-repeat;
+	background-size: 1.25em;
+	padding-right: 2.75em;
+	text-overflow: ellipsis;
+}
+select option {
+	background: #fff;
+	color: #16191d;
+}
+::placeholder {
+	color: #9fa3a6;
+	opacity: 1;
+}
+
+/* Buttons: outlined in red; .primary filled */
+input[type="submit"], input[type="reset"], input[type="button"], button, .button {
+	-webkit-appearance: none;
+	appearance: none;
+	background-color: transparent;
+	border: 0;
+	border-radius: 0.375em;
+	box-shadow: inset 0 0 0 2px #e5484d;
+	color: #e5484d !important;
+	cursor: pointer;
+	display: inline-block;
+	font-weight: 700;
+	text-align: center;
+	text-decoration: none;
+	transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+	white-space: nowrap;
+}
+input[type="submit"]:hover, input[type="reset"]:hover, input[type="button"]:hover, button:hover,
+.button:hover {
+	background-color: rgba(229, 72, 77, 0.05);
+}
+input[type="submit"]:active, input[type="reset"]:active, input[type="button"]:active, button:active,
+.button:active {
+	background-color: rgba(229, 72, 77, 0.15);
+}
+.button.primary, button.primary {
+	background-color: #e5484d;
+	box-shadow: none;
+	color: #fff !important;
+}
+.button.primary:hover, button.primary:hover {
+	background-color: #ea6064;
+}
+.button.fit, button.fit {
+	width: 100%;
+}
+button:disabled, button.disabled, .button.disabled {
+	opacity: 0.25;
+	pointer-events: none;
+}
+
+/* Tables */
+.table-wrapper {
+	overflow-x: auto;
+}
+table {
+	margin: 0 0 2em 0;
+	width: 100%;
+}
+table tbody tr {
+	border-bottom: solid 1px rgba(210, 215, 217, 0.75);
+	border-top: solid 1px rgba(210, 215, 217, 0.75);
+}
+table tbody tr:nth-child(2n + 1) {
+	background-color: rgba(230, 235, 237, 0.25);
+}
+table td {
+	padding: 0.75em;
+}
+table th {
+	color: #16191d;
+	font-size: 0.9em;
+	font-weight: 600;
+	padding: 0 0.75em 0.75em 0.75em;
+	text-align: left;
+}
+table thead {
+	border-bottom: solid 2px rgba(210, 215, 217, 0.75);
+}
+table tfoot {
+	border-top: solid 2px rgba(210, 215, 217, 0.75);
+}
+
+/* Page frame */
+#wrapper {
+	display: flex;
+	flex-direction: row-reverse;
+	min-height: 100vh;
+}
+#main {
+	flex: 1 1 auto;
+	width: 100%;
+}
+#main > .inner {
+	margin: 0 auto;
+	max-width: 110em;
+}
+/* Space above and below each section of a page, and a rule between sections */
+#main > .inner > section {
+	border-top: solid 2px rgba(210, 215, 217, 0.75);
+	padding: 6em 0 4em 0;
+}
+#main > .inner > section:first-of-type {
+	border-top: 0;
+}
+@media screen and (max-width: 1680px) {
+	#main > .inner > section { padding: 5em 0 3em 0; }
+}
+@media screen and (max-width: 1280px) {
+	#main > .inner > section { padding: 4em 0 2em 0; }
+}
+@media screen and (max-width: 736px) {
+	#main > .inner > section { padding: 3em 0 1em 0; }
+}
+/* A page's title block */
+header.main > :last-child {
+	margin: 0 0 1em 0;
+}
