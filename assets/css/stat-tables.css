@@ -37,6 +37,15 @@
 	font-style: italic;
 }
 
+/* The Volume view has 16 stat columns: below the width stat-tables.js sets (--min-width) its numbers and
+   headings run into each other, so on a narrower screen the table scrolls sideways instead (a phone shows
+   one group at a time) */
+@media (min-width: 768px) {
+	#playerTable[data-view="volume"] {
+		min-width: var(--min-width, 0px);
+	}
+}
+
 /* Thin gray line after each column group */
 #playerTable td.group-separator,
 #playerTable th.group-separator {
@@ -534,6 +543,49 @@ table.similar-table tr.sim-more a {
 #playerTable thead.is-stuck tr:last-child th,
 #playerTable thead.is-stuck th[rowspan] {
 	box-shadow: inset 0 -1px 0 #0000004D;
+}
+
+/* A table's heading with a switch beside it: the shot chart's FGA, season totals or the page's units
+   (player.html). The buttons look like the phone's column buttons below. */
+.table-head {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	margin: 0 0 1em;
+}
+.table-head h3 {
+	margin: 0;
+}
+.fga-switch {
+	align-items: center;
+	display: flex;
+	gap: 6px;
+}
+.fga-switch span {
+	color: var(--ink, #16191d);
+	font-size: 0.8em;
+	font-weight: 600;
+	margin-right: 2px;
+}
+.fga-switch button {
+	background: transparent;
+	border-radius: 999px;
+	box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
+	color: #16191d !important;
+	flex: none;
+	font-size: 0.75em;
+	font-weight: 600;
+	height: 2.5em;
+	letter-spacing: 0.02em;
+	line-height: 2.5em;
+	padding: 0 1.1em;
+	text-transform: none;
+}
+.fga-switch button[aria-pressed="true"] {
+	background: #16191d;
+	box-shadow: none;
+	color: #fff !important;
 }
 
 /* On a phone, one group of columns at a time, picked with these buttons (stat-tables.js, groupSwitch) */

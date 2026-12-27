@@ -24,7 +24,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=e2b86ae3" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=6aad6e53" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -123,7 +123,14 @@
 								<div class="table-container" style="overflow-x: auto;">
 									<h3>Summary</h3>
 									<table id="contextsTable" class="snapshot-table"></table>
-									<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
+									<div class="table-head">
+										<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
+										<div class="fga-switch" role="group" aria-label="FGA">
+											<span>FGA</span>
+											<button type="button" data-fga="total" aria-pressed="true">Totals</button>
+											<button type="button" data-fga="rate" aria-pressed="false"></button>
+										</div>
+									</div>
 									<table id="shotsTable" class="snapshot-table"></table>
 									<div id="similar"></div>
 								</div>
@@ -142,6 +149,7 @@
 											<option value="transition">Transition</option>
 											<option value="scoring">Scoring</option>
 											<option value="playmaking">Playmaking</option>
+											<option value="volume">Volume</option>
 										</select>
 										<button class="copy-link">Copy link</button>
 									</div>
@@ -187,7 +195,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=da6236c3"></script>
+			<script src="assets/js/stat-tables.js?v=89880dcf"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -211,6 +219,7 @@
 					         : season ? 'season' : 'career';
 					var type = T.pageType();
 					var started = false;                         // the index has loaded once
+					var fgaRates = false;                        // the shot chart's FGA per unit (the units menu), not season totals
 
 					function minPoss() { return T.types[type].snapshotPoss; }
 					function unit() { return $('#statUnitSelect').val(); }
@@ -294,7 +303,15 @@
 						var latest = season === index.seasons[index.seasons.length - 1];
 						T.overview('#overview', row, unit(), type, latest ? window.BucketsDataThrough : null);
 						$('#savePicture').show();
-						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit()); });
+						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit(), { rates: key === 'shots' && fgaRates }); });
+					}
+
+					// The shot chart's FGA switch: season totals, or the units chosen in the menu above
+					function fgaSwitch() {
+						$('.fga-switch button').each(function () {
+							$(this).attr('aria-pressed', ($(this).data('fga') === 'rate') === fgaRates);
+						});
+						$('.fga-switch [data-fga="rate"]').text($('#statUnitSelect option:selected').data('short'));
 					}
 
 					/* ---------------- Career tab ---------------- */
@@ -365,10 +382,12 @@
 					}
 					function setUnit(v) {
 						$('.unit-select').val(v);
+						fgaSwitch();
 						if (view === 'season') drawSeason(); else drawCareer();
 					}
 
 					T.shortNames();
+					fgaSwitch();
 					$('.type-select').val(type);
 					load();
 
@@ -381,6 +400,11 @@
 					$('.type-select').on('change', function () { setType($(this).val()); });
 					$('.unit-select').on('change', function () { setUnit($(this).val()); });
 					$('#dataSelect').on('change', drawCareer);
+					$('.fga-switch button').on('click', function () {
+						fgaRates = $(this).data('fga') === 'rate';
+						fgaSwitch();
+						drawSeason();
+					});
 					$('#yearSelect').on('change', function () { season = $(this).val(); header(); remember(); showSeason(); });
 					// The name in the heading: type to find another player with a season of this type
 					var picker = T.headPicker(document.getElementById('playerPick'), function () {

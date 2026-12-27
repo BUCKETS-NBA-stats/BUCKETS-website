@@ -1,7 +1,7 @@
 // Stat tables for the League, Player Career, Team, All-time leaders, All-time peaks and Player Snapshot pages.
 //
 // Every stat column is defined once below (label, hover text, number format, colour scale). The
-// Data menu picks a view (Overall, On-ball, Space, Crash, Connect, Transition, Scoring, Playmaking), and each view is a list of
+// Data menu picks a view (Overall, On-ball, Space, Crash, Connect, Transition, Scoring, Playmaking, Volume), and each view is a list of
 // column groups. A page supplies the columns that lead the table (Rk / Player / Tm / G and so on)
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
@@ -14,12 +14,13 @@
 // type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
 // that type's colour scales (colour-ranges.json) before calling done.
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort })
-//   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking')
+//   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking', 'volume')
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
 //   BucketsTables.fitHeads()                      size the menus in a page heading (select.head-select) to their choice
 //   BucketsTables.headPicker(input, names, pick)  a page heading you can type a name into (player page)
-//   BucketsTables.snapshot(el, key, row, unit)    one Player Snapshot table (see SNAPSHOT)
+//   BucketsTables.snapshot(el, key, row, unit, opts)  one Player Snapshot table (see SNAPSHOT); opts.rates:
+//                                                 its FGA per unit instead of season totals
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
 //   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
@@ -27,6 +28,7 @@
 	'use strict';
 
 	var SUFFIX = { 'per game': '/g', 'per 36 minutes': '/36', 'per 75 possessions': '/75' };
+	var UNIT_WORDS = { '/g': 'per game', '/36': 'per 36 minutes', '/75': 'per 75 possessions' };
 
 	// Colour scales come from colour-ranges.json: for each CSV column, its 2nd and 98th percentile
 	// over player-seasons with 1,000+ possessions in every season (300+ for the playoffs, which have
@@ -102,7 +104,8 @@
 		rplays:     "Plays minus the plays we expect: an average player's share on the ball, his position's off the ball and in transition",
 		rts:        'How efficiently he shot, relative to the context and what we would expect for his volume (true shooting % points)',
 		rpass:      'How efficiently he passed, relative to the context and what we would expect for his volume (true shooting % points)',
-		rtov:       "His turnover rate minus the context's: negative means fewer turnovers than expected"
+		rtov:       "His turnover rate minus the context's: negative means fewer turnovers than expected",
+		plays:      'Plays where the player scores, playmakes, or commits a turnover'
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -153,7 +156,24 @@
 		] };
 	}
 
-	// The first column of each view is its headline rPC: shown in bold and used for the default sort.
+	// Volume: creation usage and plays, overall, in each context, then scoring and playmaking
+	var CONTEXTS = [['Total', 'Total', null], ['On-ball', 'On-ball', TIP.onball],
+	                ['Off-ball: Space', 'Space', TIP.space], ['Off-ball: Crash', 'Crash', TIP.crash],
+	                ['Off-ball: Connect', 'Connect', TIP.connect], ['Transition', 'Transi&shy;tion', TIP.transition],
+	                ['Scoring', 'Scoring', TIP.scoring], ['Playmaking', 'Play&shy;making', TIP.playmaking]];
+	function volumeGroups() {
+		return [
+			{ label: 'cUSG% by context', title: TIP.cusg, cols: CONTEXTS.map(function (c) {
+				return C.cusg(c[0], { label: c[1], title: c[2] || TIP.cusg });
+			}) },
+			{ label: function (s) { return 'Plays' + s + ' by context'; }, title: TIP.plays, cols: CONTEXTS.map(function (c) {
+				return col('count', c[1], c[2] || TIP.plays, per(c[0] + ' Plays'));
+			}) }
+		];
+	}
+
+	// The first column of each view is its headline (rPC; for Volume, Total cUSG%): shown in bold and used
+	// for the default sort.
 	var VIEWS = {
 		overall: [
 			valueGroup('Overall', 'Total'),
@@ -206,7 +226,8 @@
 				C.rpc('Off-ball: Connect', 'Connect', TIP.connect),
 				C.rpc('Transition Playmaking', 'Transi&shy;tion', TIP.transition)
 			] }
-		]
+		],
+		volume: volumeGroups()
 	};
 
 	/* ------------------------------------------------------------------ *
@@ -415,6 +436,10 @@
 			groupSwitch(view, s);
 
 			if (dt) { dt.destroy(); dt = null; }
+			// The Volume view has 16 stat columns, which need 60px each or their numbers and headings run
+			// into each other: on a narrower screen the table scrolls sideways (stat-tables.css)
+			$t.attr('data-view', view);
+			$t[0].style.setProperty('--min-width', view === 'volume' ? Math.ceil(leadWidth() + 60 * (columns.length - primary)) + 'px' : '0px');
 			$t.html('<thead><tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr></thead><tbody></tbody>');
 
 			// DataTables drops the table's events when it is destroyed, so re-attach the note
@@ -438,6 +463,15 @@
 			if (sticky > 1) placeSecond();
 			stickHead($t[0]);
 			edges($t.closest('.table-container'));
+		}
+
+		// The leading columns' set widths (px or em), together
+		function leadWidth() {
+			var fs = parseFloat(getComputedStyle($t[0]).fontSize) || 16;
+			return opts.lead.reduce(function (w, c) {
+				var m = /^([\d.]+)(px|em)$/.exec(c.width || '');
+				return w + (m ? parseFloat(m[1]) * (m[2] === 'em' ? fs : 1) : 0);
+			}, 0);
 		}
 
 		// On a phone, one group of columns at a time (Overall, Drivers, by context…), picked with a row
@@ -534,7 +568,7 @@
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
 		var cells = [
-			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA'),
+			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA', { total: true }),
 			col('pct', 'FG%', 'Field goal %', name + ' FG%'),
 			col('fga', 'FTA', name === 'Total' ? 'Free-throw attempts, season total'
 				: 'Free-throw attempts, season total (estimated: free throws made / his FT%)', name + ' FTA'),
@@ -542,7 +576,7 @@
 		];
 		DISTANCES.forEach(function (d) {
 			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
-				name + ' ' + d[0] + ' FGA'));
+				name + ' ' + d[0] + ' FGA', { total: true }));
 			cells.push(col('pct', 'FG%', 'Field goal % from ' + d[1],
 				name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%')));
 		});
@@ -594,9 +628,30 @@
 		}
 	};
 
-	// Fill table el with snapshot table `key` for one CSV row
-	function snapshot(el, key, row, unit) {
-		var spec = SNAPSHOT[key], s = SUFFIX[unit], heads = spec.rows[0].cells;
+	// A season total (a cell with total: true) per game, per 36 minutes or per 75 possessions, worked out
+	// as the pipeline works out its /g, /36 and /75 columns (scripts/calculate/build_season.py, _rates):
+	// the total over Games, Minutes / 36 or Possessions / 75. Its colour scale is "{column}{suffix}"
+	// (scripts/site/build_site_data.py, fga_rates).
+	function perUnit(row, total, s) {
+		if (total === null) return null;
+		var d = s === '/g' ? num(row, 'Games') : s === '/36' ? num(row, 'Minutes') / 36 : num(row, 'Possessions') / 75;
+		return d ? total / d : null;
+	}
+	function rateCell(c, s) {
+		if (!c || !c.total) return c;
+		return $.extend({}, c, { kind: 'count', label: text(c.label, s) + s, key: c.key + s,
+			title: c.title.replace(', season total', ' ' + UNIT_WORDS[s]),
+			value: function (r) { return perUnit(r, c.value(r, s), s); } });
+	}
+
+	// Fill table el with snapshot table `key` for one CSV row. opts.rates: show the season totals among
+	// its cells (FGA) in the page's unit
+	function snapshot(el, key, row, unit, opts) {
+		var spec = SNAPSHOT[key], s = SUFFIX[unit];
+		var cellsOf = function (rd) {
+			return opts && opts.rates ? rd.cells.map(function (c) { return rateCell(c, s); }) : rd.cells;
+		};
+		var heads = cellsOf(spec.rows[0]);
 		var two = !spec.noGroupRow ? 2 : 1;
 		var top = [th('', null, two, 1, 'row-label group-separator')], bottom = [], groupEnd = {}, i = 0;
 		var phone = spec.phone || [], colGroup = {};
@@ -637,7 +692,7 @@
 			name.innerHTML = rd.children
 				? '<a href="#" class="expander" aria-expanded="false">' + rd.label + '</a>'
 				: rd.label;
-			rd.cells.forEach(function (c, j) {
+			cellsOf(rd).forEach(function (c, j) {
 				var td = tr.insertCell();
 				td.className = classes(groupEnd[j] && 'group-separator', c && c.placeholder && 'placeholder-stat', colGroup[j]);
 				if (!c) return;

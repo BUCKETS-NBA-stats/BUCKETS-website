@@ -169,6 +169,20 @@ def site_files():
                 hi = v[int(np.floor((1 - cr["trim"]) * (len(v) - 1) + 0.5))]
                 if lo < hi:
                     exp[c] = [float(lo), float(hi)]
+        # ...and each shot chart FGA column per game, per 36 minutes and per 75 possessions, as the Player
+        # Snapshot works them out from the numbers it shows (1 digit)
+        shown = lambda c: bsc.round_like_page(both[c].astype(float), bsc.digits(c))  # noqa: E731
+        for u, base, n in (("g", "Games", 1), ("36", "Minutes", 36), ("75", "Possessions", 75)):
+            d = shown(base).where(shown(base) > 0) / n
+            for c in fullc.columns:
+                if not c.endswith(" FGA"):
+                    continue
+                v = np.sort(bsc.round_like_page(shown(c) / d, 1)[poss].dropna().to_numpy())
+                if len(v):
+                    lo = v[int(np.floor(cr["trim"] * (len(v) - 1) + 0.5))]
+                    hi = v[int(np.floor((1 - cr["trim"]) * (len(v) - 1) + 0.5))]
+                    if lo < hi:
+                        exp[f"{c}/{u}"] = [float(lo), float(hi)]
         diff = sorted(set(exp) ^ set(cr["ranges"])) + [c for c in exp if c in cr["ranges"]
                                                        and np.abs(np.subtract(exp[c], cr["ranges"][c])).max() > 1e-9]
         check(P, f"Colour scales ({kind}): 2nd to 98th percentile of each column over {colour_min:,}+ possession "

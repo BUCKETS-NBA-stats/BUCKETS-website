@@ -18,7 +18,8 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           column's colour scale, from player-seasons with the type's colour
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
-                                          Columns where lo == hi have none.
+                                          Columns where lo == hi have none. Also each FGA column per game,
+                                          36 minutes and 75 possessions (fga_rates), which aren't in the CSVs
     assets/data/site/overview-scale.json  {"min_poss": .., "ranges": {column: [lo, hi, centre]}}: the
                                           Player Snapshot overview's scale for each OVERVIEW_COLUMNS column,
                                           over the regular season's colour-scale player-seasons (rounded
@@ -44,7 +45,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_site_csv import round_frame  # noqa: E402
+from build_site_csv import round_frame, round_like_page  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEYS = ["Player", "Year", "Season type", "Tm"]
@@ -98,6 +99,26 @@ def colour_ranges(frames: list[pd.DataFrame], poss: pd.Series, min_poss: float) 
             if lo < hi:
                 out[col] = [lo, hi]
     return out
+
+
+FGA_RATE_UNITS = {"g": ("Games", 1), "36": ("Minutes", 36), "75": ("Possessions", 75)}
+FGA_RATE_DIGITS = 1
+
+
+def fga_rates(m: pd.DataFrame, sh: pd.DataFrame) -> pd.DataFrame:
+    """Every FGA column of the shot chart file per game, per 36 minutes and per 75 possessions ("{col}/g",
+    "/36", "/75"), for their colour scales: the Player Snapshot's shot chart can show FGA that way. The page
+    works them out from the numbers it reads (season total / Games, / Minutes x 36, / Possessions x 75, as
+    scripts/calculate/build_season.py works out its /g, /36 and /75 columns) and shows 1 digit; so do these.
+    m and sh: the same rows, rounded. Not written to the CSVs."""
+    out = {}
+    for u, (base, n) in FGA_RATE_UNITS.items():
+        d = m[base].astype(float).where(m[base] > 0).to_numpy() / n
+        for col in sh.columns:
+            if col.endswith(" FGA"):
+                out[f"{col}/{u}"] = round_like_page(pd.Series(sh[col].astype(float).to_numpy() / d,
+                                                              index=sh.index), FGA_RATE_DIGITS)
+    return pd.DataFrame(out, index=sh.index)
 
 
 def overview_scale(df: pd.DataFrame, min_poss: float) -> dict[str, list[float]]:
@@ -237,7 +258,7 @@ def main() -> int:
         write_json({"seasons": seasons, "players": dict(sorted(players.items()))},
                    os.path.join(site_dir, f"index{sfx}.json"))
 
-        ranges = colour_ranges([m, sh], m["Possessions"], st["colour_min_poss"])
+        ranges = colour_ranges([m, sh, fga_rates(m, sh)], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
                    os.path.join(site_dir, f"colour-ranges{sfx}.json"))
         if not sfx:
