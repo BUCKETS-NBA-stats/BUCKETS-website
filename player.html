@@ -120,8 +120,8 @@
 									<table id="contextsTable" class="snapshot-table"></table>
 									<div class="table-head">
 										<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
-										<div class="fga-switch" role="group" aria-label="FGA">
-											<span>FGA</span>
+										<div class="fga-switch" role="group" aria-label="FGA and FTA">
+											<span>FGA &amp; FTA</span>
 											<button type="button" data-fga="total" aria-pressed="true">Totals</button>
 											<button type="button" data-fga="rate" aria-pressed="false"></button>
 										</div>
@@ -190,7 +190,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=eb831eff"></script>
+			<script src="assets/js/stat-tables.js?v=1290865d"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -214,7 +214,7 @@
 					         : season ? 'season' : 'career';
 					var type = T.pageType();
 					var started = false;                         // the index has loaded once
-					var fgaRates = false;                        // the shot chart's FGA per unit (the units menu), not season totals
+					var fgaRates = false;                        // the shot chart's FGA and FTA per unit (the units menu), not season totals
 
 					function minPoss() { return T.types[type].snapshotPoss; }
 					function unit() { return $('#statUnitSelect').val(); }
@@ -301,7 +301,7 @@
 						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit(), { rates: key === 'shots' && fgaRates }); });
 					}
 
-					// The shot chart's FGA switch: season totals, or the units chosen in the menu above
+					// The shot chart's FGA and FTA switch: season totals, or the units chosen in the menu above
 					function fgaSwitch() {
 						$('.fga-switch button').each(function () {
 							$(this).attr('aria-pressed', ($(this).data('fga') === 'rate') === fgaRates);

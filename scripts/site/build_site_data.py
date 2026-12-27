@@ -23,7 +23,7 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           column's colour scale, from player-seasons with the type's colour
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
-                                          Columns where lo == hi have none. Also each FGA column per game,
+                                          Columns where lo == hi have none. Also each FGA and FTA column per game,
                                           36 minutes and 75 possessions (fga_rates), which aren't in the CSVs
     assets/data/site/overview-scale.json  {"min_poss": .., "ranges": {column: [lo, hi, centre]}}: the
                                           Player Snapshot overview's scale for each OVERVIEW_COLUMNS column,
@@ -112,8 +112,8 @@ FGA_RATE_DIGITS = 1
 
 
 def fga_rates(m: pd.DataFrame, sh: pd.DataFrame) -> pd.DataFrame:
-    """Every FGA column of the shot chart file per game, per 36 minutes and per 75 possessions ("{col}/g",
-    "/36", "/75"), for their colour scales: the Player Snapshot's shot chart can show FGA that way. The page
+    """Every FGA and FTA column of the shot chart file per game, per 36 minutes and per 75 possessions ("{col}/g",
+    "/36", "/75"), for their colour scales: the Player Snapshot's shot chart can show FGA and FTA that way. The page
     works them out from the numbers it reads (season total / Games, / Minutes x 36, / Possessions x 75, as
     scripts/calculate/build_season.py works out its /g, /36 and /75 columns) and shows 1 digit; so do these.
     m and sh: the same rows, rounded. Not written to the CSVs."""
@@ -121,7 +121,7 @@ def fga_rates(m: pd.DataFrame, sh: pd.DataFrame) -> pd.DataFrame:
     for u, (base, n) in FGA_RATE_UNITS.items():
         d = m[base].astype(float).where(m[base] > 0).to_numpy() / n
         for col in sh.columns:
-            if col.endswith(" FGA"):
+            if col.endswith((" FGA", " FTA")):
                 out[f"{col}/{u}"] = round_like_page(pd.Series(sh[col].astype(float).to_numpy() / d,
                                                               index=sh.index), FGA_RATE_DIGITS)
     return pd.DataFrame(out, index=sh.index)

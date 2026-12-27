@@ -22,7 +22,7 @@
 //   BucketsTables.fitHeads()                      size the menus in a page heading (select.head-select) to their choice
 //   BucketsTables.headPicker(input, names, pick)  a page heading you can type a name into (player page)
 //   BucketsTables.snapshot(el, key, row, unit, opts)  one Player Snapshot table (see SNAPSHOT); opts.rates:
-//                                                 its FGA per unit instead of season totals
+//                                                 its FGA and FTA per unit instead of season totals
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
 //   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
@@ -573,7 +573,7 @@
 			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA', { total: true }),
 			col('pct', 'FG%', 'Field goal %', name + ' FG%'),
 			col('fga', 'FTA', name === 'Total' ? 'Free-throw attempts, season total'
-				: 'Free-throw attempts, season total (estimated: free throws made / his FT%)', name + ' FTA'),
+				: 'Free-throw attempts, season total (estimated: free throws made / his FT%)', name + ' FTA', { total: true }),
 			name === 'Total' ? col('pct', 'FT%', 'Free-throw %', 'Total FT%') : null
 		];
 		DISTANCES.forEach(function (d) {
@@ -647,7 +647,7 @@
 	}
 
 	// Fill table el with snapshot table `key` for one CSV row. opts.rates: show the season totals among
-	// its cells (FGA) in the page's unit
+	// its cells (FGA and FTA) in the page's unit
 	function snapshot(el, key, row, unit, opts) {
 		var spec = SNAPSHOT[key], s = SUFFIX[unit];
 		var cellsOf = function (rd) {
