@@ -4,7 +4,7 @@
 BUCKETS is a custom NBA stats website at creatingbuckets.com, hosted on Cloudflare Pages. The goal is to fully automate the data pipeline from raw source data → calculated metrics → published website, replacing manual Google Sheets workflows.
 
 ## Architecture
-- **Website**: Static HTML (HTML5 UP Editorial theme), DataTables, jQuery, Papa Parse, Select2, Highcharts
+- **Website**: Static HTML with our own stylesheets (assets/css/base.css for the defaults, site.css for the look, stat-tables.css for the stats tables), DataTables, jQuery, Papa Parse. Every page's shared head, top bar and footer live in partials/ and scripts/site/build_nav.py copies them into the pages. The old HTML5 UP theme files (main.css and its scripts) are only for the old test pages and aren't published
 - **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub
 - **Hosting**: Cloudflare Pages (project buckets-website) builds the site on every push to main: scripts/site/build_publish.py copies the site's files into _site/, which Cloudflare publishes at creatingbuckets.com (and www.creatingbuckets.com). The old GitHub Pages address (buckets-nba-stats.github.io/BUCKETS-website) still serves the repo, but every page sends its visitors on to the same page at creatingbuckets.com (the first line of partials/head.html)
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
@@ -113,6 +113,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/site/build_peaks.py | All-time peaks file |
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
 | scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load, robots.txt) into _site/ for Cloudflare Pages, writes sitemap.xml, and checks every page's links. A new page is published if it is at the top of the repo and not in OLD_PAGES; a new data file or folder must be added to FILES or FOLDERS |
+| scripts/site/build_nav.py | Copies partials/head.html, header.html and footer.html into every page between their marker comments; `--check` lists pages that are out of date (part A of the tests runs it) |
 | scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
@@ -134,6 +135,7 @@ Staging parquet: 354 columns covering all raw source data.
 - Git push/pull confusion: prod auto-commits daily; always pull before working in dev
 - update.ps1 must stay pure ASCII (Windows PowerShell 5.1); after changing it, pull prod right away
 - After changing any file in assets/css or assets/js, run scripts/site/stamp_assets.py: tests/test_end_to_end.py (part A) fails if a page's version tag is out of date
+- To change the menu, footer or page head, edit partials/ and rerun scripts/site/build_nav.py (not the pages themselves); part A fails if a page's copy is out of date
 - A failed daily run discards its uncommitted outputs; the run log (logs/update.log) lists the failed checks (all of them in logs/test_failures.txt, every check in logs/test_report.txt)
 - Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the test suite's --method rebuild needs every season's raw files)
 - GitHub Actions "canceled" runs: normal when multiple commits push quickly

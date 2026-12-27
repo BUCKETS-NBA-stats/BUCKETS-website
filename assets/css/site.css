@@ -473,3 +473,40 @@ sup a[href^="#footnote-"] {
 .note-tip[hidden] {
 	display: none;
 }
+
+/* Insights on a wide screen: a page of articles, not one to read, so it spans the full grid like the
+   homepage, with the articles as cards three across, newest first */
+@media (min-width: 1100px) {
+	body[data-section="insights"] #main > .inner > section.text-page > *,
+	body[data-section="insights"] #main > .inner > section.text-page > header.main {
+		grid-column: 1 / -1;
+	}
+	.text-page .article-list {
+		column-gap: 2em;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		margin-top: 1em;
+		row-gap: 2em;
+	}
+	.text-page .article-list li {
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		transition: border-color 0.2s ease-in-out;
+		display: flex;
+		flex-direction: column;
+		padding: 1.5em 1.5em 0.5em;
+	}
+	.text-page .article-list li:hover {
+		border-color: var(--accent);
+	}
+	.text-page .article-list .article-title {
+		font-size: 1.5em;
+		line-height: 1.25;
+	}
+	.text-page .article-list p.article-date {
+		margin-top: 0.5em;
+	}
+	.text-page .article-list p {
+		margin-top: 0.75em;
+	}
+}
