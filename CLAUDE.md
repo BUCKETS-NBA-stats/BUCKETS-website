@@ -78,11 +78,11 @@ Staging parquet: 354 columns covering all raw source data.
 - Full method for every playoffs from 2013-14, with a Season type menu on each stats page
 - The daily job builds the playoffs while they're on (scripts/local/playoffs_active.py)
 
-### Phase 6 — Early seasons (before camera tracking) — IN PROGRESS
+### Phase 6 — Early seasons (before camera tracking) ✅ COMPLETE
 - Regular seasons 2005-06 to 2012-13 built: play types from the Synergy archive, passing estimated from assists and the play-by-play (scripts/stage/early_passing.py). docs/playmaking_methodology.md has the method season by season
 - Shot zones before 2013-14: Total only (the on-ball / off-ball zone split needs tracking)
 - Playoffs 2005-06 to 2012-13 built the same way, with Synergy's playoff play types and counts (also used for the 2013-14 to 2021-22 playoffs' split)
-- Still to do: methodology page
+- Methodology page: explained in its "Earlier seasons" paragraph (docs/methodology_explainer.md)
 
 ## Important Scripts
 | Script | Purpose |
