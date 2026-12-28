@@ -114,6 +114,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/site/build_methodology.py | Builds methodology.html from docs/methodology_explainer.md |
 | scripts/site/build_publish.py | Copies only the website's files (live pages, assets, the data the pages load, robots.txt) into _site/ for Cloudflare Pages, writes sitemap.xml, and checks every page's links. A new page is published if it is at the top of the repo and not in OLD_PAGES; a new data file or folder must be added to FILES or FOLDERS |
 | scripts/site/build_nav.py | Copies partials/head.html, header.html and footer.html into every page between their marker comments; `--check` lists pages that are out of date (part A of the tests runs it) |
+| scripts/site/build_share_images.py | Draws the link preview pictures (images/share/): one for the site and one per article in insights.html, with Edge or Chrome. Run it for a new article, then build_nav.py |
 | scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
 | scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
