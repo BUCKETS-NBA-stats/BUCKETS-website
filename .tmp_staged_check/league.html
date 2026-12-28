@@ -1,0 +1,205 @@
+<!DOCTYPE HTML>
+<!--
+	Editorial by HTML5 UP
+	html5up.net | @ajlkn
+	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html>
+	<head>
+		<title>League summary | BUCKETS</title>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="assets/css/main.css?v=a6a1d27d" />
+
+		<!-- jquery-->
+		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
+
+		<!-- DataTables -->
+		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
+		<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
+
+		<!-- Papa Parse CSV parser -->
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=e2b86ae3" />
+		<!-- site-head -->
+		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
+		<meta name="theme-color" content="#16191d" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
+		<link rel="stylesheet" href="assets/css/site.css?v=7000e30c" />
+		<!-- /site-head -->
+	</head>
+	<body class="is-preload" data-section="stats">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="leaders.html">All-time leaders</a>
+							<a href="all%20time%20peaks.html">All-time peaks</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
+
+		<!-- Wrapper -->
+			<div id="wrapper">
+
+				<!-- Main -->
+					<div id="main">
+						<div class="inner">
+
+							<h2 class="league-heading"><select id="yearSelect" class="head-select" aria-label="Season"></select> League summary</h2>
+
+							<!-- Controls -->
+							<div class="filters">
+								<div class="filter-row">
+									<input type="search" id="tableSearch" aria-label="Search" placeholder="Search">
+									<select id="dataSelect" aria-label="Data">
+										<option value="overall" selected>Overall</option>
+										<option value="onball">On-ball</option>
+										<option value="space">Space</option>
+										<option value="crash">Crash</option>
+										<option value="connect">Connect</option>
+										<option value="transition">Transition</option>
+										<option value="scoring">Scoring</option>
+										<option value="playmaking">Playmaking</option>
+									</select>
+									<button id="copyLink">Copy link</button>
+								</div>
+								<div class="filter-row">
+									<select id="typeSelect" aria-label="Season type">
+										<option value="regular" data-short="Regular" selected>Regular season</option>
+										<option value="playoffs">Playoffs</option>
+									</select>
+									<select id="statUnitSelect" aria-label="Units">
+										<option value="per game" data-short="Per game" selected>per game</option>
+										<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+										<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+									</select>
+								</div>
+							</div>
+
+							<div class="table-container" style="overflow-x: auto;">
+								<table id="playerTable" class="display compact"></table>
+							</div>
+							<p class="data-through" style="display:none"></p>
+
+						</div>
+					</div>
+
+			</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=308375e3"></script>
+		<!-- /site-footer -->
+
+			<!-- Scripts -->
+			<script src="assets/js/estimated.js?v=c17f0e01"></script>
+			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
+			<script src="assets/js/stat-tables.js?v=da6236c3"></script>
+
+			<script>
+				$(function () {
+					var T = BucketsTables;
+					var allRows = [];
+					var season = T.urlParam('season') || '2026-27';
+					var type = T.pageType();
+
+					var table = T.create({
+						el: '#playerTable',
+						rank: true,
+						lead: [
+							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
+							{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '225px',
+							  className: 'name-col bold-name',
+							  render: function (d, how, r) { return how === 'display' ? T.playerLink(d, r.Year, type) : d; } },
+							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '50px',
+							  render: function (d, how, r) { return how === 'display' ? T.teamLink(d, r.Year, type) : d; } },
+							{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
+						],
+						rows: function () {
+							return allRows.filter(function (r) {
+								return parseFloat(r.Possessions) >= T.types[type].minPoss && r.Year.trim() === season;
+							});
+						}
+					});
+
+					function redraw() {
+						table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
+					}
+
+					// Loads the season's file, then draws (ignoring a load that another season or type has overtaken)
+					function show() {
+						var want = season, wantType = type;
+						T.loadSeason(want, function (rows) {
+							if (want !== season || wantType !== type) return;
+							allRows = rows;
+							redraw();
+						}, { type: type });
+					}
+
+					// The type's seasons in the Season menu (the same season if it has one, else its latest)
+					function loadSeasons() {
+						var wantType = type;
+						T.loadIndex(function (index) {
+							if (wantType !== type) return;
+							var years = index.seasons;
+							$('#yearSelect').empty();
+							years.forEach(function (y) { $('#yearSelect').append($('<option>', { value: y, text: y })); });
+							if (!years.includes(season)) season = years[years.length - 1];
+							$('#yearSelect').val(season);
+							T.fitHeads();
+							show();
+						}, type);
+					}
+
+					T.shortNames();
+					$('#typeSelect').val(type);
+					loadSeasons();
+
+					$('#dataSelect, #statUnitSelect').on('change', redraw);
+					$('#typeSelect').on('change', function () { type = $(this).val(); loadSeasons(); });
+					$('#yearSelect').on('change', function () { season = $(this).val(); show(); });
+					$('#tableSearch').on('input', function () { table.search(this.value); });
+					$('#copyLink').on('click', function () { T.copyLink('league.html', T.withType({ season: season }, type)); });
+				});
+			</script>
+
+	</body>
+</html>

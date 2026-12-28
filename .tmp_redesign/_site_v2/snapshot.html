@@ -1,0 +1,80 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Player | BUCKETS</title>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
+		<!-- The Player Snapshot is now the Season tab of the player's page: send old links there -->
+		<script>
+			location.replace('player.html' + (location.search || '?') + (location.search ? '&' : '') + 'view=season' + location.hash);
+		</script>
+		<!-- site-head -->
+		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
+		<meta name="theme-color" content="#16191d" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
+		<link rel="stylesheet" href="assets/css/site.css?v=3efc5416" />
+		<!-- /site-head -->
+	</head>
+	<body class="is-preload" data-section="stats">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="leaders.html">All-time leaders</a>
+							<a href="all%20time%20peaks.html">All-time peaks</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
+
+		<div id="wrapper">
+			<div id="main">
+				<div class="inner">
+					<p>The player snapshot is now on each <a href="player.html?view=season">player's page</a>.</p>
+				</div>
+			</div>
+		</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:contact@creatingbuckets.com">contact@creatingbuckets.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=56f0612a"></script>
+		<!-- /site-footer -->
+
+	</body>
+</html>

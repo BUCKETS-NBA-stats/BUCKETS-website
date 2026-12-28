@@ -1,0 +1,350 @@
+<!DOCTYPE HTML>
+<!--
+	Editorial by HTML5 UP
+	html5up.net | @ajlkn
+	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html>
+	<head>
+		<title>Player: Season Snapshot</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+		<link rel="stylesheet" href="assets/css/main.css?v=a6a1d27d" />
+		<title>Player Season Snapshot</title>
+		
+		<!-- jquery-->
+		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
+ 	   
+		<!-- Select2-->
+		<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-beta.1/dist/js/select2.min.js"></script>
+
+		<!-- Highcharts-->
+		<script src="https://code.highcharts.com/highcharts.js"></script>
+		<script src="https://code.highcharts.com/modules/variwide.js"></script>
+		<script src="https://code.highcharts.com/modules/exporting.js"></script>
+		<script src="https://code.highcharts.com/modules/export-data.js"></script>
+		<script src="https://code.highcharts.com/modules/accessibility.js"></script>
+
+
+    	<!-- DataTables CSS -->
+		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
+
+		<!-- DataTables JS -->
+		<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
+
+		<!-- Papa Parse CSV parser -->
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+
+		<!-- Select2 CSS -->
+		<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-beta.1/dist/css/select2.min.css" rel="stylesheet" />
+
+		<style>
+			/* Table styling */
+			#playerSeasonTable {
+				width: 100%;
+				table-layout: fixed;
+				overflow: hidden;
+			}
+
+			.bold-row {
+    			font-weight: bold;
+			}
+
+			.select2-selection__clear {
+    			line-height: 1 !important;
+				padding-left: 10px !important;
+				width: 40px !important;
+				padding-right: 10px !important;
+				align-items: center !important;
+    			justify-content: center !important;
+			}
+			
+		</style>
+	</head>
+	<body class="is-preload">
+
+		<!-- Wrapper -->
+			<div id="wrapper">
+
+				<!-- Main -->
+					<div id="main">
+						<div class="inner">
+
+							<!-- Header -->
+								<header id="header">
+									<a href="index.html" class="logo"><strong>BUCKETS</strong> NBA Stats</a>
+									<ul class="icons">
+										<li><a href="twitter.com" class="icon brands fa-twitter"><span class="label">Twitter</span></a></li>
+										<li><a href="mailto:BUCKETS.stat@gmail.com" class="icon solid fa-envelope"><span class="label">Email</span></a></li>
+									</ul>
+								</header>
+
+							<!-- Table -->
+								<body>
+									<h2>Player: Season Snapshot</h2>
+								
+									<!-- Drop down selector -->
+									<!-- <label for="playerSeasonSelect">Select Player Season:</label> -->
+									<select id="playerSeasonSelect">
+										<option value="">--Enter here--</option>
+									</select>
+							
+									<!-- Table for DataTables -->
+									<table id="playerSeasonTable" class="display compact">
+										<thead>
+											<tr>
+												<th>Category</th>
+												<th title="Points Responsible For: &#10;Total scored and assisted points including FT">PRF/g</th>
+												<th title="Total plays per game with a scoring attempt, playmaking attempt, or turnover">Plays/g</th>
+												<th title="Relative Offensive Rating: &#10;Points per 100 plays above baseline">rORTG</th>
+												<th title="Points Created: &#10;Total points added vs baseline efficiency">PC/g</th>
+											</tr>
+										</thead>
+										<tbody>
+											<!-- Data from CSV will be loaded here -->
+										</tbody>
+									</table>
+
+									<div id="barmekkoChart" style="width: 100%; height: 400px;"></div>
+
+									<script>
+										var table;
+
+										$(document).ready(function() {
+											console.log("Document ready - initializing DataTable...");
+
+											// Initialize Select2 on the dropdown
+											$('#playerSeasonSelect').select2({
+												placeholder: "Select a Player Season",
+												allowClear: true,
+												width: '100%'
+											});
+
+											// Initialize the DataTable without data for now
+											table = $('#playerSeasonTable').DataTable({
+												paging: false,
+												searching: false,
+												info: false,
+												responsive: true,
+												fixedHeader: true,
+												autoWidth: true,
+												ordering: false
+											});
+											
+										
+											// Load CSV file using Papa Parse
+											Papa.parse('assets/data/league-table.csv', {
+												download: true,
+												header: true,
+												skipEmptyLines: true,
+												complete: function(results) {
+													// Loop through the data and add rows to the DataTable
+													console.log("Parsing Complete:", results);
+
+													var data = results.data;
+
+													// Populate the dropdown with player seasons
+													data.forEach(function(row) {
+                								        $('#playerSeasonSelect').append(
+                     								        $('<option>', {
+                    								            value: row['Player Year'],
+                    								            text: row['Player Year']
+                    								        })
+                        								);
+                    								});
+
+													// Handle selection change
+													$('#playerSeasonSelect').on('change', function() {
+                        								var selectedSeason = $(this).val();
+														console.log("Selected season passed to chart: " + selectedSeason);
+
+                        								// Clear existing table rows
+                        								table.clear();
+
+                        								// Find the matching row in the CSV data
+                        								var selectedRow = data.find(row => row['Player Year'] === selectedSeason);
+                        								if (selectedRow) {
+                            								// Populate the table with the relevant data
+                            								table.row.add(['On-ball', selectedRow['On-ball PRF/g'], selectedRow['On-ball Plays/g'], selectedRow['On-ball rORTG'], selectedRow['On-ball PC/g']]);
+                            								table.row.add(['Off-ball: Partner', selectedRow['Off-ball: Partner PRF/g'], selectedRow['Off-ball: Partner Plays/g'], selectedRow['Off-ball: Partner rORTG'], selectedRow['Off-ball: Partner PC/g']]);
+															table.row.add(['Off-ball: Space', selectedRow['Off-ball: Space PRF/g'], selectedRow['Off-ball: Space Plays/g'], selectedRow['Off-ball: Space rORTG'], selectedRow['Off-ball: Space PC/g']]);
+															table.row.add(['Off-ball: Crash', selectedRow['Off-ball: Crash PRF/g'], selectedRow['Off-ball: Crash Plays/g'], selectedRow['Off-ball: Crash rORTG'], selectedRow['Off-ball: Crash PC/g']]);
+															table.row.add(['Transition', selectedRow['Transition PRF/g'], selectedRow['Transition Plays/g'], selectedRow['Transition rORTG'], selectedRow['Transition PC/g']]);
+
+                            								// Add total row and Draw the table
+                            								var totalRow = table.row.add([
+																'Total',
+																selectedRow['Total PRF/g'],
+																selectedRow['Total Plays/g'],
+																selectedRow['Total rORTG'],
+																selectedRow['Total PC/g']
+															]).draw().node();
+
+															// Apply the bold-row class to the "Total" row
+															$(totalRow).addClass('bold-row');
+
+															// Draw the Barmekko chart after the table is updated
+															drawBarmekkoChart(selectedSeason);
+                        								}
+                    								});		
+													
+													var playsValues = [];
+													var categoryNames = [];
+
+													// Function to draw the Barmekko chart
+            										function drawBarmekkoChart(selectedSeason) {
+                										var chartData = [];
+														playsValues = [];
+														categoryNames = [];
+                										$('#playerSeasonTable tbody tr').each(function() {
+                    										var cells = $(this).find('td');
+                    										if (cells.length > 0) {
+                        										var category = $(cells[0]).text(); // e.g., 'On-ball'
+
+																// Skip the "Total" row
+            													if (category === 'Total') {
+                													return; // Continue to the next iteration without adding this row
+            													}
+                        										var prf = parseFloat($(cells[1]).text()); // e.g., On-ball PRF
+                        										var plays = parseFloat($(cells[2]).text()); // e.g., On-ball Plays/g
+																var rORTG = parseFloat($(cells[3]).text()); // e.g., On-ball rORTG
+                        										var PC = parseFloat($(cells[4]).text()); // e.g., On-ball PC/g
+
+                        										// Push data in the format: { name: 'Category', y: plays, z: prf }
+                        										if (!isNaN(prf) && !isNaN(plays) && !isNaN(rORTG) && !isNaN(PC)) {
+                            										chartData.push({
+                                										name: category,
+																		y: rORTG,  // Height of the bar (PRF)
+                                										z: plays, // Width of the bar (plays)
+																		prf: prf,
+																		pc: PC
+                            										});
+																	playsValues.push(plays);
+																	categoryNames.push(category);
+                        										}
+                    										}
+                										});
+
+														console.log("Received selected season in drawBarmekkoChart: " + selectedSeason);
+
+										                // Render the Highcharts Barmekko chart
+										                Highcharts.chart('barmekkoChart', {
+										                    chart: {
+										                        type: 'variwide'
+										                    },
+    										                title: {
+    										                    text: ` ${selectedSeason} `
+    										                },
+                    										xAxis: {
+            													type: 'category', // Categorical to keep stacking correct
+            													title: {
+                													text: 'Plays/g'
+            													},
+																labels: {
+            														enabled: false // Hide x-axis labels
+        														}
+															},
+                    										yAxis: {
+                        										title: {
+                            										text: 'rORTG'
+                        										},
+																min: -25,
+																max: 25
+                    										},
+                    										series: [{
+                        										name: 'Player Data',
+                        										data: chartData,
+                        										dataLabels: {
+                            										enabled: true,
+                            										format: '{point.name}'
+                        										}
+                    										}],
+                    										tooltip: {
+            													headerFormat: '<span style="font-size:10px">{point.key}</span><br/>',
+            													pointFormat: 'PRF: {point.prf}<br/>Plays/g: {point.z}<br/>rORTG: {point.y}<br/>PC: {point.pc}'
+        													},
+															borderRadius: 3
+                										});
+            										}
+												},
+												error: function(error) {
+													console.error("Error loading CSV file:", error);
+												}
+											})	
+										});
+									</script>
+								</body>
+						</div>
+					</div>
+
+				<!-- Sidebar -->
+				<div id="sidebar">
+					<div class="inner">
+
+						<!-- Search -->
+							 <!-- not sure how to get Search to work
+								<section id="search" class="alt">
+									<form method="post" action="#">
+										<input type="text" name="query" id="query" placeholder="Search" />
+									</form>
+								</section>
+							-->
+
+						<!-- Menu -->
+							<nav id="menu">
+								<header class="major">
+									<h2>Menu</h2>
+								</header>
+								<ul>
+									<li><a href="index.html">Homepage</a></li>
+									<li>
+										<span class="opener">Stats</span>
+										<ul>
+											<li><a href="player.html">Player career</a></li>
+											<li><a href="snapshot.html">Player snapshot</a></li>
+											<li><a href="team.html">Team overview</a></li>
+											<li><a href="league.html">League summary</a></li>
+											<li><a href="leaders.html">All-time leaders</a></li>
+											<li><a href="all time peaks.html">All-time peaks</a></li>
+										</ul>
+									</li>
+									<li>
+										<span class="opener">Insights</span>
+										<ul>
+											<li><a href="floor raising.html">The Westbrook Theorem</a></li>
+											<li><a href="#">More coming soon</a></li>
+										</ul>
+									</li>
+									<li><a href="methodology.html">Our stats explained</a></li>
+								</ul>
+							</nav>
+						
+						<!-- Section -->
+							<section>
+								<header class="major">
+									<h2>Get in touch</h2>
+								</header>
+								<ul class="contact">
+									<li class="icon solid fa-envelope"><a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a></li>
+								<!--<li class="icon brands fa-twitter"><a href="twitter.com">Twitter.com</a></li> -->
+								</ul>
+							</section>
+
+						<!-- Footer -->
+							<footer id="footer">
+								<p class="copyright">&copy; 2024 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+							</footer>
+
+					</div>
+				</div>
+			</div>
+
+			<!-- Scripts -->
+			<script src="assets/js/browser.min.js?v=ede97d6f"></script>
+			<script src="assets/js/breakpoints.min.js?v=0e2cd2bc"></script>
+			<script src="assets/js/util.js?v=3ece9010"></script>
+			<script src="assets/js/main.js?v=48f29511"></script>
+
+
+	</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE HTML><html><head><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/css/main.css"><link rel="stylesheet" href="assets/css/stat-tables.css">
+<script src="assets/js/jquery.min.js"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
+<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+<style>
+#playerTable .yrs{font-size:.85em;white-space:nowrap} #playerTable .yrs a{border-bottom:none}
+#playerTable td:nth-child(3){text-align:center;font-weight:bold}
+@media(max-width:767px){#playerTable .name-col{white-space:nowrap!important}
+ .fix #playerTable th:nth-child(-n+2):not(tr:nth-child(2) th),.fix #playerTable td:nth-child(-n+2){position:sticky;z-index:2;background:#fff}
+ .fix #playerTable{overflow:visible}
+ #playerTable tr:first-child th:nth-child(1),#playerTable td:nth-child(1){left:0}
+ #playerTable tr:first-child th:nth-child(2),#playerTable td:nth-child(2){left:var(--rk)}}
+</style></head><body><div id="wrapper"><div id="main"><div class="inner">
+<h2>All-time peaks</h2>
+<div class="table-container" style="overflow-x:auto"><table id="playerTable" class="display compact"></table></div></div></div></div>
+<script src="assets/js/estimated.js"></script><script src="assets/js/stat-tables.js"></script>
+<script>
+$(function(){var T=BucketsTables,u=k=>T.urlParam(k),span=u('span')||'top-5',kind=u('type')==='playoffs'?'Playoffs':'RS',form=u('form')||'list';
+var NAMES={'top-1':'Best season','top-3':'3 best seasons','top-5':'5 best seasons','top-7':'7 best seasons','stretch-3':'Best 3 in a row','stretch-5':'Best 5 in a row','stretch-7':'Best 7 in a row'};
+if(u('fix'))$('.table-container').addClass('fix');
+T.views.overall[0]=$.extend({},T.views.overall[0],{cols:T.views.overall[0].cols.slice(1)});
+var yy=s=>s.slice(-2),a=(r,s,t)=>'<a href="'+T.snapshotURL(r.Player,s,kind==='Playoffs'?'playoffs':'')+'" title="'+s+'">'+(t||yy(s))+'</a>';
+function seas(r){var l=r.Seasons.split(' '),e=r.Est?r.Est.split(' '):[],m='<sup class="est-mark">&dagger;</sup>';
+ if(form==='range'&&span.startsWith('stretch'))return a(r,l[0])+'-'+a(r,l[l.length-1])+(e.length?m:'');
+ return l.map(s=>a(r,s)+(e.includes(s)?m:'')).join(', ');}
+T.loadIndex(function(){$.get('.tmp_peaks/mock.csv',function(txt){
+ var rows=Papa.parse(txt,{header:true,skipEmptyLines:true}).data.filter(r=>r['Season type']===kind&&r.Span===span);
+ $.getJSON('assets/data/site/colour-ranges'+(kind==='RS'?'':'-playoffs')+'.json',function(j){var hi=j.ranges['Total rPC/g'][1],lo=j.ranges['Total rPC/g'][0];
+ T.create({el:'#playerTable',rank:true,pageLength:+(u('n')||15),rows:()=>rows,sort:()=>[[2,'desc']],lead:[
+ {label:'Rk',data:()=>'',orderable:false,width:'36px'},
+ {label:'Player',data:r=>r.Player,width:'13em',className:'name-col bold-name',render:(d,h)=>h==='display'?'<a href="'+T.careerURL(d)+'">'+d+'</a>':d},
+ {label:NAMES[span],title:'Total rPC/g over the span',data:r=>parseFloat(r['Total rPC/g']),type:'num',width:'66px',className:'sum',render:(d,h)=>h==='display'?d.toFixed(2):d},
+ {label:'Seasons',data:r=>r.Seasons,orderable:false,width:form==='range'&&span.startsWith('stretch')?'66px':(26+22*(+span.split('-')[1]))+'px',className:'yrs',render:(d,h,r)=>h==='display'?seas(r):d}
+ ]}).draw('overall','per game');
+ $('#playerTable tbody tr').each(function(){var td=this.cells[2],v=parseFloat(td.textContent),t=Math.max(0,Math.min(1,v>0?v/hi:v/lo)),e=v>0?[0,102,34]:[204,102,0],c=e.map(x=>Math.round(255+t*(x-255)));
+ td.style.backgroundColor='rgb('+c+')';td.style.color=(.299*c[0]+.587*c[1]+.114*c[2])/255>.5?'#3d4449':'#fff';});
+ document.documentElement.style.setProperty('--rk',$('#playerTable tbody td').first().outerWidth()+'px');document.title='ready';
+ });});},kind==='Playoffs'?'playoffs':'');});
+</script></body></html>

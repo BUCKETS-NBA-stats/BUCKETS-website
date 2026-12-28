@@ -1,0 +1,467 @@
+<!DOCTYPE HTML>
+<!--
+	Editorial by HTML5 UP
+	html5up.net | @ajlkn
+	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+-->
+<html>
+	<head>
+		<title>Methodology | BUCKETS</title>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="assets/css/main.css?v=d25d1678" />
+		<style>
+			.tooltip {
+				position: relative;
+				cursor: pointer;
+				color: #007acc; /* Matches Editorial's link color */
+				text-decoration: underline;
+			}
+
+			.tooltip::after {
+				content: attr(data-tooltip);
+				position: absolute;
+				bottom: 125%; /* Position above the text */
+				left: 50%;
+				transform: translateX(-50%);
+				background-color: #333;
+				color: #fff;
+				padding: 0.5em;
+				border-radius: 5px;
+				white-space: nowrap;
+				font-size: 0.9em;
+				opacity: 0;
+				visibility: hidden;
+				transition: opacity 0.2s ease-in-out, visibility 0.2s ease-in-out;
+				z-index: 10;
+			}
+
+			.tooltip:hover::after,
+			.tooltip:focus::after {
+				opacity: 1;
+				visibility: visible;
+			}
+
+			.tooltip::before {
+				content: '';
+				position: absolute;
+				bottom: 115%; /* Adjust based on ::after */
+				left: 50%;
+				transform: translateX(-50%);
+				border-width: 5px;
+				border-style: solid;
+				border-color: transparent transparent #333 transparent;
+				opacity: 0;
+				visibility: hidden;
+				transition: opacity 0.2s ease-in-out, visibility 0.2s ease-in-out;
+			}
+
+			.tooltip:hover::before,
+			.tooltip:focus::before {
+				opacity: 1;
+				visibility: visible;
+			}
+
+			p.lead-in { margin-bottom: 0.4em; }
+			/* Player cards: side by side above their comments; on a phone, each comment right below its card */
+			.cards { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 1em; margin-bottom: 2em; }
+			.cards img { grid-row: 1; width: 100%; max-width: 400px; height: auto; margin-bottom: 1.5em; }
+			.cards p { grid-column: 1 / -1; display: list-item; list-style: disc; margin: 0 0 0 1.4em; }
+			@media (max-width: 900px) {
+				.cards { display: block; }
+				.cards img { display: block; margin-bottom: 0.6em; }
+				.cards p { display: block; margin: 0 0 1.8em 0; }
+			}
+			nav.toc { margin: 0 0 2em 0; }
+			nav.toc summary { cursor: pointer; font-weight: 700; color: #3d4449; margin-bottom: 0.4em; }
+			.method-side:empty { display: none; }
+			/* The homepage's 12-column grid: contents in columns 1 to 3, the text in 4 to 9 (a comfortable
+			   line length), the player cards and tables 4 to 12. Narrower: one centred column. */
+			.method-layout { max-width: 46em; margin: 0 auto; }
+			@media (min-width: 1100px) {
+				.method-layout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 2em; max-width: none; }
+				.method-side { grid-column: 1 / span 3; }
+				.method-layout > section { grid-column: 4 / -1; display: grid; grid-template-columns: subgrid; }
+				.method-layout > section > * { grid-column: 1 / span 6; min-width: 0; }
+				.method-layout > section > header.main { grid-column: 1 / span 8; }
+				.method-layout > section > .cards,
+				.method-layout > section > .table-wrapper,
+				.method-layout > section > table,
+				.method-layout > section > figure { grid-column: 1 / -1; }
+				.method-side nav.toc { position: sticky; top: calc(var(--bar-h) + 1.5em); font-size: 0.9em; padding-top: 0.5em; }
+				.method-side nav.toc summary { list-style: none; pointer-events: none; }
+				.method-side nav.toc summary::-webkit-details-marker { display: none; }
+			}
+			nav.toc ul { margin-bottom: 0; }
+			nav.toc ul ul { margin: 0.2em 0 0.4em 0; }
+			nav.toc li { padding-top: 0.15em; padding-bottom: 0.15em; }
+			.back-to-contents { font-size: 0.75rem; font-weight: normal; margin-left: 0.75em; border-bottom: none; white-space: nowrap; vertical-align: middle; }
+
+		</style>
+		<!-- site-head -->
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:description" content="The points each NBA player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role." />
+		<meta name="theme-color" content="#3d4449" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="assets/css/site.css?v=3b0ce7e1" />
+		<!-- /site-head -->
+	</head>
+	<body class="is-preload" data-section="methodology">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="leaders.html">All-time leaders</a>
+							<a href="all%20time%20peaks.html">All-time peaks</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
+
+		<!-- Wrapper -->
+			<div id="wrapper">
+
+				<!-- Main -->
+					<div id="main">
+						<div class="inner">
+							<!-- Content -->
+								<section>
+<!-- BEGIN methodology content (generated by scripts/site/build_methodology.py) -->
+<header class="main"><h1>Our new stats explained</h1></header>
+<p>Numbers are from 2025-26 unless noted.</p>
+<h2 id="overview">Overview</h2>
+<p>Our goal is to measure how well NBA players create offensive advantages and help their teams cash them in.</p>
+<p>We built these stats based on two key principles that we didn't see reflected in any other public stats:</p>
+<ul><li>
+<b>Measure scoring and passing together.</b> Once a player has created an advantage, the best way to cash it in may be to shoot or to pass, depending on how the defense reacts. The best offensive players blend both. To account for this, we must measure scoring and passing in the same units, against the same baselines, and add them together.
+</li><li>
+<b>Measure every advantage against what would have happened otherwise.</b> To measure the advantage a player created on a given play, we have to estimate what would have happened instead with a random player in their place. It's a lot easier for a player to be efficient on open shots his teammates and system created for him than it is to reach the same efficiency when creating in the half court against a set defense. The latter is much more valuable.
+</li></ul>
+<p><b>How the numbers are built.</b> For every play a player finishes or sets up, we build a baseline: our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role.</p>
+<p><b>Relative points created (rPC)</b> is the total value a player adds against this baseline. It credits the player for all the points he scores or that his teammates score right after his passes, accounting for free throws, turnovers, and teammate shooting luck. In a typical season, the top 2-3 players are above +6 rPC per game, about 10 are above +4, and about 25 are above +2.5.</p>
+<p>Two more stats show how he got there:</p>
+<ul><li>
+<b>Creation usage (cUSG%)</b> measures volume. It's his scoring and playmaking plays (including turnovers) per 100 possessions.
+</li><li>
+<b>Relative offensive rating (rORTG)</b> measures efficiency. It's his rPC per 100 plays.
+</li></ul>
+<p>Overall, these stats reward players who <b>score efficiently</b> themselves, <b>make plays</b> for their teammates, <b>avoid turnovers</b>, and <b>minimize tough shots</b> for the rest of the team. We have stats to measure each of those drivers. Each compares him with what we'd expect from a random player with his volume, on the same kinds of plays:</p>
+<ul><li>
+<b>Relative true shooting (rTS):</b> how much more efficiently he scored than the league on the same kinds of plays. +5.0 rTS means he averaged 5 percentage points better true shooting than a random player with his volume on the same kinds of plays would have.
+</li><li>
+<b>Relative pass efficiency (rPassEff):</b> the true shooting on the chances he sets up for teammates (adjusted for shooting luck), compared with the chances a random passer with his volume would have created.
+</li><li>
+<b>Relative turnovers (rTOV):</b> his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
+</li><li>
+<b>Relative plays (rPlays):</b> how many plays he used minus the plays we'd expect from a player in his role. The more he used, the more he is minimizing tough shots for his teammates.
+</li></ul>
+<p>We can break these stats down in different ways:</p>
+<ul><li>
+<b>by game</b>, per minute (usually per 36), or per possession (usually per 75)
+</li><li>
+<b>by context</b>: <b>On ball</b> (his isolations, pick-and-rolls, and post-ups, and his passes out of them), <b>Space</b> (spot-ups, off-screens, handoffs, and pops), <b>Crash</b> (cuts, putbacks, and rolls), <b>Connect</b> (his other half-court passes, such as swinging the ball or kicking out after a catch), and <b>Transition</b>.
+</li><li>
+<b>by component</b>: scoring vs playmaking.
+</li></ul>
+<hr class="major" />
+<h2 id="what-these-stats-are-useful-for">What these stats are useful for</h2>
+<p>Stats like points, assists, true shooting, and usage are valuable, but they can make very different players look alike. Take these three seasons from three very different players:</p>
+<div class="table-wrapper"><table><thead><tr><th>Per game</th><th>Isaiah Thomas, 2016‑17</th><th>Stephen Curry, 2018‑19</th><th>Giannis, 2020‑21</th></tr></thead><tbody><tr><td>PTS</td><td>28.9</td><td>27.3</td><td>28.1</td></tr><tr><td>AST</td><td>5.9</td><td>5.2</td><td>5.9</td></tr><tr><td>TS%</td><td>62.5%</td><td>64.1%</td><td>63.3%</td></tr><tr><td>USG%</td><td>34.0%</td><td>30.4%</td><td>32.5%</td></tr><tr><td>2P</td><td>5.8/10.9</td><td>4.0/7.7</td><td>9.2/14.4</td></tr><tr><td>3P</td><td>3.2/8.5</td><td>5.1/11.7</td><td>1.1/3.6</td></tr><tr><td>FT</td><td>7.8/8.5</td><td>3.8/4.2</td><td>6.5/9.5</td></tr></tbody></table></div>
+<p>These stats can tell us these seasons were very good (all of them made All-NBA teams). But beyond the hint from the shooting splits, we can't distinguish very well what they actually did on the court to get there.</p>
+<p>Our stats show the very different jobs these players did:</p>
+<div class="cards">
+<img src="images/methodology/isaiah-thomas-2016-17.png" alt="Isaiah Thomas, 2016-17" width="1200" height="1233" />
+<p><a href="player.html?player=Isaiah%20Thomas&amp;season=2016-17">Thomas</a> was an on-ball engine, adding a lot of value there on huge volume. When he didn't have the ball, he was also one of the most valuable spacers in the league, and he added some value in transition.</p>
+<img src="images/methodology/stephen-curry-2018-19.png" alt="Stephen Curry, 2018-19" width="1200" height="1233" />
+<p><a href="player.html?player=Stephen%20Curry&amp;season=2018-19">Curry</a> was the inverse. He was the most valuable spacer in the league, and complemented it with a smaller but efficient on-ball role. He also played a lot in transition and added some value there.</p>
+<img src="images/methodology/giannis-antetokounmpo-2020-21.png" alt="Giannis Antetokounmpo, 2020-21" width="1200" height="1233" />
+<p><a href="player.html?player=Giannis%20Antetokounmpo&amp;season=2020-21">Giannis</a>'s volume was skewed more to transition and attacking the rim off ball. He also had a sizable on-ball role and added good value there, but not to the elite heights that Thomas reached. And he was a negative as a spacer.</p>
+</div>
+<p>If you watched those players in those years, you'll hopefully see that the stats are painting a picture that matches what you saw on the court.</p>
+<p>You can see any player-season this way on a <a href="player.html?view=season">player's page</a>, follow his career on its <a href="player.html">Career tab</a>, see how a team's roles fit together on <a href="team.html">Team overview</a>, or compare to the league that year on <a href="league.html">League summary</a>. To put a player in broader context, every season since 2005-06 is in the <a href="leaders.html">All-time leaders</a> and <a href="all%20time%20peaks.html">All-time peaks</a> pages.</p>
+<hr class="major" />
+<h2 id="how-the-stats-are-calculated">How the stats are calculated</h2>
+<p>The overall approach: add up all the points a player generated and the plays it took to get there (considering scoring and passing together). Then, create a counterfactual baseline: what we would have expected to happen on those plays with a random player in that place instead.</p>
+<h3 id="points-and-plays">Points and plays</h3>
+<p class="lead-in"><b>Principles:</b></p>
+<ul><li>
+<b>Count all the points generated,</b> free throws included.
+</li><li>
+<b>Count all the plays it took to get there:</b> makes, misses, free-throw trips, and turnovers.
+</li><li>
+<b>Credit the player for what he can control.</b> A scorer controls his own makes and misses. A passer controls how good a shot he sets up, but not whether his teammate makes it.
+</li></ul>
+<p><b>Method:</b></p>
+<p><b>Scoring</b> is straightforward to measure.</p>
+<ul><li>
+<b>Plays:</b> his shots, free-throw trips, and turnovers while trying to score. NBA.com reports these as possessions in its play-type data. We take out his bad-pass turnovers (the play-by-play records what kind of turnover each one was), because we count those as passing plays.
+</li><li>
+<b>Points:</b> every point he scored, free throws included.
+</li><li>
+<b>Turnover charge:</b> turnovers and misses both generate zero points, but unlike a miss a turnover doesn't create a chance at an offensive rebound. To account for this, for each turnover we subtract the expected value of an offensive rebound: the league's offensive rebound rate × putback points per play, about 0.33 points.
+</li></ul>
+<p><b>Passing</b> follows a similar approach, although we have to make some estimates given gaps in the public data (see the <a href="#appendix-how-we-handle-gaps-in-data-sources">appendix</a> for details).</p>
+<ul><li>
+<b>Plays:</b>
+<ul><li>
+<b>Passes followed by a shot or a shooting foul:</b> NBA.com's potential assists and free-throw assists.
+</li><li>
+<b>Bad passes:</b> from the play-by-play.
+</li><li>
+<b>Passes the receiver immediately turned over.</b> We add the league average chance of this, based on the play context. We use league average to avoid crediting or punishing the passer for how good his teammate is at protecting the ball.
+</li></ul>
+</li><li>
+<b>Points:</b>
+<ul><li>
+<b>Shots after his passes:</b> his assisted points, counting only shots within one dribble (to match the NBA's definition of potential assists).
+</li><li>
+<b>Free throws after his passes:</b> the league's average values, so his shooters' free-throw shooting doesn't count for or against him.
+</li></ul>
+</li><li>
+<b>Turnover charge:</b> 0.33 per bad pass and per receiver turnover.
+</li></ul>
+<p class="lead-in"><b>What the player can control.</b> A passer controls how good a shot he sets up, not whether it goes in. To account for this, we pad his points per potential assist toward an estimate of the shot quality he created. The padding depends on the available data:</p>
+<ul><li>
+<b>Starting in 2025-26,</b> we have access to the NBA's shot quality estimates. We pad with 600 potential assists at the average shot quality of the player's passes.
+</li><li>
+<b>Before 2025-26:</b> without that shot quality data, we pad with 700-800 potential assists at the league average, depending on the season.
+</li><li>
+This level of padding is reasonably predictive, but imperfect. If we had access to better passing quality data, that would improve our estimates.
+</li></ul>
+<p>We don't pad scoring: a scorer's makes and misses are his own.</p>
+<p><b>Splitting shot quality between passer and shooter (starting in 2025-26).</b> We fit a model that assesses how much the shooter vs the passer drives the quality of the shot, and distribute the credit accordingly. (Generally it's 90% the shooter, 10% the passer).</p>
+<h3 id="counterfactual-baseline">Counterfactual baseline</h3>
+<p>For each player, we start the baseline at how many points per play (scoring and playmaking) a random player generates in this context. In the playoffs, this accounts for the opposing defense and the playoff offensive environment.</p>
+<p>Then we adjust that baseline based on the player's volume. The key question is what kind of possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:</p>
+<ul><li>
+<b>On ball:</b> creating against a set defense is hard, but someone has to do it. A player who has more of these plays takes that burden off of his less able teammates. A player who takes fewer leaves his teammates to absorb more of those difficult plays. We explain why in <a href="floor%20raising.html">The Westbrook Theorem</a>.
+</li><li>
+<b>Space, Crash, Connect, and Transition:</b> a player who creates more of these chances leaves fewer plays where his team needs to create on-ball in the half court. A player who creates fewer forces his team to fill the gap with more on-ball attempts instead.
+</li></ul>
+<h4 id="on-ball">On ball</h4>
+<p>On-ball plays are isolations, pick-and-rolls as the ball handler, post-ups, plus a few miscellaneous plays as tagged by Synergy.</p>
+<p class="lead-in"><b>Principles:</b></p>
+<ul><li>
+<b>Someone has to create against a set defense.</b> Teams can limit this a bit through system plays and running in transition, but every team nonetheless has about 50 on-ball plays per game that someone needs to absorb.
+</li><li>
+<b>On-ball play types are fungible.</b> Isolations, pick-and-rolls, and post-ups are different ways of attacking a set defense. Different teams choose different mixes, but the total amount of on-ball play is quite consistent across teams. So we start every on-ball play, scoring or passing, at the league average for all on-ball plays.
+</li><li>
+<b>Someone has to absorb that volume.</b> With five random players on the floor, we would assume each takes an equal share.
+</li><li>
+<b>A player who takes more or less than his share changes who else gets the ball.</b> We assume teams are smart. When a player takes more, the team displaces its worst on-ball options first. When he takes less, the team fills in with its best remaining alternatives first. We judge his plays against the possessions of the typical player he would have displaced, or of the players who would have filled in for him.
+</li></ul>
+<p><b>Method:</b></p>
+<p>We build the baseline in three steps:</p>
+<ol><li>
+We first value every play he had at the on-ball average.
+</li><li>
+We then compare his actual plays with the expected plays, and work out how many of his extra or missing plays are due to him.
+</li><li>
+Finally, we value those plays. For each extra play above expectations, we use the value of the typical play it would have displaced instead of the on-ball average. For each play below expectations, we add the gap between the on-ball average and the play a typical teammate would have taken.
+</li></ol>
+<ul><li>
+<b>Expected plays.</b> We start from a baseline that each player on the court carries an equal one-fifth share of the league average on-ball load. That works out to 7.72 on-ball plays per 75 possessions.
+</li><li>
+<b>Fraction due to the player.</b> When a player has more or less volume than that baseline, part of that is due to his skill and play, and part to the other options the team does (or doesn't) have. We estimate this fraction by comparing players who change teams with players who stay: 91% of the gap is due to the player.
+</li><li>
+<b>Value of the displaced plays.</b> To avoid crediting or punishing a player for the quality of his teammates, we assume random teammates. To do that, we line up on-ball player-seasons from least to most efficient (accounting for variance in small samples). Then we assume a team displaces its least efficient options first. For a team of random players, their 5th on-ball play per 75 will be worth 0.79, the 10th 0.84, and the 20th 0.89; the 26th is about at the on-ball average (0.93).
+</li></ul>
+<p>As a result, the heaviest creators have the lowest baselines per play, and low-usage players have the highest.</p>
+<p><a href="floor%20raising.html">The Westbrook Theorem</a> charts the values of the displaced plays and works through an example.</p>
+<h4 id="space-crash-connect-and-transition">Space, Crash, Connect, and Transition</h4>
+<p>These are different ways of pressing an advantage that has already been created. We group them into:</p>
+<ul><li>
+<b>Space:</b> half-court actions that attack the perimeter: spot-ups, off-screens, handoffs, and pops.
+</li><li>
+<b>Crash:</b> half-court actions that attack the basket: cuts, putbacks, and rolls.
+</li><li>
+<b>Connect:</b> half-court passes outside of on-ball plays, such as entering the ball into the post, facilitating from the elbow, or swinging the ball around the perimeter.
+</li><li>
+<b>Transition:</b> all scoring and passing in transition.
+</li></ul>
+<p class="lead-in"><b>Principles:</b></p>
+<ul><li>
+<b>These plays are better than the alternative.</b> A possession that doesn't become one of these chances becomes a half-court on-ball attempt. After the turnover charge, their averages range from 0.97 (handoffs) to 1.31 (cuts), against 0.93 for an on-ball play.
+</li><li>
+<b>A player gets some of them naturally from his role.</b> A shooting guard gets spot-up chances and a center gets putback chances just based on where they are positioned on the court. A random player in the same role, on the same team, would have gotten those too.
+</li><li>
+<b>A player can create more of them, or fewer.</b> By moving without the ball, crashing the glass, and running the floor, a player turns half-court attempts into these better chances.
+</li><li>
+<b>So we judge his extra plays against the on-ball plays they would have displaced,</b> and his missing plays against the better chances a random player would have created.
+</li></ul>
+<p><b>Method:</b></p>
+<p>We build the baseline in three steps:</p>
+<ol><li>
+We first value every play he had at the play-type average.
+</li><li>
+We then compare his actual plays with the expected plays for his role, and work out how many of his extra or missing plays are due to him.
+</li><li>
+Finally, we value those plays. For each extra play above expectations, we use the on-ball average instead of the play-type average, since an on-ball play is what it would have displaced. For each play below expectations, we add the gap between the play-type average and the on-ball average.
+</li></ol>
+<ul><li>
+<b>Expected plays.</b> We estimate them from the player's position (Basketball-Reference's lineup-based estimate, from 1 for a pure point guard to 5 for a pure center) and possessions.
+</li><li>
+<b>Fraction due to the player.</b> Some extra plays come from the team environment, not the player. We estimate the fraction by comparing players who change teams with players who stay.
+</li></ul>
+<div class="table-wrapper"><table><thead><tr><th>Play type</th><th>Fraction of extra plays due to the player</th><th>Play-type average</th></tr></thead><tbody><tr><td>Cut</td><td>0.75</td><td>1.31</td></tr><tr><td>Transition</td><td>0.80</td><td>1.19</td></tr><tr><td>Putbacks</td><td>0.90</td><td>1.11</td></tr><tr><td>Roll and pop</td><td>0.53</td><td>1.11</td></tr><tr><td>Spot-up</td><td>0.79</td><td>1.06</td></tr><tr><td>Connect passes</td><td>0.75</td><td>1.01</td></tr><tr><td>Off-screen</td><td>0.65</td><td>1.00</td></tr><tr><td>Handoff</td><td>0.57</td><td>0.97</td></tr></tbody></table></div>
+<p>Play-type averages are net points per play, after the turnover charge. The on-ball average is 0.93.</p>
+<p><b>Rolls and pops.</b> Synergy tracks rolls and pops together. The screener in these plays chooses whether to roll or pop to attack the defense, so we judge them against a shared baseline. We then split rolls into Crash and pops into Space based on the shot type and distance.</p>
+<h4 id="turnovers-in-the-baseline">Turnovers in the baseline</h4>
+<p>A random player commits turnovers too, so every baseline includes the turnover charge at the league rate for that kind of play: for example, 3.4% on spot-ups, 10% in transition, 13% on Connect passes, and 14% on ball.</p>
+<h4 id="playoffs">Playoffs</h4>
+<p>In the playoffs, we make a couple of adjustments to the approach, to account for the smaller sample size and different environment.</p>
+<ul><li>
+<b>What a random player would generate.</b> We start from the regular-season average for each kind of play and adjust it in two steps. The first is for how much harder it is to score in the playoffs in general. The second is for how good the defenses he faced were, judged by their regular-season points allowed per 100 possessions and weighted by his minutes against each.
+</li><li>
+<b>Expected volume.</b> A few playoff games are too few to show how many cuts, spot-ups, or putbacks we should expect based on position. So we use the regular-season pattern, scaled to how often each kind of play happens in the playoffs.
+</li><li>
+<b>Passing.</b> Before 2025-26, we pad the player's points per potential assist toward his regular-season level instead of the league average, adjusted for his opponents and for the playoffs as a whole. Starting in 2025-26, we pad toward the average shot quality of his playoff passes, which already reflects the defenses he faced.
+</li></ul>
+<hr class="major" />
+<h2 id="limitations">Limitations</h2>
+<p>We believe that the stats introduced here are the best numbers to look at first to understand how a player performs on offense. However, they are not perfect.</p>
+<p>To state the obvious, these are offense-only stats. They don't account at all for rebounding or defense, and rPC is not intended as an "all in one" like RAPM or its many relatives.</p>
+<p>In the regular season, we don't adjust for the quality of the opposing defense a player faces (in the playoffs we do). Apart from estimating how much of a player's volume is due to his team rather than to him, we also don't adjust for a team's own roster, rotations, and scheme.</p>
+<p>We only see possessions that end with a scoring attempt, a playmaking attempt, or a turnover. For example, we don't measure the ways that players indirectly warp the defense through gravity and hockey assists. That said, we believe that these indirect impacts are correlated with the direct impact that we do measure. The players who have the highest Space and Crash rPC will have the most gravity, and the best on-ball creators will also generate the most hockey assists.</p>
+<p>However, there are other elements of offense that we don't measure, even indirectly. For example, we can't see "record scratches" that fizzle out an action and allow the defense to reset. We also don't measure how players impact offense beyond scoring and playmaking, through things like setting screens, boxing out, or calling out plays.</p>
+<p>There are also some boring but important data limitations. Our data sources have gaps and don't directly tie together, so we fill in and connect them with estimates (see the <a href="#appendix-how-we-handle-gaps-in-data-sources">appendix</a>). Shot quality data only starts in 2025-26, and in some seasons we have to estimate which plays a player's passes came from. The further back we go, the more we have to estimate. All of these make the stats here imperfect measures of what they are trying to measure.</p>
+<p>Finally, like with any stats, these stats are a complement to watching games, not a substitute. Our stats are useful as a way to identify interesting patterns to dig into with film (e.g., "Dwight Howard seemed to be an efficient roll man, yet he wasn't used that way very much — why was that?"). They are also a helpful way to quantify something that you noticed while watching (e.g., "Dwight's post-ups looked really awkward and disjointed; how effective were they?"). If all you do is look at these stats in isolation, you will miss the deeper insights.</p>
+<hr class="major" />
+<h2 id="appendix-how-we-handle-gaps-in-data-sources">Appendix: how we handle gaps in data sources</h2>
+<p>We draw on several public sources that all quantify some aspect of a player's creation:</p>
+<ul><li>
+<b>Box score:</b> points, shots, free throws, assists, and turnovers.
+</li><li>
+<b>Synergy:</b> play types, from NBA.com and, back to 2005-06, an archive of Synergy's own files.
+</li><li>
+<b>Tracking data:</b> passing, and each player's jumpers split into catch-and-shoot and pull-up (from 2013-14).
+</li><li>
+<b>Play-by-play:</b> where each shot was taken, how it was described ("tip layup", "running dunk"), who assisted on it, which turnovers were bad passes, and who was on the floor for each possession.
+</li><li>
+<b>Shot quality data:</b> the expected FG% on each shot (from 2025-26).
+</li></ul>
+<p>There are two challenges we have to deal with:</p>
+<ul><li>
+<b>The play-type data can be messy.</b> Not every game is included, players who ran a play type fewer than 10 times are left out, and sometimes high-volume players go missing (for example, a traded player's plays with his second team). It also doesn't include every point, assist, and turnover we see in the box score.
+</li><li>
+<b>The sources are not linked together.</b> For example, we know how often a player isolates and how often he shoots pull-up 3s, but not how many pull-up 3s he shoots out of isolations.
+</li></ul>
+<p>We fill in missing play types from what we know about the player and his team. From his box score and his team's totals in each play type, we know how many of his plays are missing; from his own history, we know which play types they likely came from. Where Synergy's archive has the missing plays, we use those instead. Where the play-type data skips games, we scale it up to all the games played. For most players the estimate is only a handful of plays, but where we had to fill in bigger gaps (more than 10 plays, and over 10% of his play-type plays), we mark the player with †.</p>
+<p>We connect the different sources by triangulating with what we know about basketball. For example, the play-type data doesn't include where a player shot from in each play type. But if a player runs a lot of cuts and takes a lot of shots within 3 feet, it's a safe bet that most of those close shots came on cuts and not isolations.</p>
+<p>To do this for every player, we start from the typical mix of shot distances in each play type (cuts mostly at the rim, isolations spread across the floor). Then we adjust it until it matches everything we know about that player at once: his shots in each play type, his shots from each distance, and his catch-and-shoot and pull-up jumpers. Shot descriptions give us minimums: a player has at least as many putbacks (according to Synergy) as he has shots listed as "tip ins" at the rim in the play-by-play.</p>
+<p>We tested this against 13 seasons of data, and our estimate is that this approach maps about 94% of shots to the right distance. This isn't perfect, but we think it is close enough to be useful for analysis.</p>
+<p><b>Passing.</b> The public data leaves three gaps in a player's passing:</p>
+<ul><li>
+<b>Which plays his passes came from.</b> NBA.com doesn't split his passes between On ball, Connect, and Transition. Synergy reported this data publicly from 2009-10 to 2023-24, and we use those numbers where we can. For other seasons, we estimate some or all of the split from things like his play types, box score, and tracking data.
+</li><li>
+<b>Which plays his bad passes came from.</b> The play-by-play tells us how many bad passes he threw, but not which play types they came from. NBA.com's data gives us the ones in transition. We estimate the split of the rest from his turnovers in each play type.
+</li><li>
+<b>Which assists came within one dribble.</b> NBA.com's potential assists only count shots within one dribble, but its assisted points count every assist. We estimate how many points to leave out from how the play-by-play describes his teammates' shots (a "pullup" or "step back" came after a dribble) and where they took them.
+</li></ul>
+<p><b>Earlier seasons.</b> The further back we go, the more we have to estimate. Before 2013-14 there's no camera tracking, so we estimate a player's passing from his assists, the play-by-play, and Synergy's counts of his passes, and we show shot zones only in total. We also account for changes in scorekeeping. For example, in those years Synergy's scorekeepers filed many turnovers on plays where a player caught the ball (spot-ups, cuts, and the like) as miscellaneous plays, so we move them back onto each player's catch plays. In testing, these methods are able to replicate the full data quite closely.</p>
+<!-- END methodology content -->
+</section>
+
+						</div>
+					</div>
+
+			</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:BUCKETS.stat@gmail.com">BUCKETS.stat@gmail.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=308375e3"></script>
+		<!-- /site-footer -->
+
+		<!-- Scripts -->
+			<script>
+				// Contents list built from the h2 headings, and a link back to it next to every heading
+				// (except the subheads under "What these stats are useful for"). On a wide screen the list
+				// sits in a column to the left of the text and stays in view; on a narrower one it sits
+				// under the title, closed until tapped.
+				// Lives outside the BEGIN/END markers so scripts/site/build_methodology.py doesn't overwrite it.
+				(function () {
+					var section = document.querySelector("#main section");
+					var title = section && section.querySelector("header.main");
+					if (!title) return;
+					var heads = section.querySelectorAll("h2[id], h3[id], h4[id]");
+					var wide = window.matchMedia("(min-width: 1100px)");
+					var nav = document.createElement("nav");
+					nav.className = "toc";
+					nav.id = "contents";
+					nav.innerHTML = '<details' + (wide.matches ? ' open' : '') + '><summary>Contents</summary></details>';
+					var top = document.createElement("ul"), part = null;
+					nav.firstChild.appendChild(top);
+					heads.forEach(function (h) {
+						if (h.tagName === "H2") {
+							part = h.id;
+							var li = document.createElement("li"), a = document.createElement("a");
+							a.href = "#" + h.id;
+							a.textContent = h.textContent;
+							li.appendChild(a);
+							top.appendChild(li);
+						} else if (part === "what-these-stats-are-useful-for") {
+							return;
+						}
+						var back = document.createElement("a");
+						back.href = "#contents";
+						back.className = "back-to-contents";
+						back.textContent = "↑ Contents";
+						back.addEventListener("click", function () { nav.firstChild.open = true; });
+						h.appendChild(back);
+					});
+					// Wide: the list in its own column, open. Narrow: under the title, closed.
+					var layout = document.createElement("div");
+					layout.className = "method-layout";
+					section.parentNode.insertBefore(layout, section);
+					var side = document.createElement("aside");
+					side.className = "method-side";
+					layout.appendChild(side);
+					layout.appendChild(section);
+					function place() {
+						if (wide.matches) side.appendChild(nav);
+						else title.insertAdjacentElement("afterend", nav);
+						nav.firstChild.open = wide.matches;
+					}
+					place();
+					wide.addEventListener("change", place);
+					// On a narrow screen, close the list again after picking a section
+					top.addEventListener("click", function (e) {
+						if (e.target.closest("a") && !wide.matches) nav.firstChild.open = false;
+					});
+					if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+				})();
+			</script>
+			<script src="assets/js/jquery.min.js?v=b82d238d"></script>
+
+	</body>
+</html>

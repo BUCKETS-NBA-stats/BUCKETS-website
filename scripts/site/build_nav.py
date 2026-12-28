@@ -2,7 +2,7 @@
 scripts/site/build_nav.py
 
 Copies the parts every page shares into each page: the head lines (partials/head.html: viewport, tab
-icon, link preview text, the shared styles), the bar at the top (partials/header.html: the four
+icon, link preview text and picture, the shared styles), the bar at the top (partials/header.html: the four
 sections, player search and the stats pages) and the footer (partials/footer.html, with the script that
 runs the bar). Each page holds a copy between markers, so the pages stay plain HTML that works without
 a build step:
@@ -11,13 +11,17 @@ a build step:
     <!-- site-header -->   ... <!-- /site-header -->     first thing in <body>
     <!-- site-footer -->   ... <!-- /site-footer -->     after the page's content, before its scripts
 
+In the head, {{page_title}} becomes the page's own <title> without " | BUCKETS", and {{share_image}} the
+page's link preview picture: images/share/<page>.png (its file name, spaces as hyphens) if there is one,
+else images/share/site.png. scripts/site/build_share_images.py makes those pictures.
+
 To change the menu (for example, to add a stats page), edit the partial and rerun:
 
     python scripts/site/build_nav.py
 
 A new page: copy the three marker pairs from any page (empty is fine), set <body data-section="..."> to
 stats, insights, methodology or about, and run this script. A new article needs no menu change: add it
-to insights.html.
+to insights.html, run build_share_images.py for its preview picture, then run this script.
 
 Then tags the pages' style and script links with each file's version (stamp_assets.py), as the
 partials' links have none.
@@ -28,6 +32,7 @@ partials' links have none.
 
 import argparse
 import glob
+import html
 import os
 import re
 import sys
@@ -46,8 +51,24 @@ def partial(name: str) -> str:
         return f.read().strip().replace("\r\n", "\n")
 
 
-def fill(page: str, parts: dict[str, str]) -> tuple[str, list[str]]:
+def share_image(name: str) -> str:
+    """The page's link preview picture: its own in images/share/ if there is one, else the site's."""
+    own = re.sub(r"\s+", "-", os.path.splitext(name)[0].strip()) + ".png"
+    return own if os.path.exists(os.path.join(REPO_ROOT, "images", "share", own)) else "site.png"
+
+
+def page_title(page: str) -> str:
+    """The page's <title> without the site name after it, for its link preview."""
+    m = re.search(r"<title>(.*?)</title>", page, re.S)
+    title = m.group(1).strip() if m else "BUCKETS NBA Stats"
+    title = re.sub(r"\s*\|\s*BUCKETS$", "", title)
+    return html.escape(html.unescape(title), quote=True)
+
+
+def fill(page: str, parts: dict[str, str], name: str = "") -> tuple[str, list[str]]:
     """The page with each marker pair holding its partial, and the markers it lacks."""
+    parts = dict(parts, head=parts["head"].replace("{{page_title}}", page_title(page))
+                 .replace("{{share_image}}", share_image(name)))
     missing = []
     for name in PARTS:
         tag = "site-" + name
@@ -76,7 +97,7 @@ def main() -> None:
         with open(path, encoding="utf-8", newline="") as f:
             page = f.read()
         crlf = "\r\n" in page
-        new, missing = fill(page.replace("\r\n", "\n"), parts)
+        new, missing = fill(page.replace("\r\n", "\n"), parts, name)
         new, _ = stamp(new, cache)
         if crlf:
             new = new.replace("\n", "\r\n")

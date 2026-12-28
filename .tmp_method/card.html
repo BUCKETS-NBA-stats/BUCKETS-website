@@ -1,0 +1,16 @@
+<!doctype html><body><iframe id="f" style="width:520px;height:1400px;border:0"></iframe><pre id="out">waiting</pre>
+<script>
+var q=new URLSearchParams(location.search), f=document.getElementById('f');
+f.src='../snapshot.html?player='+encodeURIComponent(q.get('p'))+'&season='+q.get('s');
+var n=0,t=setInterval(function(){
+  var w=f.contentWindow,d=f.contentDocument;
+  if(++n>200){clearInterval(t);document.getElementById('out').textContent='timeout';return;}
+  if(!d||!w.html2canvas||!d.querySelector('#overview .ov-foot'))return;
+  if(d.querySelector('#overview .ov-name').textContent!==q.get('p'))return;
+  clearInterval(t);
+  d.fonts.ready.then(function(){
+    w.HTMLAnchorElement.prototype.click=function(){document.getElementById('out').textContent=this.href;};
+    w.BucketsTables.savePicture(d.getElementById('overview'),'card',null);
+  });
+},100);
+</script></body>

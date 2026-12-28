@@ -1,0 +1,89 @@
+						<div class="inner">
+
+							<!-- The player, his seasons, and the two tabs -->
+							<header class="player-head">
+								<h1 id="playerName">&nbsp;</h1>
+								<p class="player-facts" id="playerFacts"></p>
+								<div class="player-tabs" role="tablist" aria-label="Player pages">
+									<button type="button" role="tab" id="tabSeason" aria-controls="paneSeason" data-view="season">Season</button>
+									<button type="button" role="tab" id="tabCareer" aria-controls="paneCareer" data-view="career">Career</button>
+								</div>
+							</header>
+							<div id="estNote"></div>
+
+							<!-- Season: the overview card, with the menus to its right (above it on a phone) -->
+							<section id="paneSeason" class="player-pane" role="tabpanel" aria-labelledby="tabSeason" hidden>
+								<div class="snapshot-top">
+									<div class="snapshot-graphic">
+										<div id="overview" class="overview-card"></div>
+										<div class="overview-buttons">
+											<button id="savePicture" style="display:none">Save picture</button>
+											<button class="copy-link">Copy Link</button>
+										</div>
+									</div>
+									<div class="snapshot-menus">
+										<div class="snapshot-row">
+											<div class="m-season">
+												<select id="yearSelect" aria-label="Season"></select>
+											</div>
+											<div class="m-type">
+												<select id="typeSelect" class="type-select" aria-label="Season type">
+													<option value="regular" data-short="Regular" selected>Regular season</option>
+													<option value="playoffs">Playoffs</option>
+												</select>
+											</div>
+											<div class="m-unit">
+												<select id="statUnitSelect" class="unit-select" aria-label="Units">
+													<option value="per game" data-short="Per game" selected>per game</option>
+													<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+													<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+												</select>
+											</div>
+										</div>
+										<p class="snapshot-facts" id="seasonLine"></p>
+										<span id="estMark"></span>
+									</div>
+								</div>
+								<div class="table-container" style="overflow-x: auto;">
+									<h3>Summary</h3>
+									<table id="contextsTable" class="snapshot-table"></table>
+									<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
+									<table id="shotsTable" class="snapshot-table"></table>
+									<div id="similar"></div>
+								</div>
+							</section>
+
+							<!-- Career: one row per season -->
+							<section id="paneCareer" class="player-pane" role="tabpanel" aria-labelledby="tabCareer" hidden>
+								<h5 class="data-through" style="display:none"></h5>
+								<div class="filters">
+									<div class="filter-row">
+										<select id="dataSelect" aria-label="Data">
+											<option value="overall" selected>Overall</option>
+											<option value="onball">On-ball</option>
+											<option value="space">Space</option>
+											<option value="crash">Crash</option>
+											<option value="connect">Connect</option>
+											<option value="transition">Transition</option>
+											<option value="scoring">Scoring</option>
+											<option value="playmaking">Playmaking</option>
+										</select>
+										<select id="careerTypeSelect" class="type-select" aria-label="Season type">
+											<option value="regular" data-short="Regular" selected>Regular season</option>
+											<option value="playoffs">Playoffs</option>
+										</select>
+										<select id="careerUnitSelect" class="unit-select" aria-label="Units">
+											<option value="per game" data-short="Per game" selected>per game</option>
+											<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+											<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+										</select>
+										<button class="copy-link">Copy Link</button>
+									</div>
+								</div>
+								<p class="snapshot-facts" id="careerLine"></p>
+								<div class="table-container" style="overflow-x: auto;">
+									<table id="playerTable" class="display compact"></table>
+								</div>
+							</section>
+
+						</div>
