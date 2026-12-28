@@ -102,10 +102,6 @@ try {
     & $VenvPython scripts/ingest/nba_playtypes.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-type ingest failed (exit code $LASTEXITCODE)." }
 
-    Write-Log "Running CTG league averages ingest..."
-    & $VenvPython scripts/ingest/ctg_league_avgs.py --season $Season --season-type $Type
-    if ($LASTEXITCODE -ne 0) { throw "CTG league averages ingest failed (exit code $LASTEXITCODE)." }
-
     Write-Log "Running tracking shots ingest..."
     & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
@@ -126,6 +122,13 @@ try {
     Write-Log "Running play-by-play possessions..."
     & $VenvPython scripts/ingest/nba_pbp_possessions.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-by-play possessions failed (exit code $LASTEXITCODE)." }
+
+    # The league's half-court points per play, offensive rebound rate and putback points per play,
+    # counted from the saved play-by-play: the turnover charge and the worth of a transition pass.
+    # Fatal: the calculation needs them.
+    Write-Log "Running play-by-play league averages..."
+    & $VenvPython scripts/ingest/nba_pbp_league_averages.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Play-by-play league averages failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Running shot quality (xFG) ingest..."
     & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type

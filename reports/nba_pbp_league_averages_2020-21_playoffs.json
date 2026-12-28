@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:57:24.011318+00:00",
+  "season": "2020-21",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 85,
+  "games_saved": 85,
+  "games_split": 85,
+  "values": {
+    "hc_pts_per_play": 1.00524,
+    "hc_oreb_pct": 0.258144,
+    "putback_pts_per_play": 1.032957
+  },
+  "turnover_charge": 0.266652,
+  "shares": {
+    "hc_share": 0.817321,
+    "tr_share_of_possessions": 0.130305,
+    "tr_pts_per_play": 1.139908,
+    "putbacks_per_hc_miss": 0.163965,
+    "garbage_share": 0.034177
+  },
+  "counts": {
+    "plays": 17747,
+    "possessions": 15717,
+    "garbage_plays": 628,
+    "heave_plays": 73,
+    "hc_plays": 14505,
+    "hc_points": 14581,
+    "hc_oreb": 1672,
+    "hc_dreb": 4805,
+    "pb_plays": 1062,
+    "pb_points": 1097,
+    "tr_plays": 2180,
+    "tr_possessions": 2048,
+    "tr_points": 2485
+  },
+  "games_not_split": 0,
+  "subs": 9492,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.5,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2020-21/playoffs/pbp_league_averages.json"
+}

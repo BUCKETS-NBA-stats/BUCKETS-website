@@ -53,7 +53,7 @@ def season_averages(season: str) -> dict:
     """On-ball and transition averages for one season, from the phase functions."""
     raw = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
     df = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     with open(os.path.join(raw, "pct_ast_pts_in_pa.json"), encoding="utf-8") as f:
         cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
     df = bs.compute_scoring_share_of_tov(df)
@@ -67,8 +67,8 @@ def season_averages(season: str) -> dict:
     plays = t["scoring_plays"].sum() + t["est_tr_pm_plays_final"].sum()
     tr_avg = (t["pts"].sum() + t["est_tr_pm_pts"].sum()) / plays
     tr_rate = t["tov_total"].sum() / plays
-    pen = cfg["CTG_TOV_PENALTY"]
-    return {"season": season, "ctg_hc": cfg["CTG_HC_PPP"], **ob,
+    pen = cfg["TOV_PENALTY"]
+    return {"season": season, "lg_hc": cfg["LG_HC_PPP"], **ob,
             "tr_avg": tr_avg, "tr_rate": tr_rate, "tr_net": tr_avg + pen * tr_rate,
             "tr_old": tr["TR_AVG_PPP"], "tr_old_rate": tr["TR_OVERALL_TOV_RATE"]}
 
@@ -114,10 +114,10 @@ def main() -> int:
     a("Points per play, turnover rate per play, and net value after the turnover penalty. Transition before is per "
       "possession, as the old baseline used it.")
     a("")
-    a("| Season | On-ball points | On-ball TOV rate | On-ball net | CTG half court | Transition points | Transition TOV rate | Transition net | Transition before (points, TOV rate) |")
+    a("| Season | On-ball points | On-ball TOV rate | On-ball net | League half court | Transition points | Transition TOV rate | Transition net | Transition before (points, TOV rate) |")
     a("|---|---|---|---|---|---|---|---|---|")
     for _, r in avgs.iterrows():
-        a(f"| {r['season']} | {r['OB_AVG_PPP']:.3f} | {r['OB_TOV_RATE']:.1%} | {r['OB_NET_PPP']:.3f} | {r['ctg_hc']:.3f} "
+        a(f"| {r['season']} | {r['OB_AVG_PPP']:.3f} | {r['OB_TOV_RATE']:.1%} | {r['OB_NET_PPP']:.3f} | {r['lg_hc']:.3f} "
           f"| {r['tr_avg']:.3f} | {r['tr_rate']:.1%} | {r['tr_net']:.3f} | {r['tr_old']:.3f}, {r['tr_old_rate']:.1%} |")
     a("")
 

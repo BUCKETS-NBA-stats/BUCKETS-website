@@ -88,8 +88,8 @@ a typical playoff player's, whose defences were tougher still.
 The code multiplies the playoff average by his factor ÷ the typical playoff player's factor. That
 gives the same numbers, since the regular-season average cancels out.
 
-The turnover penalty is the playoffs' league-wide value (Cleaning the Glass playoff offensive
-rebound rate × putback points per play), with no opponent adjustment.
+The turnover penalty is the playoffs' league-wide value (the playoffs' offensive rebound rate ×
+putback points per play, counted from the play-by-play), with no opponent adjustment.
 
 **His true underlying rate (passing quality)**
 

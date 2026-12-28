@@ -21,16 +21,16 @@ All averages and turnover rates are per scoring or playmaking play: a player's b
 
 All tunable values in one place. In Python, these live in a config dict.
 
-### League-wide averages (from Cleaning the Glass)
+### League-wide averages (from the play-by-play)
 
-Season-specific values sourced from Cleaning the Glass. The numbers below are 2025-26 placeholders.
+Season-specific values counted from the saved play-by-play by scripts/ingest/nba_pbp_league_averages.py (pbp_league_averages.json), with Cleaning the Glass's definitions: plays split at offensive rebounds, garbage time and likely heaves left out; transition = first attempt within 7 seconds of the steal, the missed shot the defence rebounded or the basket; putback = first attempt within 6 seconds of the missed shot after a player's offensive rebound; half court = every other play. The numbers below are 2025-26's.
 
 | Name | Value | Description |
 |------|-------|-------------|
-| CTG_HC_PPP | 0.979 | League average half court PPP. Used only in TR_PPP_RATIO, to estimate transition playmaking quality |
-| CTG_OREB_PCT | 0.295 | League average offensive rebound % |
-| CTG_PUTBACK_PPP | 1.114 | Putback PPP |
-| CTG_TOV_PENALTY | `= -CTG_OREB_PCT * CTG_PUTBACK_PPP` → ≈ -0.329 | Expected lost points per turnover (missed Oreb opportunity) |
+| LG_HC_PPP | 0.989 | League half-court points per play. Used only in TR_PPP_RATIO, to estimate transition playmaking quality |
+| LG_HC_OREB_PCT | 0.290 | League offensive rebound rate on half-court missed field goals |
+| LG_PUTBACK_PPP | 1.132 | League putback points per play |
+| TOV_PENALTY | `= -LG_HC_OREB_PCT * LG_PUTBACK_PPP` → ≈ -0.329 | Expected lost points per turnover (missed Oreb opportunity) |
 
 ### Passing & playmaking parameters
 
@@ -121,13 +121,13 @@ These depend on the data and are computed at specific points in the pipeline. Li
 |------|---------|----------------|
 | OB_AVG_PPP | `= (SUM(ISO + PNRBH + Post-Up + Misc PTS) + SUM(Est. on-ball passing points)) / (SUM(ISO + PNRBH + Post-Up + Misc Scoring Plays) + SUM(est on-ball passing plays))` — on-ball average | Phase 3b |
 | OB_TOV_RATE | `= (SUM(ISO + PNRBH + Post-Up + Misc Scoring TOVs) + SUM(on-ball bad passes + receiver turnovers)) / (same plays as OB_AVG_PPP)` | Phase 3b |
-| OB_NET_PPP | `= OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE` — on-ball average after the turnover penalty | Phase 3b |
+| OB_NET_PPP | `= OB_AVG_PPP + TOV_PENALTY * OB_TOV_RATE` — on-ball average after the turnover penalty | Phase 3b |
 | lg_tr_avg_ppp | `= SUM(Transition PC) / SUM(Transition Total Plays)` — transition average over scoring + playmaking plays | Phase 4 |
 | lg_tr_tov_rate | `= SUM(Transition TOV Total + receiver turnovers) / SUM(Transition Total Plays)` | Phase 4 |
 | TR_AVG_PPP | `= SUM(Transition PTS) / SUM(Transition Poss)` — per possession; used only in TR_PPP_RATIO | Phase 2 |
 | TR_OVERALL_TOV_RATE | `= SUM(Transition TOV Total) / SUM(Transition Poss)` (not used in rPC) | Phase 2 |
 | TR_AVG_PLAYS | `= mean(100 * Transition Scoring Plays / Possessions Played)` (not used in rPC) | Phase 2 |
-| TR_PPP_RATIO | `= TR_AVG_PPP / CTG_HC_PPP` — transition playmaking quality as a multiple of half-court quality | Phase 2 |
+| TR_PPP_RATIO | `= TR_AVG_PPP / LG_HC_PPP` — transition playmaking quality as a multiple of half-court quality | Phase 2 |
 | OB_EQUAL_SHARE (E) | `= 75 * SUM(on-ball plays) / SUM(Possessions)` over players with possessions — on-ball plays per 75 for each player on the court | Phase 5 |
 | PCT_AST_PTS_IN_PA | See docs/pct_ast_pts_in_pa_spec.md | Computed after: staging + tracking shots ingest |
 
@@ -226,7 +226,7 @@ Outputs: `staging/{season}__{type}__playtypes.parquet`, one row per player × te
 
 **One function, called 10 times** — once for each non-Transition playtype.
 
-**Inputs per playtype:** Playtype raw data, ScoringShareOfTOV (joined on Player), NONPASS_TOV_SHARE, on-ball averages (OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP), CTG_TOV_PENALTY
+**Inputs per playtype:** Playtype raw data, ScoringShareOfTOV (joined on Player), NONPASS_TOV_SHARE, on-ball averages (OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP), TOV_PENALTY
 
 **Per-player calculations (dependency order):**
 
@@ -268,19 +268,19 @@ Scoring TOVs[t] = total * NONPASS_TOV_SHARE[t] * TOV Total[t] / SUM(NONPASS_TOV_
 | Extra plays | `share * (n - E)` | Off-ball play types and putbacks only: plays above (or, if negative, below) E due to him |
 | Baseline points | Off-ball and putbacks: `(n - Extra) * tab_avg_scoring_ppp + Extra * OB_AVG_PPP`. On-ball (ISO, PNRBH, Post-Up, Misc): `n * OB_AVG_PPP`. From XFG_FIRST_SEASON on, plus his shot quality from passers for this play type (Phase 3) | |
 | xTOVs | Off-ball and putbacks: `(n - Extra) * tab_tov_rate + Extra * OB_TOV_RATE`. On-ball: `n * OB_TOV_RATE` | Expected turnovers |
-| Volume credit | `Extra * (tab_avg_scoring_ppp + CTG_TOV_PENALTY * tab_tov_rate - OB_NET_PPP)` | Off-ball and putbacks only; reported, already inside the baseline |
+| Volume credit | `Extra * (tab_avg_scoring_ppp + TOV_PENALTY * tab_tov_rate - OB_NET_PPP)` | Off-ball and putbacks only; reported, already inside the baseline |
 | Scoring PPP baseline | `Baseline points / n` (`tab_avg_scoring_ppp` when n = 0) | Reported per player |
-| TOV penalty | `(Scoring TOVs - xTOVs) * CTG_TOV_PENALTY` | Excess scoring TOVs vs expected, penalized |
+| TOV penalty | `(Scoring TOVs - xTOVs) * TOV_PENALTY` | Excess scoring TOVs vs expected, penalized |
 | PAB | `PTS + TOV penalty - Baseline points` | Points Above Baseline |
 
-**Off-ball play types and putbacks.** With net values (points per play + CTG_TOV_PENALTY × turnovers per play):
+**Off-ball play types and putbacks.** With net values (points per play + TOV_PENALTY × turnovers per play):
 
 ```
-rPC = (PTS + CTG_TOV_PENALTY · Scoring TOVs) − [(n − x) · net_avg + x · OB_NET_PPP],   x = s · (n − E)
+rPC = (PTS + TOV_PENALTY · Scoring TOVs) − [(n − x) · net_avg + x · OB_NET_PPP],   x = s · (n − E)
    = n · (p − net_avg) + s · (net_avg − OB_NET_PPP) · (n − E)
 ```
 
-p = (PTS + CTG_TOV_PENALTY · Scoring TOVs) / n, net_avg = the play type's net average, s = the play type's share (VOLUME_SHARE), E = expected plays. A player at his expected volume is judged against the play type's average. Each play above E earns `s · (net_avg − OB_NET_PPP)`, since it displaced an on-ball play; each play below costs it, so the baseline rises above the average at low volume. With zero plays, rPC = `−s · (net_avg − OB_NET_PPP) · E`. Because expected plays add up to actual plays across the league, the volume part sums to zero for each play type, and so does rPC.
+p = (PTS + TOV_PENALTY · Scoring TOVs) / n, net_avg = the play type's net average, s = the play type's share (VOLUME_SHARE), E = expected plays. A player at his expected volume is judged against the play type's average. Each play above E earns `s · (net_avg − OB_NET_PPP)`, since it displaced an on-ball play; each play below costs it, so the baseline rises above the average at low volume. With zero plays, rPC = `−s · (net_avg − OB_NET_PPP) · E`. Because expected plays add up to actual plays across the league, the volume part sums to zero for each play type, and so does rPC.
 
 **Expected plays (E)**, per player and play type (off-ball, putbacks and transition), computed after Phase 3b:
 
@@ -318,7 +318,7 @@ First pass of Transition. Computes scoring columns and aggregates needed by Phas
 | TR_AVG_PPP | `SUM(PTS) / SUM(Poss)` — per possession; used only in TR_PPP_RATIO |
 | TR_OVERALL_TOV_RATE | `SUM(TOV Total) / SUM(Poss)` (not used in rPC) |
 | TR_AVG_PLAYS | `mean(100 * Scoring Plays / Possessions Played)` — per 100 team possessions (not used in rPC) |
-| TR_PPP_RATIO | `TR_AVG_PPP / CTG_HC_PPP` |
+| TR_PPP_RATIO | `TR_AVG_PPP / LG_HC_PPP` |
 
 The transition baseline uses the average over scoring + playmaking plays, computed in Phase 4.
 
@@ -414,9 +414,9 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 | ↓ | **OB_AVG_PPP, OB_TOV_RATE and OB_NET_PPP computed here (Computed parameters)** | | |
 | xTOV | `est on-ball passing plays * OB_TOV_RATE` | Expected turnovers | 3b |
 | On-ball padding adjustment | `est on-ball passing plays * SUM(HC padded PPPA * est on-ball passing plays - Est. on-ball passing points) / SUM(est on-ball passing plays)` | The league's net gain from padding, per on-ball passing play. We pull each passer toward the target, and the pulls don't cancel: passers with few passes, pulled most, are mostly below the target | 3b |
-| On-ball passing PAB | `HC padded PPPA * on-ball plays + CTG_TOV_PENALTY * (on-ball bad passes + receiver turnovers) - on-ball plays * OB_AVG_PPP - CTG_TOV_PENALTY * xTOV - On-ball padding adjustment` | On-ball passing points above the on-ball average. Each bad pass or receiver turnover costs the baseline play it replaced plus the turnover penalty | 3b |
+| On-ball passing PAB | `HC padded PPPA * on-ball plays + TOV_PENALTY * (on-ball bad passes + receiver turnovers) - on-ball plays * OB_AVG_PPP - TOV_PENALTY * xTOV - On-ball padding adjustment` | On-ball passing points above the on-ball average. Each bad pass or receiver turnover costs the baseline play it replaced plus the turnover penalty | 3b |
 | Connective expected plays (E) | EXP_VOLUME_COEFS connective cubic at his position index × his possessions, rescaled so E adds up to the league's connective plays | As for the off-ball play types | after 3b |
-| Connective passing PAB | `CN padded PPPA * n + CTG_TOV_PENALTY * (connective bad passes + receiver turnovers) - ((n - x) * cn_avg + x * OB_AVG_PPP) - CTG_TOV_PENALTY * ((n - x) * cn_tov_rate + x * OB_TOV_RATE) - connective padding adjustment`, n = connective plays, x = VOLUME_SHARE connective × (n − E), cn_avg and cn_tov_rate = the league's connective points (actual) and bad passes + receiver turnovers per play | Off-ball: Connect rPC. Nets to zero across the league | after 3b |
+| Connective passing PAB | `CN padded PPPA * n + TOV_PENALTY * (connective bad passes + receiver turnovers) - ((n - x) * cn_avg + x * OB_AVG_PPP) - TOV_PENALTY * ((n - x) * cn_tov_rate + x * OB_TOV_RATE) - connective padding adjustment`, n = connective plays, x = VOLUME_SHARE connective × (n − E), cn_avg and cn_tov_rate = the league's connective points (actual) and bad passes + receiver turnovers per play | Off-ball: Connect rPC. Nets to zero across the league | after 3b |
 
 **Outputs used downstream:** Playmaking Plays ex TOV, Total playmaking plays, est on-ball / connective / transition passing plays and points, on-ball and connective passing PAB, OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
 
@@ -426,7 +426,7 @@ estimate = (points on his assisted makes + m * v) / (SUM over those makes of 1 /
 
 Second pass of Transition. Adds playmaking columns and computes relative relative points created with scoring/playmaking decomposition.
 
-**Inputs:** Phase 2 per-player columns, Phase 3 outputs, on-ball averages, CTG_TOV_PENALTY
+**Inputs:** Phase 2 per-player columns, Phase 3 outputs, on-ball averages, TOV_PENALTY
 
 **Note on column context:** All columns below belong to the Transition player DataFrame. Names like "Playmaking Plays" here refer to Transition-specific values, not the Passing tab values from Phase 3.
 
@@ -442,16 +442,16 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 | Transition PC | `Playmaking Points + PTS` | Total points created |
 | Transition Total Plays | `Scoring Plays + Playmaking Plays` | All transition plays |
 | Transition Poss/100 | `100 * Transition Total Plays / Possessions Played` | |
-| TOV penalty | `(TOV Total + receiver turnovers) * CTG_TOV_PENALTY` | His transition passes' expected receiver turnovers (Phase 3a) aren't his turnovers but cost the penalty |
+| TOV penalty | `(TOV Total + receiver turnovers) * TOV_PENALTY` | His transition passes' expected receiver turnovers (Phase 3a) aren't his turnovers but cost the penalty |
 | PC w/ TOV penalty | `PTS + Padded playmaking points + TOV penalty` | |
 | ↓ | **lg_tr_avg_ppp and lg_tr_tov_rate computed here, over players with an NBA.com transition row** | |
 | Expected plays (E) | See Phase 1, "Expected plays" | On Transition Total Plays |
 | Extra plays | `0.80 * (Transition Total Plays - E)` | Share from VOLUME_SHARE |
 | PC baseline | `(Total Plays - Extra) * lg_tr_avg_ppp + Extra * OB_AVG_PPP` | Expected points at baseline |
 | xTOV | `(Total Plays - Extra) * lg_tr_tov_rate + Extra * OB_TOV_RATE` | Expected total TOVs |
-| Volume credit | `Extra * (lg_tr_avg_ppp + CTG_TOV_PENALTY * lg_tr_tov_rate - OB_NET_PPP)` | Reported; already inside the baseline |
+| Volume credit | `Extra * (lg_tr_avg_ppp + TOV_PENALTY * lg_tr_tov_rate - OB_NET_PPP)` | Reported; already inside the baseline |
 | Baseline PPP | `PC baseline / Transition Total Plays` (`lg_tr_avg_ppp` when there are no plays) | Same formula as the off-ball play types |
-| baseline xTOV penalty | `xTOV * CTG_TOV_PENALTY` | |
+| baseline xTOV penalty | `xTOV * TOV_PENALTY` | |
 | PC baseline w/ xTOV | `PC baseline + baseline xTOV penalty + shot quality from passers + Padding adjustment` (shot quality from XFG_FIRST_SEASON on, Phase 3) | |
 | Relative relative points created | `PC w/ TOV penalty - PC baseline w/ xTOV` | Value added |
 | rPC/g | `Relative relative points created / GP` | Checksum input |
@@ -460,14 +460,14 @@ Second pass of Transition. Adds playmaking columns and computes relative relativ
 
 | Name | Formula | Description |
 |------|---------|-------------|
-| Scoring PC w/ TOV penalty | `PTS + CTG_TOV_PENALTY * Scoring TOVs` | |
+| Scoring PC w/ TOV penalty | `PTS + TOV_PENALTY * Scoring TOVs` | |
 | xPlaymaking TOVs | `xTOV * Playmaking Plays / Total Plays` | Expected TOVs split by plays, like PC baseline |
 | xScoring TOVs | `xTOV - xPlaymaking TOVs` | |
-| Scoring PC baseline w/ xTOV | `PC baseline * Scoring Plays / Total Plays + CTG_TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PC baseline when Total Plays = 0 |
+| Scoring PC baseline w/ xTOV | `PC baseline * Scoring Plays / Total Plays + TOV_PENALTY * xScoring TOVs + shot quality from passers` | All of PC baseline when Total Plays = 0 |
 | Scoring relative points created | `Scoring PC w/ TOV penalty - Scoring PC baseline w/ xTOV` | → Final output |
 | Scoring rPC/g | `Scoring relative points created / GP` | Checksum input |
-| Playmaking PC w/ TOV penalty | `Padded playmaking points + CTG_TOV_PENALTY * (Playmaking TOVs + receiver turnovers)` | |
-| Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + CTG_TOV_PENALTY * xPlaymaking TOVs + Padding adjustment` | |
+| Playmaking PC w/ TOV penalty | `Padded playmaking points + TOV_PENALTY * (Playmaking TOVs + receiver turnovers)` | |
+| Playmaking PC baseline w/ xTOV | `PC baseline * Playmaking Plays / Total Plays + TOV_PENALTY * xPlaymaking TOVs + Padding adjustment` | |
 | Playmaking relative points created | `Playmaking PC w/ TOV penalty - Playmaking PC baseline w/ xTOV` | → Final output |
 | Playmaking rPC/g | `Playmaking relative points created / GP` | Checksum input |
 | Checksum | `Playmaking rPC/g + Scoring rPC/g - rPC/g` | Should be ≈ 0 |
@@ -628,7 +628,7 @@ A context adds up its groups, and Total adds up all of them. Shots are scoring p
 | Column | Contexts | Formula |
 |---|---|---|
 | {context} rTS | Total, On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Transition | (points − baseline points) / (2 × the larger of his shots and his share of shots). Baseline points = his shots × the group's league points per shot × opponent scale (playoffs) + shot quality from his passers (`sq_adj`) − the volume part rPC gives the group (on-ball: the scoring part of the volume part; off-ball play types: `volume_credit`; transition: `volume_credit` × his share of transition plays that are scoring plays) |
-| {context} rPE | Total, On-ball, Off-ball: Connect, Transition | (pass value − baseline) / (2 × the larger of his passes and his share of passes). Pass value = padded passing points + CTG_TOV_PENALTY × receiver turnovers, as in rPC (`hc_padded_pppa`, `cn_padded_pppa` or `tr_padded_pppa` × passing plays). Baseline = his passes × the group's league pass value per pass × opponent scale − the volume part (on-ball: the playmaking part; connective: `cn_volume_credit`; transition: the rest of `volume_credit`) |
+| {context} rPE | Total, On-ball, Off-ball: Connect, Transition | (pass value − baseline) / (2 × the larger of his passes and his share of passes). Pass value = padded passing points + TOV_PENALTY × receiver turnovers, as in rPC (`hc_padded_pppa`, `cn_padded_pppa` or `tr_padded_pppa` × passing plays). Baseline = his passes × the group's league pass value per pass × opponent scale − the volume part (on-ball: the playmaking part; connective: `cn_volume_credit`; transition: the rest of `volume_credit`) |
 | {context} rTOV | Total, On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition, Scoring, Playmaking | (his turnovers − expected turnovers) / plays, so lower is better. His turnovers are scoring turnovers and bad passes (receiver turnovers are his teammates'); expected = each group's plays × the league's rate of the same in that group. 10% against an expected 9% is +1.0; 6.5% against 9% is −2.5 |
 | {context} rPlays | The same nine, /g, /36 and /75 | Plays − expected plays. On-ball: the equal share (Phase 5) per 75 × his Possessions / 75; off-ball play types, connective passing and transition: rPC's expected plays for his position (Volume credit, above). For Scoring and Playmaking, the on-ball and transition expected plays are split by the league's shares of scoring and passing plays. A count of plays, not points |
 
@@ -759,8 +759,8 @@ All gated by the corresponding "Has data?" flag — null if no data for that cat
 
 The report reruns the season in memory from the staging and raw files with the functions in `build_season.py`, Phases 1 to 5, and works out each figure the way its text explains it:
 
-- **On-ball scoring:** points + CTG_TOV_PENALTY × scoring turnovers over ISO, PNRBH, Post-Up and Misc.
-- **On-ball playmaking:** Playmaking Pts over Playmaking Plays ex TOV, padded (Phase 3a), then the on-ball part: HC padded PPPA × est on-ball passing plays, plus CTG_TOV_PENALTY × on-ball bad passes. Connective passing is a row of the off-ball table.
+- **On-ball scoring:** points + TOV_PENALTY × scoring turnovers over ISO, PNRBH, Post-Up and Misc.
+- **On-ball playmaking:** Playmaking Pts over Playmaking Plays ex TOV, padded (Phase 3a), then the on-ball part: HC padded PPPA × est on-ball passing plays, plus TOV_PENALTY × on-ball bad passes. Connective passing is a row of the off-ball table.
 - **On-ball baseline:** his on-ball plays × OB_NET_PPP, less the volume part (Phase 5), shown as the equal share E, his extra or missing plays due to his team environment ((1 − OB_VOLUME_SHARE) of the gap) and due to him, the value of the plays he displaced (OB_NET_PPP + the OB_VOLUME_CURVE value, at both ends and on average) and the league adjustment `c`.
 - **Off ball, by play type:** baseline = expected plays × the play type's net average + extra plays due to his team environment × the same average + extra plays due to him × OB_NET_PPP (Phase 1b).
 - **Transition:** scoring and padded playmaking points after the turnover charge, against (plays − extra plays due to him) × the transition net average + extra plays due to him × OB_NET_PPP (Phase 4).

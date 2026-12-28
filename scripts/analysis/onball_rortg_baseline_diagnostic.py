@@ -4,7 +4,7 @@ scripts/analysis/onball_rortg_baseline_diagnostic.py
 Diagnostic: On-Ball rORTG Baseline Components by Season.
 
 Shows why the league-wide median on-ball rORTG is significantly negative.
-Every on-ball scoring playtype PPP is below CTG_HC_PPP (the baseline), which
+Every on-ball scoring playtype PPP is below LG_HC_PPP (the baseline), which
 is the structural cause. The baseline includes high-efficiency off-ball plays
 (cuts, spot-ups, roll finishes); on-ball scoring is less efficient.
 
@@ -52,15 +52,15 @@ rows = []
 for season, season_dir in SEASONS:
     raw_path     = os.path.join(RAW_DIR,     season_dir, "regular")
     staging_path = os.path.join(STAGING_DIR, f"{season}__regular.parquet")
-    ctg_path     = os.path.join(raw_path, "ctg_league_averages.json")
+    avg_path     = os.path.join(raw_path, "pbp_league_averages.json")
     pct_path     = os.path.join(raw_path, "pct_ast_pts_in_pa.json")
 
-    if not os.path.exists(staging_path) or not os.path.exists(ctg_path):
+    if not os.path.exists(staging_path) or not os.path.exists(avg_path):
         print(f"  {season}: missing files, skipping")
         continue
 
-    # Load config (CTG constants)
-    cfg = build_config(ctg_path)
+    # Load config (league averages)
+    cfg = build_config(avg_path)
     if os.path.exists(pct_path):
         cfg["PCT_AST_PTS_IN_PA"] = json.load(open(pct_path))["values"]["PCT_AST_PTS_IN_PA"]
 
@@ -94,11 +94,11 @@ for season, season_dir in SEASONS:
 
     lg_avg_pppa         = agg3a["LG_AVG_PPPA"]
     lg_avg_ob_tov_rate  = agg3a["lg_avg_onball_tov_rate"]
-    tov_drag            = lg_avg_ob_tov_rate * cfg["CTG_TOV_PENALTY"]
+    tov_drag            = lg_avg_ob_tov_rate * cfg["TOV_PENALTY"]
 
     row = {
         "Season":               season,
-        "CTG_HC_PPP":           cfg["CTG_HC_PPP"],
+        "LG_HC_PPP":           cfg["LG_HC_PPP"],
         "ISO Scoring PPP":      slug_ppp["iso"],
         "PNRBH Scoring PPP":    slug_ppp["prballhandler"],
         "PostUp Scoring PPP":   slug_ppp["postup"],
@@ -106,11 +106,11 @@ for season, season_dir in SEASONS:
         "OB Scoring PPP (wtd)": ob_scoring_ppp,
         "HC Playmaking PPPA":   lg_avg_pppa,
         "Lg Avg OB TOV rate":   lg_avg_ob_tov_rate,
-        "CTG_TOV_PENALTY":      cfg["CTG_TOV_PENALTY"],
+        "TOV_PENALTY":      cfg["TOV_PENALTY"],
         "TOV drag per play":    tov_drag,
     }
     rows.append(row)
-    print(f"  {season}: done  (CTG_HC_PPP={cfg['CTG_HC_PPP']:.4f}  "
+    print(f"  {season}: done  (LG_HC_PPP={cfg['LG_HC_PPP']:.4f}  "
           f"OB_PPP_wtd={ob_scoring_ppp:.4f}  "
           f"LG_PPPA={lg_avg_pppa:.4f}  "
           f"TOV_rate={lg_avg_ob_tov_rate:.4f})")
@@ -126,15 +126,15 @@ print(SEP)
 print()
 
 # Header
-h1 = f"  {'Season':<10}  {'CTG_HC':>7}  {'ISO':>7}  {'PNRBH':>7}  {'PostUp':>7}  {'Misc':>7}  {'OB_wtd':>7}  {'PPPA':>7}  {'TOV_rt':>7}  {'TOV_pen':>8}  {'TOV_drag':>9}"
+h1 = f"  {'Season':<10}  {'LG_HC':>7}  {'ISO':>7}  {'PNRBH':>7}  {'PostUp':>7}  {'Misc':>7}  {'OB_wtd':>7}  {'PPPA':>7}  {'TOV_rt':>7}  {'TOV_pen':>8}  {'TOV_drag':>9}"
 print(h1)
 print("  " + "-" * (len(h1) - 2))
 
 for _, r in df.iterrows():
-    below = "✓" if r["OB Scoring PPP (wtd)"] < r["CTG_HC_PPP"] else "✗"
+    below = "✓" if r["OB Scoring PPP (wtd)"] < r["LG_HC_PPP"] else "✗"
     print(
         f"  {r['Season']:<10}  "
-        f"{r['CTG_HC_PPP']:>7.4f}  "
+        f"{r['LG_HC_PPP']:>7.4f}  "
         f"{r['ISO Scoring PPP']:>7.4f}  "
         f"{r['PNRBH Scoring PPP']:>7.4f}  "
         f"{r['PostUp Scoring PPP']:>7.4f}  "
@@ -142,27 +142,27 @@ for _, r in df.iterrows():
         f"{r['OB Scoring PPP (wtd)']:>7.4f}{below} "
         f"{r['HC Playmaking PPPA']:>7.4f}  "
         f"{r['Lg Avg OB TOV rate']:>7.4f}  "
-        f"{r['CTG_TOV_PENALTY']:>8.5f}  "
+        f"{r['TOV_PENALTY']:>8.5f}  "
         f"{r['TOV drag per play']:>9.5f}"
     )
 
 print()
-print("  ✓ = OB Scoring PPP (wtd) is below CTG_HC_PPP baseline (expected for all seasons)")
+print("  ✓ = OB Scoring PPP (wtd) is below LG_HC_PPP baseline (expected for all seasons)")
 print()
 print("  Column guide:")
-print("    CTG_HC    = CTG half-court PPP (the scoring baseline)")
+print("    LG_HC     = league half-court PPP (the scoring baseline)")
 print("    ISO/PNRBH/PostUp/Misc = tab-level scoring PPP per playtype")
 print("    OB_wtd    = weighted avg OB scoring PPP (weighted by scoring plays)")
 print("    PPPA      = LG_AVG_PPPA (HC playmaking points per potential assist)")
 print("    TOV_rt    = lg avg on-ball TOV rate")
-print("    TOV_pen   = CTG_TOV_PENALTY = -OREB_PCT * PUTBACK_PPP")
+print("    TOV_pen   = TOV_PENALTY = -OREB_PCT * PUTBACK_PPP")
 print("    TOV_drag  = TOV_rt * TOV_pen (negative drag per play from expected TOVs)")
 print()
 
 # Summary: gap between OB_wtd and baseline
-print("  Structural gap: CTG_HC_PPP - OB Scoring PPP (wtd):")
+print("  Structural gap: LG_HC_PPP - OB Scoring PPP (wtd):")
 for _, r in df.iterrows():
-    gap = r["CTG_HC_PPP"] - r["OB Scoring PPP (wtd)"]
+    gap = r["LG_HC_PPP"] - r["OB Scoring PPP (wtd)"]
     print(f"    {r['Season']}: {gap:+.4f} PPP below baseline  →  {gap * 100:+.2f} rORTG points per play "
           f"(= {gap * 100:.2f} rORTG at average volume)")
 print()

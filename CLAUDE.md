@@ -12,14 +12,13 @@ BUCKETS is a custom NBA stats website at creatingbuckets.com, hosted on Cloudfla
 - **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
-NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play (shots, possessions, turnovers), shot chart before 2019-20,
+NBA.com API (traditional + passing, 11 play types, tracking shots, play-by-play (shots, possessions, turnovers, league averages), shot chart before 2019-20,
   shot quality (xFG) from 2025-26, playoff opponents)
-Cleaning the Glass (league averages, scraped)
 Basketball-Reference (positions)
 ↓
 scripts/ingest/*.py → assets/data/raw/{season}/{type}/ (not committed)
 ↓
-scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (354 cols)
+scripts/stage/build_stage_season.py → assets/data/staging/{season}__{type}.parquet (350 cols)
 ↓
 scripts/qa/validate_stage_season.py (QA gate)
 ↓
@@ -57,11 +56,11 @@ All data sources automated:
 - **NBA.com traditional + passing** (existed before Phase 2): `scripts/ingest/run_ingest.py`
 - **NBA.com play types ×11** (ISO, PnR BH, Roll/Pop, Post-Up, Spot-Up, Handoff, Cut, Off-Screen, Putbacks, Misc, Transition): `scripts/ingest/nba_playtypes.py`
 - **Possessions and turnovers by type** (counted from NBA.com's play-by-play): `scripts/ingest/nba_pbp_possessions.py`
-- **Cleaning the Glass** (4 league averages, HTML scrape with session auth): `scripts/ingest/ctg_league_avgs.py`
+- **League averages** (half-court points per play, offensive rebound rate, putback points per play, counted from NBA.com's play-by-play): `scripts/ingest/nba_pbp_league_averages.py`
 - **bball-index**: SKIPPED — planned changes will eliminate this dependency
 
 Later additions: tracking shots, play-by-play shots, shot chart, shot quality (xFG), Basketball-Reference positions and playoff opponents.
-Staging parquet: 354 columns covering all raw source data.
+Staging parquet: 350 columns covering all raw source data.
 
 ### Phase 3 — Port calculations from Sheets to code ✅ COMPLETE
 - All calculated columns ported: PC, rPC, rORTG, cUSG%, on-ball/off-ball/transition splits, scoring/playmaking decomposition
@@ -89,11 +88,11 @@ Staging parquet: 354 columns covering all raw source data.
 |--------|---------|
 | scripts/ingest/run_ingest.py | NBA.com traditional + passing totals. Where NBA.com's player game logs disagree with its league game log for a game, corrects those players' season totals from the game's box score, each run (nothing saved) |
 | scripts/ingest/nba_playtypes.py | NBA.com play types (11 categories) |
-| scripts/ingest/ctg_league_avgs.py | Cleaning the Glass league averages |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
 | scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister; and-ones after each passer's assists and the league's points per free-throw trip. Checks every game's shots and makes against the box score |
 | scripts/ingest/pbp_events.py | Reads one saved game's play-by-play the same way for both feeds and splits it into possessions with the five players on the floor (split_game); the one reader for every number we take from the play-by-play |
 | scripts/ingest/nba_pbp_possessions.py | Splits the saved play-by-play into possessions with the five players on the floor for each team: each player's offensive possessions, turnovers and bad passes, and one row per possession (nba_pbp_possession_log.parquet). Checks every player's minutes on the floor in each game against the box score |
+| scripts/ingest/nba_pbp_league_averages.py | The league's half-court points per play, half-court offensive rebound rate and putback points per play, counted from the saved play-by-play with Cleaning the Glass's definitions (plays split at offensive rebounds; garbage time and likely heaves left out; transition and putbacks by the time from the steal, miss or basket to the first attempt). The calculation uses them for the turnover charge (rebound rate x putback points per play) and the worth of a transition pass |
 | scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |
@@ -104,7 +103,7 @@ Staging parquet: 354 columns covering all raw source data.
 | scripts/qa/validate_stage_season.py | Validates staged data |
 | scripts/qa/check_synergy_archive.py | Checks the Synergy archive tables against NBA.com, season by season |
 | scripts/calculate/build_season.py | Calculates all metrics → season CSV |
-| scripts/calculate/config.py | Loads per-season config (CTG averages, constants) |
+| scripts/calculate/config.py | Loads per-season config (league averages, constants) |
 | scripts/calculate/compute_pct_ast_pts.py | Computes pct_ast_pts_in_pa constant |
 | scripts/calculate/shot_zones.py | Estimates each player's shots by zone in each play type |
 | scripts/build_master.py | Combines all season CSVs into master |
@@ -129,7 +128,6 @@ Staging parquet: 354 columns covering all raw source data.
 ## Environment
 - Python venv at .venv/ in each clone
 - requirements-ingest.txt: pandas, pyarrow, nba_api, beautifulsoup4, requests, pyyaml
-- CTG_EMAIL / CTG_PASSWORD env vars optional (league averages are public)
 - Windows, PowerShell, VS Code, Git
 
 ## Common Issues

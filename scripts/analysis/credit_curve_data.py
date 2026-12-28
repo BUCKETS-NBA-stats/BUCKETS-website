@@ -105,7 +105,7 @@ def load_season(season: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     base["has_pt"] = base["has_pt"].fillna(False).astype(bool)
     for k in KEYS:
         if k == "transition":
-            pt, _ = bs.phase2_transition(stg, {"CTG_HC_PPP": 1.0})
+            pt, _ = bs.phase2_transition(stg, {"LG_HC_PPP": 1.0})
         else:
             pt = bs.phase1a_playtype(stg, k)
         v = pt[["PLAYER_ID", "scoring_plays"]].rename(columns={"scoring_plays": f"plays_{k}"})

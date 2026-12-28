@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:37:40.649670+00:00",
+  "season": "2006-07",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "values": {
+    "hc_pts_per_play": 0.886494,
+    "hc_oreb_pct": 0.296607,
+    "putback_pts_per_play": 1.081115
+  },
+  "turnover_charge": 0.320667,
+  "shares": {
+    "hc_share": 0.802183,
+    "tr_share_of_possessions": 0.143598,
+    "tr_pts_per_play": 1.107553,
+    "putbacks_per_hc_miss": 0.186361,
+    "garbage_share": 0.024574
+  },
+  "counts": {
+    "plays": 253249,
+    "possessions": 221430,
+    "garbage_plays": 6380,
+    "heave_plays": 1269,
+    "hc_plays": 203152,
+    "hc_points": 180093,
+    "hc_oreb": 26253,
+    "hc_dreb": 62258,
+    "pb_plays": 16495,
+    "pb_points": 17833,
+    "tr_plays": 33602,
+    "tr_possessions": 31797,
+    "tr_points": 37216
+  },
+  "games_not_split": 0,
+  "subs": 48841,
+  "subs_unmatched": 2,
+  "short_lineups": 21,
+  "short_after_carry": 2,
+  "long_lineups": 0,
+  "seconds": 57.2,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2006-07/regular/pbp_league_averages.json"
+}

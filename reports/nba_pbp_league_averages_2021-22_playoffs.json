@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:57:33.220843+00:00",
+  "season": "2021-22",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 87,
+  "games_saved": 87,
+  "games_split": 87,
+  "values": {
+    "hc_pts_per_play": 0.962696,
+    "hc_oreb_pct": 0.264981,
+    "putback_pts_per_play": 1.144279
+  },
+  "turnover_charge": 0.303212,
+  "shares": {
+    "hc_share": 0.815194,
+    "tr_share_of_possessions": 0.13861,
+    "tr_pts_per_play": 1.130378,
+    "putbacks_per_hc_miss": 0.154023,
+    "garbage_share": 0.035997
+  },
+  "counts": {
+    "plays": 17889,
+    "possessions": 15843,
+    "garbage_plays": 668,
+    "heave_plays": 63,
+    "hc_plays": 14583,
+    "hc_points": 14039,
+    "hc_oreb": 1729,
+    "hc_dreb": 4796,
+    "pb_plays": 1005,
+    "pb_points": 1150,
+    "tr_plays": 2301,
+    "tr_possessions": 2196,
+    "tr_points": 2601
+  },
+  "games_not_split": 0,
+  "subs": 9746,
+  "subs_unmatched": 0,
+  "short_lineups": 0,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.7,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2021-22/playoffs/pbp_league_averages.json"
+}

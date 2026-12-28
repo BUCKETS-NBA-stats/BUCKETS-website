@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:49:59.091748+00:00",
+  "season": "2019-20",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1059,
+  "games_saved": 1059,
+  "games_split": 1059,
+  "values": {
+    "hc_pts_per_play": 0.958915,
+    "hc_oreb_pct": 0.255554,
+    "putback_pts_per_play": 1.106172
+  },
+  "turnover_charge": 0.282686,
+  "shares": {
+    "hc_share": 0.801233,
+    "tr_share_of_possessions": 0.151037,
+    "tr_pts_per_play": 1.108784,
+    "putbacks_per_hc_miss": 0.160032,
+    "garbage_share": 0.029682
+  },
+  "counts": {
+    "plays": 231447,
+    "possessions": 205526,
+    "garbage_plays": 7080,
+    "heave_plays": 1032,
+    "hc_plays": 185443,
+    "hc_points": 177824,
+    "hc_oreb": 21087,
+    "hc_dreb": 61428,
+    "pb_plays": 13205,
+    "pb_points": 14607,
+    "tr_plays": 32799,
+    "tr_possessions": 31042,
+    "tr_points": 36367
+  },
+  "games_not_split": 0,
+  "subs": 90244,
+  "subs_unmatched": 11,
+  "short_lineups": 13,
+  "short_after_carry": 2,
+  "long_lineups": 3,
+  "seconds": 51.9,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2019-20/regular/pbp_league_averages.json"
+}

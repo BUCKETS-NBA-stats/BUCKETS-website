@@ -288,7 +288,7 @@ def phase1b_playtype(
 
     Completes per-player scoring columns. All averages and turnover rates are per scoring play
     (bad-pass turnovers count as passing plays), and values are compared after the turnover
-    penalty (CTG_TOV_PENALTY per turnover).
+    penalty (TOV_PENALTY per turnover).
 
     Per-playtype tab aggregates:
         tab_avg_scoring_ppp = SUM(pts) / SUM(scoring_plays)
@@ -301,20 +301,20 @@ def phase1b_playtype(
             baseline_pts  = (n - extra) * tab_avg_scoring_ppp + extra * OB_AVG_PPP
             xTOVs         = (n - extra) * tab_tov_rate        + extra * OB_TOV_RATE
             volume_credit = share * (tab net - OB_NET_PPP) * (n - E),
-                            net = average + CTG_TOV_PENALTY * turnover rate
+                            net = average + TOV_PENALTY * turnover rate
         On-ball play types (share not given): the on-ball average for every play:
             baseline_pts  = n * OB_AVG_PPP
             xTOVs         = n * OB_TOV_RATE
         From XFG_FIRST_SEASON on, baseline_pts also adds sq_adj: the quality of the shots his passers
         set up for him in this play type (passer_shooter_split.py), so he isn't credited with it.
         scoring_ppp_baseline = baseline_pts / n   (tab_avg_scoring_ppp when n = 0)
-        tov_penalty          = (scoring_tovs - xTOVs) * CTG_TOV_PENALTY
+        tov_penalty          = (scoring_tovs - xTOVs) * TOV_PENALTY
         pab                  = pts + tov_penalty - baseline_pts
 
     Args:
         pt1a:     Phase 1a output for this playtype.
         ob:       On-ball averages (onball_averages): OB_AVG_PPP, OB_TOV_RATE, OB_NET_PPP.
-        cfg:      Config dict (needs CTG_TOV_PENALTY).
+        cfg:      Config dict (needs TOV_PENALTY).
         share:    Player's share of volume for this play type (config VOLUME_SHARE).
                   Given together with expected.
         expected: Expected plays by PLAYER_ID (volume_baseline.expected_plays).
@@ -325,7 +325,7 @@ def phase1b_playtype(
             and with share: expected_plays, volume_credit
     """
     df = pt1a.copy()
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
 
     tab_avg_scoring_ppp = df["pts"].sum() / df["scoring_plays"].sum()
     tab_tov_rate        = df["scoring_tovs"].sum() / df["scoring_plays"].sum()
@@ -377,11 +377,11 @@ def phase2_transition(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict]:
         TR_AVG_PPP          = SUM(pts) / SUM(poss)
         TR_OVERALL_TOV_RATE = SUM(tov_total) / SUM(poss)
         TR_AVG_PLAYS        = mean(scoring_plays)
-        TR_PPP_RATIO        = TR_AVG_PPP / CTG_HC_PPP
+        TR_PPP_RATIO        = TR_AVG_PPP / LG_HC_PPP
 
     Args:
         df:  Staging DataFrame with ScoringShareOfTOV already added.
-        cfg: Config dict (needs CTG_HC_PPP).
+        cfg: Config dict (needs LG_HC_PPP).
 
     Returns:
         (player_df, aggregates_dict)
@@ -416,7 +416,7 @@ def phase2_transition(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict]:
     tr_avg_ppp          = player_df["pts"].sum()       / player_df["poss"].sum()
     tr_overall_tov_rate = player_df["tov_total"].sum() / player_df["poss"].sum()
     tr_avg_plays        = (100 * player_df["scoring_plays"] / player_df["poss_played"]).mean()
-    tr_ppp_ratio        = tr_avg_ppp / cfg["CTG_HC_PPP"]
+    tr_ppp_ratio        = tr_avg_ppp / cfg["LG_HC_PPP"]
 
     aggregates = {
         "TR_AVG_PPP":          tr_avg_ppp,
@@ -868,7 +868,7 @@ def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict
 
         OB_AVG_PPP  = (on-ball scoring pts + on-ball passing pts) / (scoring plays + on-ball passing plays)
         OB_TOV_RATE = (on-ball scoring TOVs + on-ball bad passes + receiver turnovers) / (same plays)
-        OB_NET_PPP  = OB_AVG_PPP + CTG_TOV_PENALTY * OB_TOV_RATE
+        OB_NET_PPP  = OB_AVG_PPP + TOV_PENALTY * OB_TOV_RATE
 
     Passing points are actual (est_ob_pm_pts), not padded.
     """
@@ -883,7 +883,7 @@ def onball_averages(pt1a: dict[str, pd.DataFrame], pt3b: pd.DataFrame, cfg: dict
     return {
         "OB_AVG_PPP":  avg,
         "OB_TOV_RATE": rate,
-        "OB_NET_PPP":  avg + cfg["CTG_TOV_PENALTY"] * rate,
+        "OB_NET_PPP":  avg + cfg["TOV_PENALTY"] * rate,
     }
 
 
@@ -896,8 +896,8 @@ def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
 
         xtov              = ob plays * OB_TOV_RATE
         padding_adj       = ob plays * SUM(hc_padded_pppa * ob plays - est_ob_pm_pts) / SUM(ob plays)
-        ob_playmaking_pab = hc_padded_pppa * ob plays + CTG_TOV_PENALTY * (ob bad passes + receiver TOs)
-                            - ob plays * OB_AVG_PPP - CTG_TOV_PENALTY * xtov - padding_adj
+        ob_playmaking_pab = hc_padded_pppa * ob plays + TOV_PENALTY * (ob bad passes + receiver TOs)
+                            - ob plays * OB_AVG_PPP - TOV_PENALTY * xtov - padding_adj
 
     Padded passing is compared with the league's padded passing: we pull each passer toward the target,
     and those pulls don't cancel across the league. padding_adj takes the league's net gain from padding
@@ -907,7 +907,7 @@ def hc_playmaking_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict) -> pd.DataFrame:
     same until connective_pab adds the connective part).
     """
     df = pt3b.copy()
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
     n = df["est_ob_pm_plays"]
     df["xtov"] = n * ob["OB_TOV_RATE"]
     gain = (df["hc_padded_pppa"] * n - df["est_ob_pm_pts"]).sum()
@@ -935,14 +935,14 @@ def connective_pab(pt3b: pd.DataFrame, ob: dict, cfg: dict, share: float,
         baseline   = ((n - extra) * cn_avg + extra * OB_AVG_PPP) * opponent scale (playoffs)
         cn_xtov    = (n - extra) * cn_tov_rate + extra * OB_TOV_RATE
         padding_adj = n * SUM(cn_padded_pppa * n - est_cn_pm_pts) / SUM(n)
-        cn_playmaking_pab = cn_padded_pppa * n + CTG_TOV_PENALTY * (cn bad passes + receiver TOs)
-                            - baseline - CTG_TOV_PENALTY * cn_xtov - padding_adj
-        cn_volume_credit  = extra * ((cn_avg + CTG_TOV_PENALTY * cn_tov_rate) - OB_NET_PPP)
+        cn_playmaking_pab = cn_padded_pppa * n + TOV_PENALTY * (cn bad passes + receiver TOs)
+                            - baseline - TOV_PENALTY * cn_xtov - padding_adj
+        cn_volume_credit  = extra * ((cn_avg + TOV_PENALTY * cn_tov_rate) - OB_NET_PPP)
 
     hc_playmaking_pab becomes on-ball + connective.
     """
     df = pt3b.copy()
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
     n = df["est_cn_pm_plays"]
     tot = n.sum()
     cn_avg = df["est_cn_pm_pts"].sum() / tot if tot > 0 else 0.0
@@ -1010,7 +1010,7 @@ def phase4_transition(
         pt3b:     Phase 3b output DataFrame.
                   Required columns: PLAYER_ID, est_tr_pm_plays_final, est_tr_pm_pts, tr_padded_pppa.
         ob:       On-ball averages (onball_averages).
-        cfg:      Config dict (needs CTG_TOV_PENALTY).
+        cfg:      Config dict (needs TOV_PENALTY).
         share:    Player's share of transition volume (config VOLUME_SHARE["transition"]).
         expected: Expected transition plays (scoring + playmaking) by PLAYER_ID.
 
@@ -1029,7 +1029,7 @@ def phase4_transition(
             playmaking_points_created
     """
     df = pt2.copy()
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
 
     # ── Join Phase 3b playmaking inputs ──────────────────────────────────────
     pm = pt3b[["PLAYER_ID", "est_tr_pm_plays_final", "est_tr_pm_pts", "tr_padded_pppa", "tr_receiver_tovs"]].copy()
@@ -1173,7 +1173,7 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             teammates at the cost the volume part measures, so rTS covers his whole share of shots.
     rPE   = (pass value - baseline value) / (2 x the larger of his passes and his share of passes), the
             same way. Passes = passing plays less bad passes. Pass value = padded passing points +
-            CTG_TOV_PENALTY x receiver turnovers, as in rPC; the baseline is passes x the league's pass
+            TOV_PENALTY x receiver turnovers, as in rPC; the baseline is passes x the league's pass
             value per pass in the group, less the volume part.
     rTOV  = (his turnovers - expected turnovers) / plays: negative is fewer than expected. His turnovers:
             scoring turnovers and bad passes (not receiver turnovers); expected: each group's plays x its
@@ -1188,7 +1188,7 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
     rTS and rPE are blank under MIN_PLAYS_RORTG shots or passes in the context, rTOV under as many plays. Fractions
     (x 100 for the CSV).
     """
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
     idx = poss.index
 
     def agg(frame: pd.DataFrame, col: str, how: str = "sum") -> pd.Series:
@@ -1423,7 +1423,7 @@ def roll_pop_parts(rp: pd.DataFrame, est: dict, zin: pd.DataFrame, stg: pd.DataF
         scoring_tovs, pab (and listed); shots has staging-style columns nba_pt_{roll,pop}__{FGA,FGM,FG3M,PTS}
         indexed by PLAYER_ID.
     """
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
     pid = pd.Index(rp["PLAYER_ID"].astype("int64"), name="PLAYER_ID")
 
     def col(stat: str) -> np.ndarray:
@@ -2085,8 +2085,8 @@ def main() -> int:
 
     staging_path = os.path.join(REPO_ROOT, "assets", "data", "staging",
                                 f"{season}__{season_type_slug}.parquet")
-    ctg_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
-                            season, season_type_slug, "ctg_league_averages.json")
+    avg_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
+                            season, season_type_slug, "pbp_league_averages.json")
     # The playoffs use the regular season's share of assisted points within one dribble
     pct_ast_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                                 season, "regular", "pct_ast_pts_in_pa.json")
@@ -2097,8 +2097,8 @@ def main() -> int:
 
     if not os.path.exists(staging_path):
         raise FileNotFoundError(f"Missing staging file: {staging_path}. Run build_stage_season.py first.")
-    if not os.path.exists(ctg_path):
-        raise FileNotFoundError(f"Missing CTG file: {ctg_path}. Run ctg_league_avgs.py first.")
+    if not os.path.exists(avg_path):
+        raise FileNotFoundError(f"Missing league averages file: {avg_path}. Run scripts/ingest/nba_pbp_league_averages.py first.")
     if not os.path.exists(pct_ast_path):
         raise FileNotFoundError(
             f"Missing PCT_AST_PTS_IN_PA file: {pct_ast_path}. "
@@ -2122,7 +2122,7 @@ def main() -> int:
         _pct_ast_data = _json.load(_f)
     pct_ast_pts_in_pa = _pct_ast_data["values"]["PCT_AST_PTS_IN_PA"]
 
-    cfg = build_config(ctg_path)
+    cfg = build_config(avg_path)
     passing_config(cfg, season, pct_ast_pts_in_pa, df if season_type_slug == "regular" else None)
     print(f"[INFO] Free throws in passing: {cfg['PTS_PER_FT_TRIP']:.3f} points per trip, "
           f"{cfg['PTS_PER_AND1_FT']:.3f} per and-one free throw; one-dribble share "
@@ -2136,7 +2136,7 @@ def main() -> int:
         of = cfg["OPP_FACTOR"]
         print(f"[INFO] Playoffs: regular-season rates for {len(rs_rates)} players; opponent factor "
               f"{of.min():.3f} to {of.max():.3f} ({len(of)} players)")
-    print(f"[INFO] CTG_HC_PPP={cfg['CTG_HC_PPP']:.4f}  CTG_TOV_PENALTY={cfg['CTG_TOV_PENALTY']:.4f}")
+    print(f"[INFO] LG_HC_PPP={cfg['LG_HC_PPP']:.4f}  TOV_PENALTY={cfg['TOV_PENALTY']:.4f}")
     print(f"[INFO] PCT_AST_PTS_IN_PA={cfg['PCT_AST_PTS_IN_PA']:.4f}")
 
     # ScoringShareOfTOV

@@ -35,7 +35,7 @@ N = 25
 def season_table(season: str) -> tuple[pd.DataFrame, dict]:
     raw = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
     df = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     with open(os.path.join(raw, "pct_ast_pts_in_pa.json"), encoding="utf-8") as f:
         cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
     df = bs.compute_scoring_share_of_tov(df)

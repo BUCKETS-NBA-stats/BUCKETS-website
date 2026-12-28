@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:58:09.424077+00:00",
+  "season": "2025-26",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 85,
+  "games_saved": 85,
+  "games_split": 85,
+  "values": {
+    "hc_pts_per_play": 0.955711,
+    "hc_oreb_pct": 0.301843,
+    "putback_pts_per_play": 1.078045
+  },
+  "turnover_charge": 0.3254,
+  "shares": {
+    "hc_share": 0.797303,
+    "tr_share_of_possessions": 0.14862,
+    "tr_pts_per_play": 1.065947,
+    "putbacks_per_hc_miss": 0.182074,
+    "garbage_share": 0.034056
+  },
+  "counts": {
+    "plays": 18096,
+    "possessions": 15691,
+    "garbage_plays": 638,
+    "heave_plays": 77,
+    "hc_plays": 14428,
+    "hc_points": 13789,
+    "hc_oreb": 1933,
+    "hc_dreb": 4471,
+    "pb_plays": 1166,
+    "pb_points": 1257,
+    "tr_plays": 2502,
+    "tr_possessions": 2332,
+    "tr_points": 2667
+  },
+  "games_not_split": 0,
+  "subs": 11416,
+  "subs_unmatched": 0,
+  "short_lineups": 0,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.6,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2025-26/playoffs/pbp_league_averages.json"
+}

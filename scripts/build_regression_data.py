@@ -72,16 +72,16 @@ def build_season_regression(season: str, season_type_slug: str) -> pd.DataFrame 
         REPO_ROOT, "assets", "data", "staging",
         f"{season}__{season_type_slug}.parquet",
     )
-    ctg_path = os.path.join(
+    avg_path = os.path.join(
         REPO_ROOT, "assets", "data", "raw",
-        season, season_type_slug, "ctg_league_averages.json",
+        season, season_type_slug, "pbp_league_averages.json",
     )
     pct_ast_path = os.path.join(
         REPO_ROOT, "assets", "data", "raw",
         season, season_type_slug, "pct_ast_pts_in_pa.json",
     )
 
-    for path in (staging_path, ctg_path, pct_ast_path):
+    for path in (staging_path, avg_path, pct_ast_path):
         if not os.path.exists(path):
             print(f"  [SKIP] Missing: {path}")
             return None
@@ -93,7 +93,7 @@ def build_season_regression(season: str, season_type_slug: str) -> pd.DataFrame 
         pct_ast_data = json.load(f)
     pct_ast_pts_in_pa = pct_ast_data["values"]["PCT_AST_PTS_IN_PA"]
 
-    cfg = build_config(ctg_path)
+    cfg = build_config(avg_path)
     cfg["PCT_AST_PTS_IN_PA"] = pct_ast_pts_in_pa
 
     # ScoringShareOfTOV (prereq for all phases)

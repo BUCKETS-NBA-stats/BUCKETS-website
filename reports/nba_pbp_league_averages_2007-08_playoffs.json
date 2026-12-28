@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:55:30.128962+00:00",
+  "season": "2007-08",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 86,
+  "games_saved": 86,
+  "games_split": 86,
+  "values": {
+    "hc_pts_per_play": 0.894208,
+    "hc_oreb_pct": 0.301145,
+    "putback_pts_per_play": 1.077064
+  },
+  "turnover_charge": 0.324352,
+  "shares": {
+    "hc_share": 0.818769,
+    "tr_share_of_possessions": 0.127674,
+    "tr_pts_per_play": 1.114663,
+    "putbacks_per_hc_miss": 0.175721,
+    "garbage_share": 0.033144
+  },
+  "counts": {
+    "plays": 16890,
+    "possessions": 14678,
+    "garbage_plays": 579,
+    "heave_plays": 91,
+    "hc_plays": 13829,
+    "hc_points": 12366,
+    "hc_oreb": 1868,
+    "hc_dreb": 4335,
+    "pb_plays": 1090,
+    "pb_points": 1174,
+    "tr_plays": 1971,
+    "tr_possessions": 1874,
+    "tr_points": 2197
+  },
+  "games_not_split": 0,
+  "subs": 3448,
+  "subs_unmatched": 0,
+  "short_lineups": 3,
+  "short_after_carry": 2,
+  "long_lineups": 0,
+  "seconds": 7.0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2007-08/playoffs/pbp_league_averages.json"
+}

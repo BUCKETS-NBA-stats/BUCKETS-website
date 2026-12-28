@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:56:30.942610+00:00",
+  "season": "2014-15",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 81,
+  "games_saved": 81,
+  "games_split": 81,
+  "values": {
+    "hc_pts_per_play": 0.884968,
+    "hc_oreb_pct": 0.28154,
+    "putback_pts_per_play": 1.082949
+  },
+  "turnover_charge": 0.304893,
+  "shares": {
+    "hc_share": 0.788922,
+    "tr_share_of_possessions": 0.161772,
+    "tr_pts_per_play": 1.068696,
+    "putbacks_per_hc_miss": 0.170463,
+    "garbage_share": 0.017626
+  },
+  "counts": {
+    "plays": 17278,
+    "possessions": 15083,
+    "garbage_plays": 310,
+    "heave_plays": 77,
+    "hc_plays": 13631,
+    "hc_points": 12063,
+    "hc_oreb": 1792,
+    "hc_dreb": 4573,
+    "pb_plays": 1085,
+    "pb_points": 1175,
+    "tr_plays": 2562,
+    "tr_possessions": 2440,
+    "tr_points": 2738
+  },
+  "games_not_split": 0,
+  "subs": 3737,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.2,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2014-15/playoffs/pbp_league_averages.json"
+}

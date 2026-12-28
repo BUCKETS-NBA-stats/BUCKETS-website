@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:38:37.522700+00:00",
+  "season": "2007-08",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "values": {
+    "hc_pts_per_play": 0.897573,
+    "hc_oreb_pct": 0.290686,
+    "putback_pts_per_play": 1.069003
+  },
+  "turnover_charge": 0.310744,
+  "shares": {
+    "hc_share": 0.80046,
+    "tr_share_of_possessions": 0.145728,
+    "tr_pts_per_play": 1.116837,
+    "putbacks_per_hc_miss": 0.181805,
+    "garbage_share": 0.030278
+  },
+  "counts": {
+    "plays": 252596,
+    "possessions": 220808,
+    "garbage_plays": 7887,
+    "heave_plays": 1404,
+    "hc_plays": 202193,
+    "hc_points": 181483,
+    "hc_oreb": 26137,
+    "hc_dreb": 63778,
+    "pb_plays": 16347,
+    "pb_points": 17475,
+    "tr_plays": 34056,
+    "tr_possessions": 32178,
+    "tr_points": 38035
+  },
+  "games_not_split": 0,
+  "subs": 46853,
+  "subs_unmatched": 0,
+  "short_lineups": 19,
+  "short_after_carry": 3,
+  "long_lineups": 0,
+  "seconds": 55.3,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2007-08/regular/pbp_league_averages.json"
+}

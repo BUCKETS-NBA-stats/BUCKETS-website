@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:53:00.005735+00:00",
+  "season": "2022-23",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "values": {
+    "hc_pts_per_play": 0.992128,
+    "hc_oreb_pct": 0.268628,
+    "putback_pts_per_play": 1.133527
+  },
+  "turnover_charge": 0.304497,
+  "shares": {
+    "hc_share": 0.79603,
+    "tr_share_of_possessions": 0.153994,
+    "tr_pts_per_play": 1.139816,
+    "putbacks_per_hc_miss": 0.171537,
+    "garbage_share": 0.027887
+  },
+  "counts": {
+    "plays": 267294,
+    "possessions": 236502,
+    "garbage_plays": 7668,
+    "heave_plays": 1110,
+    "hc_plays": 212774,
+    "hc_points": 211099,
+    "hc_oreb": 24840,
+    "hc_dreb": 67630,
+    "pb_plays": 15862,
+    "pb_points": 17980,
+    "tr_plays": 38658,
+    "tr_possessions": 36420,
+    "tr_points": 44063
+  },
+  "games_not_split": 0,
+  "subs": 134056,
+  "subs_unmatched": 0,
+  "short_lineups": 24,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 61.6,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2022-23/regular/pbp_league_averages.json"
+}

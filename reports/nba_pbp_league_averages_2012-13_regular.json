@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:43:13.981071+00:00",
+  "season": "2012-13",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1229,
+  "values": {
+    "hc_pts_per_play": 0.882938,
+    "hc_oreb_pct": 0.290583,
+    "putback_pts_per_play": 1.047727
+  },
+  "turnover_charge": 0.304452,
+  "shares": {
+    "hc_share": 0.798779,
+    "tr_share_of_possessions": 0.145373,
+    "tr_pts_per_play": 1.102184,
+    "putbacks_per_hc_miss": 0.185593,
+    "garbage_share": 0.031912
+  },
+  "counts": {
+    "plays": 251639,
+    "possessions": 219388,
+    "garbage_plays": 8295,
+    "heave_plays": 1172,
+    "hc_plays": 201004,
+    "hc_points": 177474,
+    "hc_oreb": 26310,
+    "hc_dreb": 64232,
+    "pb_plays": 16804,
+    "pb_points": 17606,
+    "tr_plays": 33831,
+    "tr_possessions": 31893,
+    "tr_points": 37288
+  },
+  "games_not_split": 0,
+  "subs": 49511,
+  "subs_unmatched": 4,
+  "short_lineups": 12,
+  "short_after_carry": 1,
+  "long_lineups": 0,
+  "seconds": 55.7,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2012-13/regular/pbp_league_averages.json"
+}

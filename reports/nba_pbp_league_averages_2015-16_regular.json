@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:46:08.401046+00:00",
+  "season": "2015-16",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "values": {
+    "hc_pts_per_play": 0.905468,
+    "hc_oreb_pct": 0.267093,
+    "putback_pts_per_play": 1.055959
+  },
+  "turnover_charge": 0.282039,
+  "shares": {
+    "hc_share": 0.803745,
+    "tr_share_of_possessions": 0.145207,
+    "tr_pts_per_play": 1.0943,
+    "putbacks_per_hc_miss": 0.168157,
+    "garbage_share": 0.031461
+  },
+  "counts": {
+    "plays": 258755,
+    "possessions": 228226,
+    "garbage_plays": 8405,
+    "heave_plays": 1131,
+    "hc_plays": 207973,
+    "hc_points": 188313,
+    "hc_oreb": 25177,
+    "hc_dreb": 69086,
+    "pb_plays": 15851,
+    "pb_points": 16738,
+    "tr_plays": 34931,
+    "tr_possessions": 33140,
+    "tr_points": 38225
+  },
+  "games_not_split": 0,
+  "subs": 55030,
+  "subs_unmatched": 7,
+  "short_lineups": 20,
+  "short_after_carry": 0,
+  "long_lineups": 3,
+  "seconds": 56.6,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2015-16/regular/pbp_league_averages.json"
+}

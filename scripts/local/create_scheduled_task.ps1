@@ -10,9 +10,6 @@
 #   - Machine timezone should be set to Central Time for the 4:00 AM trigger to be correct
 #
 # Log output: C:\BUCKETS\prod\logs\update.log  (written by update.ps1 itself)
-#
-# CTG login: set CTG_EMAIL and CTG_PASSWORD as system environment variables before
-# the first scheduled run (System Properties > Environment Variables > System variables).
 
 $ErrorActionPreference = "Stop"
 

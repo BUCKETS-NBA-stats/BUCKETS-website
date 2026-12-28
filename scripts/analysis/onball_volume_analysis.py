@@ -18,7 +18,7 @@ or weights tried.
 
 On-ball plays = ISO, PnR ball handler, post-up and misc scoring plays + on-ball passing plays (out of his
 isolation, pick-and-roll and post-ups; connective passing is an off-ball play, scripts/calculate/passing_split.py).
-Net value per play = (points + CTG_TOV_PENALTY * turnovers) / plays, actual passing points
+Net value per play = (points + TOV_PENALTY * turnovers) / plays, actual passing points
 (not padded), so the luck removal sees the raw spread.
 
 Output: docs/onball_volume_results.md, scripts/analysis/onball_volume_figures/*.png
@@ -65,7 +65,7 @@ SEED = 7
 def season_frame(season: str) -> tuple[pd.DataFrame, dict]:
     raw = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
     df = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     with open(os.path.join(raw, "pct_ast_pts_in_pa.json"), encoding="utf-8") as f:
         cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
     df = bs.compute_scoring_share_of_tov(df)
@@ -76,7 +76,7 @@ def season_frame(season: str) -> tuple[pd.DataFrame, dict]:
     pt3b = bs.phase3b_passing(pt3a, tr["TR_PPP_RATIO"], cfg, agg3a["CN_PPP_RATIO"])
     ob = bs.onball_averages(pt1a, pt3b, cfg)
     pt3b = bs.hc_playmaking_pab(pt3b, ob, cfg)
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
 
     parts = []
     for s in bs._ON_BALL_SCORING_SLUGS:

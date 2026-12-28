@@ -78,17 +78,17 @@ LABEL = dict(PLAYTYPES)
 def season_panel(season: str) -> tuple[pd.DataFrame, dict]:
     raw = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
     staging_path = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet")
-    ctg_path = os.path.join(raw, "ctg_league_averages.json")
+    avg_path = os.path.join(raw, "pbp_league_averages.json")
     pct_path = os.path.join(raw, "pct_ast_pts_in_pa.json")
     pos_path = os.path.join(raw, "bbref_positions.parquet")
     trad_path = os.path.join(raw, "nba_traditional_totals.parquet")
-    for p in (staging_path, ctg_path, pct_path, pos_path, trad_path):
+    for p in (staging_path, avg_path, pct_path, pos_path, trad_path):
         if not os.path.exists(p):
             raise FileNotFoundError(f"Missing REQUIRED file: {p}")
 
     import json
     df = pd.read_parquet(staging_path)
-    cfg = build_config(ctg_path)
+    cfg = build_config(avg_path)
     with open(pct_path, encoding="utf-8") as f:
         cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
     df = bs.compute_scoring_share_of_tov(df)

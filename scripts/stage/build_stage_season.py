@@ -246,7 +246,6 @@ def main() -> None:
     path_pass = os.path.join(raw_dir, "nba_passing_totals.parquet")
     path_pt   = os.path.join(raw_dir, "nba_playtypes.parquet")
     path_pbp  = os.path.join(raw_dir, "nba_pbp_possessions.parquet")
-    path_ctg  = os.path.join(raw_dir, "ctg_league_averages.json")
 
     if not os.path.exists(path_trad):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_trad}. Run ingest first.")
@@ -257,8 +256,6 @@ def main() -> None:
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pt}. Run playtypes ingest first.")
     if not os.path.exists(path_pbp):
         raise FileNotFoundError(f"Missing REQUIRED raw file: {path_pbp}. Run nba_pbp_possessions.py first.")
-    if not os.path.exists(path_ctg):
-        raise FileNotFoundError(f"Missing REQUIRED raw file: {path_ctg}. Run ctg_league_avgs ingest first.")
 
     df_trad = pd.read_parquet(path_trad)
     if early:
@@ -267,9 +264,6 @@ def main() -> None:
         df_pass = pd.read_parquet(path_pass)
         df_pt   = pd.read_parquet(path_pt)
     df_pbp  = pd.read_parquet(path_pbp)
-    with open(path_ctg, encoding="utf-8") as f:
-        ctg_data = json.load(f)
-    ctg_values = ctg_data["values"]
 
     key = "PLAYER_ID"
     if key not in df_trad.columns:
@@ -442,12 +436,6 @@ def main() -> None:
         df = df.merge(prefix_except(kinds, "nba_trk__", keep_cols), on=key, how="left")
     else:
         print(f"[WARN] Missing {path_kinds}; shot kinds carry forward from the previous staging")
-
-    # ---- CTG league-average constants (same value for every player row) ----
-    df["ctg__tov_pct"]       = ctg_values["tov_pct"]
-    df["ctg__hc_pts_per_play"] = ctg_values["hc_pts_per_play"]
-    df["ctg__hc_oreb_pct"]   = ctg_values["hc_oreb_pct"]
-    df["ctg__pb_pts_per_play"] = ctg_values["pb_pts_per_play"]
 
     # ---- Carry-forward logic for missing players in Passing ----
     prev_stage = load_prev_staging(season, season_type_slug)

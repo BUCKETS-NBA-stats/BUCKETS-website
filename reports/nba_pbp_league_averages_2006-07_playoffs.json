@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:55:21.616846+00:00",
+  "season": "2006-07",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 79,
+  "games_saved": 79,
+  "games_split": 79,
+  "values": {
+    "hc_pts_per_play": 0.879045,
+    "hc_oreb_pct": 0.294148,
+    "putback_pts_per_play": 0.99515
+  },
+  "turnover_charge": 0.292722,
+  "shares": {
+    "hc_share": 0.812386,
+    "tr_share_of_possessions": 0.134275,
+    "tr_pts_per_play": 1.075549,
+    "putbacks_per_hc_miss": 0.179554,
+    "garbage_share": 0.017811
+  },
+  "counts": {
+    "plays": 15937,
+    "possessions": 13882,
+    "garbage_plays": 289,
+    "heave_plays": 90,
+    "hc_plays": 12947,
+    "hc_points": 11381,
+    "hc_oreb": 1689,
+    "hc_dreb": 4053,
+    "pb_plays": 1031,
+    "pb_points": 1026,
+    "tr_plays": 1959,
+    "tr_possessions": 1864,
+    "tr_points": 2107
+  },
+  "games_not_split": 0,
+  "subs": 3396,
+  "subs_unmatched": 0,
+  "short_lineups": 2,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.0,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2006-07/playoffs/pbp_league_averages.json"
+}

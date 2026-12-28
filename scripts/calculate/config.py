@@ -247,37 +247,32 @@ NONPASS_TOV_SHARE = {
 }
 
 
-def load_ctg_constants(ctg_json_path: str) -> dict:
+def load_league_averages(path: str) -> dict:
     """
-    Load season-specific CTG values from the raw JSON file produced by ctg_league_avgs.py.
-
-    CTG stores values as "pts per 100 plays" (e.g. 97.8 → 0.978 pts/play).
-    Divides by 100 so all downstream formulas operate in per-play units.
+    Load the season type's league averages from the raw JSON file nba_pbp_league_averages.py writes
+    (counted from the play-by-play, in points per play and shares).
 
     Returns a dict with keys:
-        CTG_HC_PPP, CTG_OREB_PCT, CTG_PUTBACK_PPP, CTG_TOV_PENALTY, CTG_TOV_PCT
+        LG_HC_PPP       half-court points per play (the worth of a transition pass, TR_PPP_RATIO)
+        LG_HC_OREB_PCT  half-court offensive rebound rate
+        LG_PUTBACK_PPP  putback points per play
+        TOV_PENALTY     the turnover charge, -LG_HC_OREB_PCT x LG_PUTBACK_PPP: the expected value of the
+                        offensive rebound chance a miss gets and a turnover doesn't
     """
-    with open(ctg_json_path, encoding="utf-8") as f:
-        data = json.load(f)
-    v = data["values"]
-
-    ctg_hc_ppp      = v["hc_pts_per_play"] / 100
-    ctg_oreb_pct    = v["hc_oreb_pct"]     / 100
-    ctg_putback_ppp = v["pb_pts_per_play"]  / 100
-
+    with open(path, encoding="utf-8") as f:
+        v = json.load(f)["values"]
     return {
-        "CTG_HC_PPP":      ctg_hc_ppp,
-        "CTG_OREB_PCT":    ctg_oreb_pct,
-        "CTG_PUTBACK_PPP": ctg_putback_ppp,
-        "CTG_TOV_PENALTY": -ctg_oreb_pct * ctg_putback_ppp,
-        "CTG_TOV_PCT":     v["tov_pct"] / 100,
+        "LG_HC_PPP":      v["hc_pts_per_play"],
+        "LG_HC_OREB_PCT": v["hc_oreb_pct"],
+        "LG_PUTBACK_PPP": v["putback_pts_per_play"],
+        "TOV_PENALTY":    -v["hc_oreb_pct"] * v["putback_pts_per_play"],
     }
 
 
-def build_config(ctg_json_path: str) -> dict:
+def build_config(league_averages_path: str) -> dict:
     """
     Return the full config dict passed through the entire calculation pipeline:
-    all fixed constants merged with season-specific CTG values.
+    all fixed constants merged with the season type's league averages (pbp_league_averages.json).
     """
     return {
         # Fixed
@@ -320,8 +315,8 @@ def build_config(ctg_json_path: str) -> dict:
         "EXP_RATIO_FLOOR":      EXP_RATIO_FLOOR,
         "POSITION_MIN_POSS":    POSITION_MIN_POSS,
         "FILL_FT_OUTSIDE":      FILL_FT_OUTSIDE,
-        # Season-specific (CTG)
-        **load_ctg_constants(ctg_json_path),
+        # Season-specific (from the play-by-play)
+        **load_league_averages(league_averages_path),
     }
 
 

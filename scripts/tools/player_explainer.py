@@ -84,7 +84,7 @@ def compute_season(data_root: str, season: str, season_type: str = "Regular Seas
     pct_path = os.path.join(data_root, "assets", "data", "raw", season, "regular", "pct_ast_pts_in_pa.json")
     stg_path = os.path.join(data_root, "assets", "data", "staging", f"{season}__{slug}.parquet")
     rates_path = os.path.join(data_root, "assets", "data", "staging", f"{season}__regular__rates.parquet")
-    need = [stg_path, os.path.join(raw, "ctg_league_averages.json"), pct_path,
+    need = [stg_path, os.path.join(raw, "pbp_league_averages.json"), pct_path,
             os.path.join(raw, "bbref_positions.parquet")]
     if playoffs:
         need += [rates_path, os.path.join(raw, "nba_player_opponents.parquet"),
@@ -96,7 +96,7 @@ def compute_season(data_root: str, season: str, season_type: str = "Regular Seas
     df = pd.read_parquet(stg_path)
     with open(pct_path, encoding="utf-8") as f:
         pct = json.load(f)
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     bs.passing_config(cfg, season, pct["values"]["PCT_AST_PTS_IN_PA"], None if playoffs else df)
     rs = None
     if playoffs:   # as build_season.main: regular-season values per player, and his opponents' defences
@@ -234,7 +234,7 @@ def _opp_k(S: dict, frame: pd.DataFrame, plays: pd.Series, pid: int) -> float:
 def player_figures(S: dict, player: str) -> dict:
     """Every number the report shows, worked out the way the report explains it."""
     cfg, ob, csv = S["cfg"], S["ob"], S["csv"]
-    pen = cfg["CTG_TOV_PENALTY"]
+    pen = cfg["TOV_PENALTY"]
     obn = ob["OB_NET_PPP"]
     row = csv[csv["Player"] == player]
     if not len(row):

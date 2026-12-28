@@ -11,7 +11,7 @@ curve:
   B. s = 0        baseline = play type's own league average for every play
                   (transition: TR_AVG_PPP)
   C. Step         plays up to the position-expected volume at the own average,
-                  plays above it at CTG_HC_PPP
+                  plays above it at LG_HC_PPP
 
 Any sliding curve s(v) lands between B and C, so B-to-C is the most a curve can
 move a player's numbers. Per player, play type and season:
@@ -75,7 +75,7 @@ def run_pipeline(season: str) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     """
     raw = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
     df = pd.read_parquet(os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__regular.parquet"))
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     with open(os.path.join(raw, "pct_ast_pts_in_pa.json"), encoding="utf-8") as f:
         cfg["PCT_AST_PTS_IN_PA"] = json.load(f)["values"]["PCT_AST_PTS_IN_PA"]
     df = bs.compute_scoring_share_of_tov(df)
@@ -85,7 +85,7 @@ def run_pipeline(season: str) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     pt3a, agg3a = bs.phase3a_passing(df, pt1a, pt2, cfg)
     pt1b = {}
     for pt in bs.PLAYTYPES:
-        override = cfg["CTG_HC_PPP"] if pt["slug"] == "offrebound" else None
+        override = cfg["LG_HC_PPP"] if pt["slug"] == "offrebound" else None
         pt1b[pt["slug"]] = bs.phase1b_playtype(pt1a[pt["slug"]], agg3a["lg_avg_onball_tov_rate"], cfg, override)
     pt3b = bs.phase3b_passing(pt3a, agg3a, tr_agg["TR_PPP_RATIO"], cfg)
     pt4 = bs.phase4_transition(pt2, pt3b, tr_agg, cfg)
@@ -109,7 +109,7 @@ def run_pipeline(season: str) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     long = pd.concat(frames, ignore_index=True)
     long["PLAYER_ID"] = long["PLAYER_ID"].astype("int64")
     long["season"] = season
-    meta = {"season": season, "HC": cfg["CTG_HC_PPP"], "TR_AVG_PPP": tr_agg["TR_AVG_PPP"],
+    meta = {"season": season, "HC": cfg["LG_HC_PPP"], "TR_AVG_PPP": tr_agg["TR_AVG_PPP"],
             "TR_AVG_PLAYS": tr_agg["TR_AVG_PLAYS"],
             **{f"own_{k}": float(long.loc[long["key"] == k, "own_avg"].iloc[0]) for k in KEYS}}
     return out, meta, long

@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:56:39.678729+00:00",
+  "season": "2015-16",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 86,
+  "games_saved": 86,
+  "games_split": 86,
+  "values": {
+    "hc_pts_per_play": 0.913738,
+    "hc_oreb_pct": 0.28106,
+    "putback_pts_per_play": 1.010223
+  },
+  "turnover_charge": 0.283933,
+  "shares": {
+    "hc_share": 0.80665,
+    "tr_share_of_possessions": 0.142438,
+    "tr_pts_per_play": 1.062662,
+    "putbacks_per_hc_miss": 0.163825,
+    "garbage_share": 0.040444
+  },
+  "counts": {
+    "plays": 17533,
+    "possessions": 15333,
+    "garbage_plays": 739,
+    "heave_plays": 72,
+    "hc_plays": 14143,
+    "hc_points": 12923,
+    "hc_oreb": 1846,
+    "hc_dreb": 4722,
+    "pb_plays": 1076,
+    "pb_points": 1087,
+    "tr_plays": 2314,
+    "tr_possessions": 2184,
+    "tr_points": 2459
+  },
+  "games_not_split": 0,
+  "subs": 3979,
+  "subs_unmatched": 0,
+  "short_lineups": 2,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.2,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2015-16/playoffs/pbp_league_averages.json"
+}

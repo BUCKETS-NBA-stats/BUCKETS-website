@@ -20,7 +20,7 @@ P = "D"
 
 def run(season: str):
     raw = os.path.join(RAW_DIR, season, "regular")
-    cfg = build_config(os.path.join(raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(raw, "pbp_league_averages.json"))
     if season < cfg["XFG_FIRST_SEASON"]:
         return
     sq_path = os.path.join(raw, "nba_shot_quality.parquet")

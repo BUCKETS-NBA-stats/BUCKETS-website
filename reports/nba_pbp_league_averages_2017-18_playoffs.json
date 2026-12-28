@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:56:57.054482+00:00",
+  "season": "2017-18",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 82,
+  "games_saved": 82,
+  "games_split": 82,
+  "values": {
+    "hc_pts_per_play": 0.944882,
+    "hc_oreb_pct": 0.250984,
+    "putback_pts_per_play": 1.0625
+  },
+  "turnover_charge": 0.26667,
+  "shares": {
+    "hc_share": 0.802184,
+    "tr_share_of_possessions": 0.156105,
+    "tr_pts_per_play": 1.112505,
+    "putbacks_per_hc_miss": 0.144262,
+    "garbage_share": 0.032553
+  },
+  "counts": {
+    "plays": 16940,
+    "possessions": 15086,
+    "garbage_plays": 570,
+    "heave_plays": 71,
+    "hc_plays": 13589,
+    "hc_points": 12840,
+    "hc_oreb": 1531,
+    "hc_dreb": 4569,
+    "pb_plays": 880,
+    "pb_points": 935,
+    "tr_plays": 2471,
+    "tr_possessions": 2355,
+    "tr_points": 2749
+  },
+  "games_not_split": 0,
+  "subs": 3792,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.1,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2017-18/playoffs/pbp_league_averages.json"
+}

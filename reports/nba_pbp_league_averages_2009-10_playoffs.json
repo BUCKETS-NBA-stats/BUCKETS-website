@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:55:47.383613+00:00",
+  "season": "2009-10",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 82,
+  "games_saved": 82,
+  "games_split": 82,
+  "values": {
+    "hc_pts_per_play": 0.918525,
+    "hc_oreb_pct": 0.294668,
+    "putback_pts_per_play": 1.022115
+  },
+  "turnover_charge": 0.301184,
+  "shares": {
+    "hc_share": 0.812416,
+    "tr_share_of_possessions": 0.13224,
+    "tr_pts_per_play": 1.11067,
+    "putbacks_per_hc_miss": 0.180055,
+    "garbage_share": 0.029555
+  },
+  "counts": {
+    "plays": 16286,
+    "possessions": 14209,
+    "garbage_plays": 496,
+    "heave_plays": 86,
+    "hc_plays": 13231,
+    "hc_points": 12153,
+    "hc_oreb": 1702,
+    "hc_dreb": 4074,
+    "pb_plays": 1040,
+    "pb_points": 1063,
+    "tr_plays": 2015,
+    "tr_possessions": 1879,
+    "tr_points": 2238
+  },
+  "games_not_split": 0,
+  "subs": 3272,
+  "subs_unmatched": 0,
+  "short_lineups": 1,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 7.1,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2009-10/playoffs/pbp_league_averages.json"
+}

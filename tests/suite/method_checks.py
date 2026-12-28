@@ -34,7 +34,7 @@ PRIMARY = Season("2024-25", False)
 def pieces():
     s = PRIMARY
     stg = pd.read_parquet(s.staging_path)
-    cfg = build_config(os.path.join(s.raw, "ctg_league_averages.json"))
+    cfg = build_config(os.path.join(s.raw, "pbp_league_averages.json"))
     with open(os.path.join(s.raw, "pct_ast_pts_in_pa.json"), encoding="utf-8") as fh:
         bs.passing_config(cfg, s.season, json.load(fh)["values"]["PCT_AST_PTS_IN_PA"], stg)
     stg = bs.compute_scoring_share_of_tov(stg)
@@ -99,7 +99,7 @@ def pieces():
         """rPC of a group of play types: points + penalty x turnovers - net baseline, where the baseline mixes
         the play type's net average and the on-ball one by his volume above or below expected."""
         tot = pd.Series(dtype=float)
-        pen = cfg["CTG_TOV_PENALTY"]
+        pen = cfg["TOV_PENALTY"]
         for k in slugs:
             t = pt1a[k].set_index("PLAYER_ID")
             t.index = t.index.astype("int64")

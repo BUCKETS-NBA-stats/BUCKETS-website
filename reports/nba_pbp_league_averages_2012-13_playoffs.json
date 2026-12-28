@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:56:13.241900+00:00",
+  "season": "2012-13",
+  "season_type": "Playoffs",
+  "ok": true,
+  "games": 85,
+  "games_saved": 85,
+  "games_split": 85,
+  "values": {
+    "hc_pts_per_play": 0.881004,
+    "hc_oreb_pct": 0.282206,
+    "putback_pts_per_play": 1.046618
+  },
+  "turnover_charge": 0.295362,
+  "shares": {
+    "hc_share": 0.813791,
+    "tr_share_of_possessions": 0.132448,
+    "tr_pts_per_play": 1.067207,
+    "putbacks_per_hc_miss": 0.173348,
+    "garbage_share": 0.021966
+  },
+  "counts": {
+    "plays": 17142,
+    "possessions": 14987,
+    "garbage_plays": 385,
+    "heave_plays": 88,
+    "hc_plays": 13950,
+    "hc_points": 12290,
+    "hc_oreb": 1781,
+    "hc_dreb": 4530,
+    "pb_plays": 1094,
+    "pb_points": 1145,
+    "tr_plays": 2098,
+    "tr_possessions": 1985,
+    "tr_points": 2239
+  },
+  "games_not_split": 0,
+  "subs": 3854,
+  "subs_unmatched": 0,
+  "short_lineups": 4,
+  "short_after_carry": 1,
+  "long_lineups": 0,
+  "seconds": 7.1,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2012-13/playoffs/pbp_league_averages.json"
+}

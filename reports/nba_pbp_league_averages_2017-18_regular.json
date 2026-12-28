@@ -1,0 +1,46 @@
+{
+  "generated_at_utc": "2026-12-28T05:48:06.395635+00:00",
+  "season": "2017-18",
+  "season_type": "Regular Season",
+  "ok": true,
+  "games": 1230,
+  "games_saved": 1230,
+  "games_split": 1230,
+  "values": {
+    "hc_pts_per_play": 0.942365,
+    "hc_oreb_pct": 0.253345,
+    "putback_pts_per_play": 1.090868
+  },
+  "turnover_charge": 0.276366,
+  "shares": {
+    "hc_share": 0.807548,
+    "tr_share_of_possessions": 0.150252,
+    "tr_pts_per_play": 1.092623,
+    "putbacks_per_hc_miss": 0.143702,
+    "garbage_share": 0.03125
+  },
+  "counts": {
+    "plays": 259654,
+    "possessions": 230812,
+    "garbage_plays": 8376,
+    "heave_plays": 1228,
+    "hc_plays": 209683,
+    "hc_points": 197598,
+    "hc_oreb": 23573,
+    "hc_dreb": 69474,
+    "pb_plays": 13371,
+    "pb_points": 14586,
+    "tr_plays": 36600,
+    "tr_possessions": 34680,
+    "tr_points": 39990
+  },
+  "games_not_split": 0,
+  "subs": 55353,
+  "subs_unmatched": 0,
+  "short_lineups": 16,
+  "short_after_carry": 0,
+  "long_lineups": 0,
+  "seconds": 58.3,
+  "problems": [],
+  "output": "C:/BUCKETS/dev/assets/data/raw/2017-18/regular/pbp_league_averages.json"
+}

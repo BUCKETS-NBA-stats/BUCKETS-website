@@ -81,20 +81,20 @@ def _run_pipeline(season: str):
 
     staging_path = os.path.join(REPO_ROOT, "assets", "data", "staging",
                                 f"{season}__{season_type_slug}.parquet")
-    ctg_path     = os.path.join(REPO_ROOT, "assets", "data", "raw",
-                                season, season_type_slug, "ctg_league_averages.json")
+    avg_path     = os.path.join(REPO_ROOT, "assets", "data", "raw",
+                                season, season_type_slug, "pbp_league_averages.json")
     pct_ast_path = os.path.join(REPO_ROOT, "assets", "data", "raw",
                                 season, season_type_slug, "pct_ast_pts_in_pa.json")
 
     if not os.path.exists(staging_path):
         sys.exit(f"ERROR: Missing staging file: {staging_path}")
-    if not os.path.exists(ctg_path):
-        sys.exit(f"ERROR: Missing CTG file: {ctg_path}")
+    if not os.path.exists(avg_path):
+        sys.exit(f"ERROR: Missing league averages file: {avg_path}")
     if not os.path.exists(pct_ast_path):
         sys.exit(f"ERROR: Missing PCT_AST file: {pct_ast_path}")
 
     df = pd.read_parquet(staging_path)
-    cfg = build_config(ctg_path)
+    cfg = build_config(avg_path)
     with open(pct_ast_path, encoding="utf-8") as f:
         bs.passing_config(cfg, season, json.load(f)["values"]["PCT_AST_PTS_IN_PA"], df)
 
@@ -118,7 +118,7 @@ def _run_pipeline(season: str):
     # Phase 1b  (needs lg_avg_onball_tov_rate from 3a)
     pt1b = {}
     for pt in bs.PLAYTYPES:
-        baseline = cfg["CTG_HC_PPP"] if pt["slug"] == "offrebound" else None
+        baseline = cfg["LG_HC_PPP"] if pt["slug"] == "offrebound" else None
         pt1b[pt["slug"]] = bs.phase1b_playtype(
             pt1a[pt["slug"]], agg3a["lg_avg_onball_tov_rate"], cfg, baseline
         )
@@ -254,7 +254,7 @@ def print_trace(season: str, player_name: str, pid: int, pipe: dict):
     def g4(col):  return _get(pt4,  pid, col)
 
     gp   = raw.get("gp", np.nan)
-    tov_pen = cfg["CTG_TOV_PENALTY"]
+    tov_pen = cfg["TOV_PENALTY"]
 
     _header(f"Playmaking Trace: {player_name}  ({season} Regular Season)")
 

@@ -5,12 +5,12 @@ Step 1 of docs/2026-12-03_baseline_refinement_plan.md.
 
 For every season, compares each playtype's league-average scoring PPP
 (tab_avg_scoring_ppp, exactly as computed in build_season.phase1b_playtype)
-with the half-court baseline CTG_HC_PPP, and shows where today's
-max(CTG_HC_PPP, tab_avg) floor binds.
+with the half-court baseline LG_HC_PPP, and shows where today's
+max(LG_HC_PPP, tab_avg) floor binds.
 
 Also reports:
-  - Putbacks average vs CTG_HC_PPP (today's putback baseline) and CTG_PUTBACK_PPP
-  - Transition TR_AVG_PPP vs CTG_HC_PPP
+  - Putbacks average vs LG_HC_PPP (today's putback baseline) and LG_PUTBACK_PPP
+  - Transition TR_AVG_PPP vs LG_HC_PPP
   - Each playtype's share of league scoring plays (volume trend, input to step 3)
   - The floor's effect in league points: (baseline - tab_avg) x scoring plays
 
@@ -52,16 +52,16 @@ ORDER = [pt["slug"] for pt in bs.PLAYTYPES]
 def audit_season(season: str) -> tuple[list[dict], dict]:
     slug_dir = "regular"
     staging_path = os.path.join(REPO_ROOT, "assets", "data", "staging", f"{season}__{slug_dir}.parquet")
-    ctg_path = os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug_dir, "ctg_league_averages.json")
+    avg_path = os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug_dir, "pbp_league_averages.json")
     if not os.path.exists(staging_path):
         raise FileNotFoundError(f"Missing staging file: {staging_path}. Run build_stage_season.py first.")
-    if not os.path.exists(ctg_path):
-        raise FileNotFoundError(f"Missing CTG file: {ctg_path}. Run ctg_league_avgs.py first.")
+    if not os.path.exists(avg_path):
+        raise FileNotFoundError(f"Missing league averages file: {avg_path}. Run scripts/ingest/nba_pbp_league_averages.py first.")
 
     df = pd.read_parquet(staging_path)
-    cfg = build_config(ctg_path)
+    cfg = build_config(avg_path)
     df = bs.compute_scoring_share_of_tov(df)
-    hc = cfg["CTG_HC_PPP"]
+    hc = cfg["LG_HC_PPP"]
 
     # Approximate team games for per-team-game figures: 30 teams x max player GP.
     team_games = 30 * float(df["nba_trad__GP"].max())
@@ -98,7 +98,7 @@ def audit_season(season: str) -> tuple[list[dict], dict]:
         "TR_AVG_PPP": tr_agg["TR_AVG_PPP"],
         "tr_pts_per_scoring_play": float(pt2["pts"].sum()) / tr_plays,
         "hc": hc,
-        "ctg_putback_ppp": cfg["CTG_PUTBACK_PPP"],
+        "lg_putback_ppp": cfg["LG_PUTBACK_PPP"],
         "TR_AVG_PLAYS": tr_agg["TR_AVG_PLAYS"],
         "tr_scoring_plays": tr_plays,
         "team_games": team_games,
@@ -149,8 +149,8 @@ def main() -> int:
     L("**Seasons:** 2013-14 to 2025-26, regular season (2025-26 in progress; excluded from pooled figures)")
     L("")
     L("Play-type average = `tab_avg_scoring_ppp` = league points / league scoring plays for that play type, "
-      "exactly as `phase1b_playtype` computes it. Half court = `CTG_HC_PPP` for that season. "
-      "Today's baseline is `max(CTG_HC_PPP, play-type average)`, except Putbacks, which use `CTG_HC_PPP`.")
+      "exactly as `phase1b_playtype` computes it. Half court = `LG_HC_PPP` for that season. "
+      "Today's baseline is `max(LG_HC_PPP, play-type average)`, except Putbacks, which use `LG_HC_PPP`.")
     L("")
     L("**Floor effect** = (today's baseline − play-type average) × scoring plays, in points per team per game. "
       "It is how many points of PAB today's baseline takes away compared with judging the play type against its own average. "
@@ -174,7 +174,7 @@ def main() -> int:
     L(f"| Transition (TR_AVG_PPP, pts/poss) | transition | {fmt(tr_avg)} | {fmt(tr_hc)} | {tr_avg - tr_hc:+.3f} | n/a (step rule) | n/a | "
       f"{t.set_index('season').loc['2024-25', 'share']:.1%} |")
     L("")
-    L("Putbacks: the 'seasons floor binds' column is not meaningful, because Putbacks use `CTG_HC_PPP` directly. "
+    L("Putbacks: the 'seasons floor binds' column is not meaningful, because Putbacks use `LG_HC_PPP` directly. "
       "Their floor effect is negative: today's baseline is *more lenient* than the putback average.")
     L("")
 
@@ -216,13 +216,13 @@ def main() -> int:
 
     L("## Transition and putback reference values by season")
     L("")
-    L("| Season | Half court | TR_AVG_PPP (pts/poss) | Transition pts / scoring play | TR_AVG_PLAYS (per 100) | Putback avg (NBA.com) | CTG putback PPP |")
+    L("| Season | Half court | TR_AVG_PPP (pts/poss) | Transition pts / scoring play | TR_AVG_PLAYS (per 100) | Putback avg (NBA.com) | League putback PPP |")
     L("|---|---|---|---|---|---|---|")
     for season in SEASONS:
         tr = t.set_index("season").loc[season]
         pb = a[(a["season"] == season) & (a["slug"] == "offrebound")].iloc[0]
         L(f"| {season} | {fmt(tr['hc'])} | {fmt(tr['TR_AVG_PPP'])} | {fmt(tr['tr_pts_per_scoring_play'])} | "
-          f"{tr['TR_AVG_PLAYS']:.2f} | {fmt(pb['tab_avg'])} | {fmt(tr['ctg_putback_ppp'])} |")
+          f"{tr['TR_AVG_PLAYS']:.2f} | {fmt(pb['tab_avg'])} | {fmt(tr['lg_putback_ppp'])} |")
     L("")
 
     os.makedirs(os.path.dirname(RESULTS_DOC), exist_ok=True)
