@@ -106,9 +106,25 @@ try {
     & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
 
+    # Positions barely change within a season, so if the download fails, staging uses the last good
+    # one (the script saves its file only after every check passes). Fatal only if there is none
+    # for this season or it is more than a week old.
     Write-Log "Running Basketball-Reference positions ingest..."
     & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $Type
-    if ($LASTEXITCODE -ne 0) { throw "Basketball-Reference positions ingest failed (exit code $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) {
+      $code = $LASTEXITCODE
+      $slug = if ($Type -eq "Playoffs") { "playoffs" } else { "regular" }
+      $saved = Join-Path $RepoRoot "assets\data\raw\$Season\$slug\bbref_positions.parquet"
+      if (!(Test-Path $saved)) {
+        throw "Basketball-Reference positions ingest failed (exit code $code) and there is no earlier download for $Season $Type."
+      }
+      $savedAt = (Get-Item $saved).LastWriteTime
+      $days = [math]::Round(((Get-Date) - $savedAt).TotalDays, 1)
+      if ($days -gt 7) {
+        throw "Basketball-Reference positions ingest failed (exit code $code) and the last good download is $days days old ($($savedAt.ToString('yyyy-MM-dd HH:mm')))."
+      }
+      Write-Log "WARN: Basketball-Reference positions ingest failed (exit code $code); using the download from $($savedAt.ToString('yyyy-MM-dd HH:mm'))."
+    }
 
     # Play-by-play (new games only): shots with distance and description, technical free throws and each
     # game's home team, for the play-type fill, shot zones and passers' shares within one dribble.
