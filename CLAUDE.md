@@ -8,7 +8,7 @@ BUCKETS is a custom NBA stats website at creatingbuckets.com, hosted on Cloudfla
 - **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub
 - **Hosting**: Cloudflare Pages (project buckets-website) builds the site on every push to main: scripts/site/build_publish.py copies the site's files into _site/, which Cloudflare publishes at creatingbuckets.com (and www.creatingbuckets.com). The old GitHub Pages address (buckets-nba-stats.github.io/BUCKETS-website) still serves the repo, but every page sends its visitors on to the same page at creatingbuckets.com (the first line of partials/head.html)
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
-- **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` at 1 PM Central, after NBA.com posts the night's tracking data around 10 AM (registered by `scripts/local/create_scheduled_task.ps1`). Games whose tracking data isn't posted yet are left out of every source until it is (scripts/ingest/nba_tracking_posted.py)
+- **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` at 8, 9, 10, 11 and 12 each morning, Central (registered by `scripts/local/create_scheduled_task.ps1`). NBA.com posts the night's tracking data some time between about 7:30 and 10:30: each try refreshes once every game of the newest night has it, the noon try refreshes anyway, and later tries stop once the day's refresh is done (logs/last_refresh_date.txt; `update.ps1 -Force` runs it now). Games whose tracking data isn't posted yet are left out of every source until it is (scripts/ingest/nba_tracking_posted.py)
 - **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
@@ -86,7 +86,7 @@ Staging parquet: 350 columns covering all raw source data.
 ## Important Scripts
 | Script | Purpose |
 |--------|---------|
-| scripts/ingest/nba_tracking_posted.py | Runs first each night: the games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot / pull-up shots) for yet, which come about half a day after the box score. The season totals, games with each team, play-by-play, shot quality and playoff opponents leave them out until they're posted (at most 7 days) |
+| scripts/ingest/nba_tracking_posted.py | Runs first each try: the games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot / pull-up shots) for yet, which come about half a day after the box score. The season totals, games with each team, play-by-play, shot quality and playoff opponents leave them out until they're posted (at most 7 days) |
 | scripts/ingest/run_ingest.py | NBA.com traditional + passing totals. Where NBA.com's player game logs disagree with its league game log for a game, corrects those players' season totals from the game's box score, each run (nothing saved). Takes out the games nba_tracking_posted.py leaves out |
 | scripts/ingest/nba_playtypes.py | NBA.com play types (11 categories) |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
@@ -117,7 +117,7 @@ Staging parquet: 350 columns covering all raw source data.
 | scripts/site/build_share_images.py | Draws the link preview pictures (images/share/): one for the site and one per article in insights.html, with Edge or Chrome. Run it for a new article, then build_nav.py |
 | scripts/site/stamp_assets.py | Tags every page's links to assets/css and assets/js with each file's version (?v=), so browsers fetch new styles and scripts with a new page |
 | scripts/tools/player_explainer.py | Offline one-page rPC report for one player-season |
-| scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler): the regular season, then the playoffs while they're on |
+| scripts/local/update.ps1 | Daily pipeline orchestrator (Task Scheduler, five tries each morning): the regular season, then the playoffs while they're on |
 | scripts/local/playoffs_active.py | Whether the daily job builds the playoffs |
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
 | tests/test_end_to_end.py | Test suite: nightly gate (default) or `--method` before a calculation change; writes logs/test_report.txt and logs/test_failures.txt |

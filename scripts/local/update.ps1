@@ -1,6 +1,10 @@
 # scripts/local/update.ps1
-# Runs at 1 PM Central (scripts/local/create_scheduled_task.ps1), after NBA.com posts the night's
-# tracking data (about 10 AM).
+# Task Scheduler starts it at 8, 9, 10, 11 and 12 each morning, Central (scripts/local/create_scheduled_task.ps1).
+# NBA.com posts the night's tracking data (passing, touches, catch-and-shoot) some time between about
+# 7:30 and 10:30. Each try first checks whether every game of the newest night has it; if not, it stops
+# and leaves the refresh to the next try. The noon try ($LastTryHour) runs anyway, as does a run before
+# 8, and the games still missing are left out until they're posted. Once a day's refresh is done, the later tries stop
+# straight away (logs\last_refresh_date.txt). -Force runs the refresh now, whatever the time.
 # Runs: pull -> tracking check -> ingest -> stage -> validate -> calculate (the regular season, then the playoffs while
 # they're on) -> master -> test -> commit+push (if changed)
 # Uses config from: config\buckets.json
@@ -10,6 +14,8 @@
 # BOM-less UTF-8 as Windows-1252; a single em-dash turns into a stray quote and the script
 # fails to parse (exit 1, nothing logged). tests/test_end_to_end.py (part A) enforces this.
 
+param([switch]$Force)
+
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Get-Location).Path
@@ -18,6 +24,12 @@ $LockDir = Join-Path $RepoRoot "scripts\local\.lock"
 $LockFile = Join-Path $LockDir "update.lock"
 $LogDir  = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "update.log"
+$DoneFile = Join-Path $LogDir "last_refresh_date.txt"
+# The tries run from $FirstTryHour to $LastTryHour. The last one, and a run at any other hour (one
+# started by hand, or the task before it has these triggers), refreshes even if some of the newest
+# night's games aren't posted yet
+$FirstTryHour = 8
+$LastTryHour = 12
 
 # Every file the run writes and commits. A failed run discards its changes to these, so the next run
 # starts from a clean tree.
@@ -49,6 +61,23 @@ function Send-Ntfy($body) {
   }
 }
 
+# Discard this run's uncommitted outputs (staged or not, new files too) so the next run can start
+function Remove-RunOutputs {
+  try {
+    git reset -q -- $OutputPaths
+    git checkout -q -- $OutputPaths
+    git clean -fdq -- $OutputPaths
+    $left = git status --porcelain
+    if ($left) { Write-Log "WARN: working tree still not clean after discarding outputs:"; $left | ForEach-Object { Write-Log "  $_" } }
+  } catch {
+    Write-Log "WARN: could not discard outputs: $($_.Exception.Message)"
+  }
+}
+
+function Set-RefreshDone {
+  (Get-Date -Format "yyyy-MM-dd") | Set-Content -Path $DoneFile -Encoding ascii
+}
+
 New-Item -ItemType Directory -Force -Path $LockDir | Out-Null
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
@@ -73,6 +102,14 @@ try {
   if (-not $Season) { throw "config current_season is blank" }
   if (-not $SeasonType) { throw "config default_season_type is blank" }
 
+  $Today = Get-Date -Format "yyyy-MM-dd"
+  if (-not $Force -and (Test-Path $DoneFile) -and ((Get-Content $DoneFile -Raw).Trim() -eq $Today)) {
+    Write-Log "Today's refresh is done already; nothing to do."
+    exit 0
+  }
+  $Hour = (Get-Date).Hour
+  $LastTry = $Force -or ($Hour -ge $LastTryHour) -or ($Hour -lt $FirstTryHour)
+
   Write-Log "=== Starting update ==="
   Write-Log "RepoRoot: $RepoRoot"
   Write-Log "Season: $Season | SeasonType: $SeasonType"
@@ -93,15 +130,45 @@ try {
   git checkout main | Out-Null
   git pull | Out-Null
 
+  # The season types to build: the regular season, then the playoffs while they're being played
+  # (scripts/local/playoffs_active.py). They reuse the regular season's per-player rates, so they run
+  # after it. If NBA.com doesn't answer the check, skip them today.
+  $BuildTypes = @($SeasonType)
+  if ($SeasonType -ne "Playoffs") {
+    & $VenvPython scripts/local/playoffs_active.py --season $Season
+    $active = $LASTEXITCODE
+    if ($active -eq 0) {
+      $BuildTypes += "Playoffs"
+    } elseif ($active -eq 2) {
+      Write-Log "WARN: couldn't tell whether the playoffs are on; skipped them today."
+    }
+  }
+
+  # Games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot) for yet: every ingest
+  # leaves them out until it has, so a player's numbers don't move the next day. Before the last try,
+  # wait for the next try while any game of the newest night isn't posted (exit code 3).
+  $NotYet = $false
+  foreach ($Type in $BuildTypes) {
+    Write-Log "Checking which $Type games have tracking data posted..."
+    & $VenvPython scripts/ingest/nba_tracking_posted.py --season $Season --season-type $Type --need-newest-night
+    $code = $LASTEXITCODE
+    if ($code -eq 3) {
+      if (-not $LastTry) { $NotYet = $true }
+    } elseif ($code -ne 0) {
+      if ($LastTry) { throw "Tracking data check failed (exit code $code)." }
+      Write-Log "WARN: tracking data check failed (exit code $code)."
+      $NotYet = $true
+    }
+  }
+  if ($NotYet) {
+    Write-Log "The newest night's tracking data isn't all posted yet; leaving the refresh to the next try."
+    Remove-RunOutputs
+    exit 0
+  }
+
   # ---- One season type: ingest / stage / validate / calculate (stop immediately if any fails) ----
   function Invoke-SeasonType($Type) {
     Write-Log "--- $Season $Type ---"
-    # Games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot) for yet: every
-    # ingest below leaves them out until it has, so a player's numbers don't move the next day
-    Write-Log "Checking which games have tracking data posted..."
-    & $VenvPython scripts/ingest/nba_tracking_posted.py --season $Season --season-type $Type
-    if ($LASTEXITCODE -ne 0) { throw "Tracking data check failed (exit code $LASTEXITCODE)." }
-
     Write-Log "Running ingest..."
     & $VenvPython scripts/ingest/run_ingest.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Ingest failed (exit code $LASTEXITCODE)." }
@@ -193,21 +260,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
   }
 
-  Invoke-SeasonType $SeasonType
-
-  # The playoffs, while they're being played (scripts/local/playoffs_active.py). They reuse the regular
-  # season's per-player rates, so they run after it. If NBA.com doesn't answer the check, skip them today.
-  $PlayoffsBuilt = $false
-  if ($SeasonType -ne "Playoffs") {
-    & $VenvPython scripts/local/playoffs_active.py --season $Season
-    $active = $LASTEXITCODE
-    if ($active -eq 0) {
-      Invoke-SeasonType "Playoffs"
-      $PlayoffsBuilt = $true
-    } elseif ($active -eq 2) {
-      Write-Log "WARN: couldn't tell whether the playoffs are on; skipped them today."
-    }
-  }
+  foreach ($Type in $BuildTypes) { Invoke-SeasonType $Type }
+  $PlayoffsBuilt = $BuildTypes -contains "Playoffs"
 
   # Master is built BEFORE the test gate so the suite validates the master that will be committed
   # (otherwise the first run after adding a season fails 6b/6c against yesterday's master).
@@ -247,6 +301,7 @@ try {
   $diff = git diff --cached --name-only
   if (-not $diff) {
     Write-Log "No changes detected. Done."
+    Set-RefreshDone
     exit 0
   }
 
@@ -263,6 +318,7 @@ try {
   git push | Out-Null
 
   Write-Log "Push complete. Done."
+  Set-RefreshDone
 
   $masterCsv = Join-Path $RepoRoot "assets\data\league-table-combined.csv"
   $rowCount = (Get-Content $masterCsv).Count - 1
@@ -272,17 +328,8 @@ try {
 catch {
   Write-Log "ERROR: $($_.Exception.Message)"
   if ($RunStarted) {
-    # Discard this run's uncommitted outputs (staged or not, new files too) so the next run can start
     Write-Log "Discarding this run's uncommitted outputs..."
-    try {
-      git reset -q -- $OutputPaths
-      git checkout -q -- $OutputPaths
-      git clean -fdq -- $OutputPaths
-      $left = git status --porcelain
-      if ($left) { Write-Log "WARN: working tree still not clean after discarding outputs:"; $left | ForEach-Object { Write-Log "  $_" } }
-    } catch {
-      Write-Log "WARN: could not discard outputs: $($_.Exception.Message)"
-    }
+    Remove-RunOutputs
   }
   Send-Ntfy "BUCKETS Pipeline FAILED: $($_.Exception.Message)"
   exit 1

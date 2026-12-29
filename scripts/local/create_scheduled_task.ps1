@@ -7,8 +7,12 @@
 #
 # Requirements:
 #   - Must be run as Administrator
-#   - Machine timezone should be set to Central Time for the 1:00 PM trigger to be correct
-#     (NBA.com posts the night's tracking data around 10 AM Central; see scripts/ingest/nba_tracking_posted.py)
+#   - Machine timezone should be set to Central Time for the triggers to be correct
+#
+# The task fires at 8, 9, 10, 11 and 12 each morning. NBA.com posts the night's tracking data some time
+# between about 7:30 and 10:30 Central; each try refreshes only once the newest night is all posted,
+# the noon try refreshes anyway, and a try after the day's refresh stops at once (update.ps1).
+# Running this again replaces the task's triggers.
 #
 # Log output: C:\BUCKETS\prod\logs\update.log  (written by update.ps1 itself)
 
@@ -17,7 +21,7 @@ $ErrorActionPreference = "Stop"
 $TaskName   = "BUCKETS Daily Refresh (2025-26)"
 $ScriptPath = "C:\BUCKETS\prod\scripts\local\update.ps1"
 $WorkingDir = "C:\BUCKETS\prod"
-$RunAt      = "13:00"
+$RunTimes   = @("08:00", "09:00", "10:00", "11:00", "12:00")
 
 # ---- Check for admin rights ----
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -44,8 +48,8 @@ try {
         -Argument   "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$ScriptPath`"" `
         -WorkingDirectory $WorkingDir
 
-    # ---- Trigger: daily at 1:00 PM (machine local time) ----
-    $Trigger = New-ScheduledTaskTrigger -Daily -At $RunAt
+    # ---- Triggers: daily at each of $RunTimes (machine local time) ----
+    $Trigger = @($RunTimes | ForEach-Object { New-ScheduledTaskTrigger -Daily -At $_ })
 
     # ---- Settings ----
     $Settings = New-ScheduledTaskSettingsSet `
@@ -70,7 +74,7 @@ try {
     Write-Host ""
     Write-Host "Task registered successfully."
     Write-Host "  Name      : $TaskName"
-    Write-Host "  Runs at   : $RunAt daily (machine local time)"
+    Write-Host "  Runs at   : $($RunTimes -join ', ') daily (machine local time)"
     Write-Host "  Script    : $ScriptPath"
     Write-Host "  Work dir  : $WorkingDir"
     Write-Host "  Log file  : $WorkingDir\logs\update.log"
