@@ -37,13 +37,20 @@
 	font-style: italic;
 }
 
-/* The Volume view has 16 stat columns: below the width stat-tables.js sets (--min-width) its numbers and
-   headings run into each other, so on a narrower screen the table scrolls sideways instead (a phone shows
-   one group at a time) */
+/* The Volume view (16 stat columns) and the views with shooting columns: below the width stat-tables.js
+   sets (--min-width) their numbers and headings run into each other, so on a narrower screen the table
+   scrolls sideways instead (a phone shows one group at a time) */
 @media (min-width: 768px) {
-	#playerTable[data-view="volume"] {
+	#playerTable.wide-table {
 		min-width: var(--min-width, 0px);
 	}
+}
+
+/* Under a table with shooting columns: what seasons before 2013-14 don't have */
+.shooting-note {
+	color: #4a5560;
+	font-size: 0.85em;
+	margin: 0.5em 0 0;
 }
 
 /* Thin gray line after each column group */
@@ -599,7 +606,7 @@ table.similar-table tr.sim-more a {
 		margin: -8px 0 12px;
 		overflow-x: auto;
 	}
-	.group-switch button {
+	.group-switch button {          /* a view's buttons fit a 360px-wide phone (stat-tables.js, button) */
 		background: transparent;
 		border-radius: 999px;
 		box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
@@ -610,7 +617,7 @@ table.similar-table tr.sim-more a {
 		height: 2.5em;
 		letter-spacing: 0.02em;
 		line-height: 2.5em;
-		padding: 0 1.1em;
+		padding: 0 0.85em;
 		text-transform: none;
 	}
 	.group-switch button[aria-pressed="true"] {

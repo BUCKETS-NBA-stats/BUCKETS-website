@@ -17,7 +17,8 @@ Spans:
                may fall between them, so a stretch covers N or N + 1 years: in the regular season a
                season that doesn't count, in the playoffs a year he played 2 playoff games or fewer
                (or none). A playoff run of 3+ games that doesn't count ends a stretch.
-A player with fewer than N seasons that count (or no such stretch) has no row for that span.
+A player with fewer than N seasons that count (or no such stretch) has no row for that span. A span's
+seasons are always picked by Total rPC/g, whichever view the page shows.
 
 How a span's seasons are summed up, in both season types: his totals over those seasons, so each
 season counts by how much he played in it.
@@ -31,6 +32,26 @@ rPE are close to, not exactly, what we'd get from his pooled shots and passes: t
 divide by the larger of his shots and his share of shots (docs/calculation_spec.md, "What drives
 rPC"), and only his own shots are published. A season with no rPE (too few passes) is left out of it.
 
+The page's other views (On-ball, Space, Crash, Connect, Transition, Scoring, Playmaking, Volume) for the
+spans in VIEW_SPANS (VIEW_STATS; blank for the other spans), summed up the same way within each context:
+    rORTG, rTOV, playmaking %  weighted by the context's plays
+    rTS                        by the context's shots: Space and Crash, plays less turnovers; On-ball and
+                               Transition, plays less playmaking plays (their turnovers aren't split
+                               between scoring and passing)
+    rPE                        by the context's passes: Connect, plays less turnovers (bad passes); On-ball
+                               and Transition, playmaking plays
+    Plays/g                    by games
+and the shooting columns at the end of the On-ball, Space, Crash, Transition and Scoring views (SHOOT_SUMS,
+SHOOT_PCTS; the page shows FGA and FTA per game from the span's Games):
+    FGA, FTA, Games            his totals over the span
+    FG%, FT%, catch-and-shoot  weighted by the attempts they're out of (FG% from a distance by its FGA,
+                               catch-and-shoot % by the FGA from its distance, FT% by FTA). A season that
+                               leaves one blank (too few shots) is left out of it
+    from 2013-14 (TRACKED)     distances by context, 3P% by context and catch-and-shoot %: from the span's
+                               seasons from 2013-14 on (blank if none). Their FGA is his FGA per game over
+                               those seasons times the span's games, so the page's per game is his rate in
+                               those seasons
+
 Columns (one row per season type, span and player):
     Season type         RS or Playoffs
     Span                top-1 .. top-7, stretch-3 .. stretch-7
@@ -38,7 +59,7 @@ Columns (one row per season type, span and player):
     Seasons             the span's seasons, separated by spaces: best first (top-N) or in order (stretch-N)
     Estimated shares    each of those seasons' "Estimated play-type share", in the same order (for the
                         mark on partly estimated seasons)
-    then the stats, named as in the combined CSV (STATS)
+    then the stats, named as in the combined CSV (STATS, then VIEW_STATS)
 Rows are sorted by season type, span and player. Numbers are rounded the way the page shows them
 (build_site_csv.py).
 """
@@ -79,16 +100,78 @@ STATS = {
 SPANS = [f"top-{n}" for n in TOP_N] + [f"stretch-{n}" for n in STRETCH_N]
 PLAYS = ["Total Plays/g", "Scoring Plays/g", "Scoring Turnovers/g", "Playmaking Plays/g", "Playmaking Turnovers/g"]
 
+# The page's other views (VIEWS in assets/js/stat-tables.js), for these spans only
+VIEW_SPANS = ("top-1", *(f"stretch-{n}" for n in STRETCH_N))
+CONTEXTS = ("On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect", "Transition", "Scoring", "Playmaking")
+
+
+def _context(ctx: str, ts: bool, pe: bool) -> dict:
+    """A context's value (rPC/g, creation usage, rORTG) and drivers (rPlays/g, rTS, rPE, rTOV)."""
+    out = {f"{ctx} rPC/g": "games", f"{ctx} creation usage": "possessions", f"{ctx} rORTG": f"{ctx} plays",
+           f"{ctx} rPlays/g": "games", f"{ctx} rTOV": f"{ctx} plays"}
+    if ts:
+        out[f"{ctx} rTS"] = f"{ctx} shots"
+    if pe:
+        out[f"{ctx} rPE"] = f"{ctx} passes"
+    return out
+
+
+VIEW_STATS = {
+    **_context("On-ball", True, True),
+    "On-ball Scoring rPC/g": "games", "On-ball Playmaking rPC/g": "games", "On-ball playmaking ratio": "On-ball plays",
+    **_context("Off-ball: Space", True, False),
+    **_context("Off-ball: Crash", True, False),
+    **_context("Off-ball: Connect", False, True),
+    **_context("Transition", True, True),
+    "Transition Scoring rPC/g": "games", "Transition Playmaking rPC/g": "games",
+    "Transition playmaking ratio": "Transition plays",
+    **_context("Scoring", False, False),
+    **_context("Playmaking", False, False),
+    **{f"{c} Plays/g": "games" for c in ("Total", *CONTEXTS)},
+}
+VIEW_STATS = {k: v for k, v in VIEW_STATS.items() if k not in STATS}
+WEIGHTS = {**STATS, **VIEW_STATS}
+# Shooting columns (assets/js/stat-tables.js, shootingBlock): totals, and percentages with the attempts
+# they're out of. Distance FG% is eFG% for the two-point distances (the master's), 3P% the shot chart's
+SHOOT_CONTEXTS = ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition")
+DISTANCES = ("0-3 ft", "3-10 ft", "10-16 ft", "16 ft-3PT")
+SHOOT_SUMS = ["Games"] + [f"{c} {k}" for c in SHOOT_CONTEXTS
+                          for k in ("FGA", "FTA", *(f"{d} FGA" for d in (*DISTANCES, "3PT")))]
+SHOOT_PCTS = {"Total FT%": "Total FTA"}
+for _c in SHOOT_CONTEXTS:
+    SHOOT_PCTS[f"{_c} FG%"] = f"{_c} FGA"
+    for _d in DISTANCES:
+        SHOOT_PCTS[f"{_c} {_d} eFG%"] = f"{_c} {_d} FGA"
+    SHOOT_PCTS[f"{_c} 3PT FG%"] = f"{_c} 3PT FGA"
+    SHOOT_PCTS[f"{_c} 16 ft-3PT catch-and-shoot %"] = f"{_c} 16 ft-3PT FGA"
+    SHOOT_PCTS[f"{_c} 3PT catch-and-shoot %"] = f"{_c} 3PT FGA"
+TRACKED_FROM = 2014                     # 2013-14 (end year): camera tracking
+TRACKED = {k for k in [*SHOOT_SUMS, *SHOOT_PCTS] if "catch-and-shoot" in k or (
+    not k.startswith("Total") and any(f" {d} " in k for d in (*DISTANCES, "3PT")))}
+SHOOT_CHART = [c for c in dict.fromkeys([*SHOOT_SUMS, *SHOOT_PCTS]) if c != "Games" and not c.endswith(" eFG%")]
+
+VIEW_INPUTS = [f"{c} Turnovers/g" for c in ("Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect")] + [
+    "On-ball Playmaking Plays/g", "Transition Playmaking Plays/g"]
+
 
 def add_weights(seasons: pd.DataFrame) -> pd.DataFrame:
     """Season totals the stats are weighted by."""
     g = seasons["Games"]
+    col = lambda c: seasons[c].fillna(0)  # noqa: E731
+    ctx = {f"{c} plays": col(f"{c} Plays/g") * g for c in CONTEXTS}
+    for c in ("Off-ball: Space", "Off-ball: Crash"):
+        ctx[f"{c} shots"] = (col(f"{c} Plays/g") - col(f"{c} Turnovers/g")) * g
+    ctx["Off-ball: Connect passes"] = (col("Off-ball: Connect Plays/g") - col("Off-ball: Connect Turnovers/g")) * g
+    for c in ("On-ball", "Transition"):
+        ctx[f"{c} shots"] = (col(f"{c} Plays/g") - col(f"{c} Playmaking Plays/g")) * g
+        ctx[f"{c} passes"] = col(f"{c} Playmaking Plays/g") * g
     return seasons.assign(
         games=g,
         possessions=seasons["Possessions"],
         plays=seasons["Total Plays/g"] * g,
         shots=(seasons["Scoring Plays/g"] - seasons["Scoring Turnovers/g"]) * g,
-        passes=(seasons["Playmaking Plays/g"] - seasons["Playmaking Turnovers/g"]) * g)
+        passes=(seasons["Playmaking Plays/g"] - seasons["Playmaking Turnovers/g"]) * g,
+        **ctx)
 
 
 def span_value(seasons: pd.DataFrame, stat: str = VALUE) -> float | None:
@@ -96,10 +179,30 @@ def span_value(seasons: pd.DataFrame, stat: str = VALUE) -> float | None:
     out; None if every season is blank."""
     v = seasons[stat].to_numpy(float)
     has = ~np.isnan(v)
-    weight = seasons[STATS[stat]].to_numpy(float)[has]
+    weight = seasons[WEIGHTS[stat]].to_numpy(float)[has]
     if not weight.sum() > 0:
         return None
     return float((v[has] * weight).sum() / weight.sum())
+
+
+def span_shooting(seasons: pd.DataFrame) -> dict:
+    """The shooting columns over the span (SHOOT_SUMS totals, SHOOT_PCTS weighted by their attempts; TRACKED
+    ones from its seasons from 2013-14 on, their totals scaled to the span's games)."""
+    later = (seasons["yr"] >= TRACKED_FROM).to_numpy()
+    games = seasons["Games"].to_numpy(float)
+    out = {}
+    for k in SHOOT_SUMS:
+        v = seasons[k].to_numpy(float)
+        if k in TRACKED:
+            v, scale = v[later], games.sum() / games[later].sum() if later.any() else np.nan
+        else:
+            scale = 1.0
+        out[k] = None if not len(v) or np.isnan(v).any() or np.isnan(scale) else float(v.sum() * scale)
+    for k, by in SHOOT_PCTS.items():
+        v, w = seasons[k].to_numpy(float), seasons[by].to_numpy(float)
+        has = ~np.isnan(v) & ~np.isnan(w) & (later if k in TRACKED else True)
+        out[k] = float((v[has] * w[has]).sum() / w[has].sum()) if w[has].sum() > 0 else None
+    return out
 
 
 def best_spans(seasons: pd.DataFrame, kind: str, games_by_yr: dict) -> dict:
@@ -127,6 +230,7 @@ def best_spans(seasons: pd.DataFrame, kind: str, games_by_yr: dict) -> dict:
 
 
 def peaks(master: pd.DataFrame) -> pd.DataFrame:
+    """master: the combined CSV's columns read here, with the shot chart's SHOOT_CHART columns."""
     rows = []
     for kind in ("RS", "Playoffs"):
         every = master[(master["Season type"] == kind) & master["Player"].notna()].copy()
@@ -136,15 +240,21 @@ def peaks(master: pd.DataFrame) -> pd.DataFrame:
         m = add_weights(every[every[VALUE].notna()
                               & (round_like_page(every["Possessions"], 0) >= MIN_POSS[kind])])
         m[EST] = round_like_page(m[EST].astype(float), digits(EST)).fillna(0)
-        m = m[["Player", "Year", "yr", EST, *STATS, *dict.fromkeys(STATS.values())]].copy()
+        m = m[list(dict.fromkeys(["Player", "Year", "yr", EST, *WEIGHTS, *WEIGHTS.values(), *SHOOT_SUMS,
+                                  *SHOOT_PCTS]))].copy()
         for player, g in m.groupby("Player"):
             for span, w in best_spans(g.sort_values("yr", kind="mergesort"), kind, games[player]).items():
+                views = VIEW_STATS if span in VIEW_SPANS else {}
                 rows.append({"Season type": kind, "Span": span, "Player": player,
                              "Seasons": " ".join(w["Year"]),
                              "Estimated shares": " ".join(f"{v:g}" for v in w[EST]),
-                             **{stat: span_value(w, stat) for stat in STATS}})
-    out = pd.DataFrame(rows)
-    for stat in STATS:
+                             **{stat: span_value(w, stat) for stat in STATS},
+                             **{stat: span_value(w, stat) for stat in views},
+                             **(span_shooting(w) if views else {})})
+    shooting = list(dict.fromkeys([*SHOOT_SUMS, *SHOOT_PCTS]))
+    out = pd.DataFrame(rows).reindex(columns=["Season type", "Span", "Player", "Seasons", "Estimated shares", *WEIGHTS,
+                                              *shooting])
+    for stat in [*WEIGHTS, *shooting]:
         out[stat] = round_like_page(out[stat].astype(float), digits(stat))
     order = {s: i for i, s in enumerate(SPANS)}
     return out.sort_values(["Season type", "Span", "Player"], kind="mergesort", ignore_index=True,
@@ -154,17 +264,31 @@ def peaks(master: pd.DataFrame) -> pd.DataFrame:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--input", default="assets/data/league-table-combined.csv", help="Full-precision combined CSV")
+    p.add_argument("--shot-chart", default="assets/data/shot-chart-combined.csv", help="Full-precision combined shot chart")
     p.add_argument("--output", default="assets/data/all-time-peaks.csv", help="Peaks CSV for the website")
     args = p.parse_args()
     src = args.input if os.path.isabs(args.input) else os.path.join(REPO_ROOT, args.input)
     dst = args.output if os.path.isabs(args.output) else os.path.join(REPO_ROOT, args.output)
-    if not os.path.exists(src):
-        print(f"[ERROR] Missing input: {src}")
-        return 1
+    chart = args.shot_chart if os.path.isabs(args.shot_chart) else os.path.join(REPO_ROOT, args.shot_chart)
+    for f in (src, chart):
+        if not os.path.exists(f):
+            print(f"[ERROR] Missing input: {f}")
+            return 1
     master = pd.read_csv(src, keep_default_na=False, na_values=[""], low_memory=False,
                          dtype={"Player": str, "Year": str, "Season type": str, "Tm": str},
-                         usecols=["Player", "Year", "Season type", "Games", "Possessions", EST, *STATS, *PLAYS],
+                         usecols=list(dict.fromkeys(["Player", "Year", "Season type", "Games", "Possessions", EST,
+                                                     *WEIGHTS, *PLAYS, *VIEW_INPUTS,
+                                                     *(f"{c} Plays/g" for c in CONTEXTS),
+                                                     *(k for k in SHOOT_PCTS if k.endswith(" eFG%"))])),
                          float_precision="round_trip")
+    keys = ["Player", "Year", "Season type"]
+    shots = pd.read_csv(chart, keep_default_na=False, na_values=[""], low_memory=False,
+                        dtype={"Player": str, "Year": str, "Season type": str},
+                        usecols=keys + SHOOT_CHART, float_precision="round_trip")
+    if len(shots) != len(master) or not (shots[keys].to_numpy() == master[keys].to_numpy()).all():
+        print("[ERROR] The shot chart's rows don't match the combined CSV's")
+        return 1
+    master = pd.concat([master, shots[SHOOT_CHART]], axis=1)
     out = peaks(master)
     tmp = dst + ".tmp"
     out.to_csv(tmp, index=False, na_rep="")

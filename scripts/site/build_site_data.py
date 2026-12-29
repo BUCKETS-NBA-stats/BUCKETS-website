@@ -9,13 +9,19 @@ is rounded to the digits the tables show (build_site_csv.py), so the pages only 
 Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoffs"):
     assets/data/league-table-site.csv     every season, one row per player-season (All-time leaders,
                                           which shows seasons from every year)
+    assets/data/site/league-table-shots.csv  league-table-site.csv's rows (same order) with the shot chart
+                                          file's SHOOTING_COLUMNS (All-time leaders' shooting columns,
+                                          loaded the first time a view with them is picked)
     assets/data/site/players/{file}.csv   one player's seasons with the type's snapshot minimum of
                                           possessions (the Player page's Career tab), for each player in
-                                          index.json. {file} is player_file(name): "LeBron James" ->
-                                          lebron-james (assets/js/stat-tables.js names it the same way).
+                                          index.json: the season file's columns, then the shot chart
+                                          file's SHOOTING_COLUMNS (the Career tab's shooting columns).
+                                          {file} is player_file(name): "LeBron James" -> lebron-james
+                                          (assets/js/stat-tables.js names it the same way).
                                           Files for players no longer in the index are removed
     assets/data/site/{season}.csv         one season of the same (League, Team, Player Snapshot)
-    assets/data/site/{season}-shots.csv   one season of the shot chart file (Player Snapshot)
+    assets/data/site/{season}-shots.csv   one season of the shot chart file (Player Snapshot; League and Team
+                                          for their shooting columns)
     assets/data/site/index.json           {"seasons": [...], "players": {player: [seasons]}}: the seasons,
                                           and each player's seasons with the type's snapshot minimum of
                                           possessions (the Player Snapshot's menus)
@@ -81,6 +87,15 @@ VOLUME_COLUMNS = [f"{c} creation usage" for c in ("On-ball", "Off-ball: Space", 
 SIMILAR_COLUMNS = ["Total creation usage"] + VOLUME_COLUMNS + [
     f"{c.removesuffix(' creation usage')} rPC/g" for c in ["Total creation usage"] + VOLUME_COLUMNS]
 SIMILAR_COUNT = 10          # players in each list
+
+# The shot chart columns the stat tables' shooting columns read (assets/js/stat-tables.js, shootingBlock)
+# that the season file doesn't have, for each context with shots: added to the player files, and with every
+# season's rows in league-table-shots.csv
+SHOOTING_CONTEXTS = ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition")
+SHOOTING_COLUMNS = ["Total FT%"] + [
+    f"{c} {stat}" for c in SHOOTING_CONTEXTS for stat in (
+        "FGA", "FG%", "FTA", "0-3 ft FGA", "3-10 ft FGA", "10-16 ft FGA", "16 ft-3PT FGA", "3PT FGA", "3PT FG%",
+        "16 ft-3PT catch-and-shoot %", "3PT catch-and-shoot %")]
 
 
 def read_full(path: str) -> pd.DataFrame:
@@ -260,6 +275,10 @@ def main() -> int:
     if len(master) != len(shots) or not (master[KEYS].to_numpy() == shots[KEYS].to_numpy()).all():
         print("[ERROR] The shot chart file's rows don't match the master's")
         return 1
+    missing = [c for c in SHOOTING_COLUMNS if c not in shots.columns]
+    if missing:
+        print(f"[ERROR] Shot chart columns missing for the shooting columns: {missing}")
+        return 1
 
     kinds = master["Season type"].str.strip()
     unknown = sorted(set(kinds) - set(SEASON_TYPES))
@@ -276,6 +295,7 @@ def main() -> int:
         if not len(m):
             continue
         write_csv(m, os.path.join(out_dir, f"league-table-site{sfx}.csv"))
+        write_csv(sh[KEYS + SHOOTING_COLUMNS], os.path.join(site_dir, f"league-table-shots{sfx}.csv"))
         seasons = sorted(m["Year"].str.strip().unique())
         for season in seasons:
             rows = (m["Year"].str.strip() == season).to_numpy()
@@ -286,7 +306,8 @@ def main() -> int:
         players = {name: sorted(g["Year"].str.strip().unique()) for name, g in snap.groupby("Player")}
         write_json({"seasons": seasons, "players": dict(sorted(players.items()))},
                    os.path.join(site_dir, f"index{sfx}.json"))
-        n_files = write_players(snap, os.path.join(site_dir, "players"), sfx)
+        n_files = write_players(pd.concat([snap, sh.loc[snap.index, SHOOTING_COLUMNS]], axis=1),
+                                os.path.join(site_dir, "players"), sfx)
 
         ranges = colour_ranges([m, sh, fga_rates(m, sh)], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},

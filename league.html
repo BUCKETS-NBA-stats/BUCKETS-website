@@ -15,7 +15,7 @@
 		<!-- Papa Parse CSV parser -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=b8ac83af" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5f787a06" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -134,7 +134,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=1290865d"></script>
+			<script src="assets/js/stat-tables.js?v=33c2d98a"></script>
 
 			<script>
 				$(function () {
@@ -146,6 +146,7 @@
 					var table = T.create({
 						el: '#playerTable',
 						rank: true,
+						shooting: true,
 						lead: [
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '225px',
@@ -162,7 +163,10 @@
 						}
 					});
 
+					// A view with shooting columns needs the season's shot chart file too: loaded the first time
+					function needShots() { return T.hasShooting($('#dataSelect').val()); }
 					function redraw() {
+						if (needShots() && !allRows.shotsAdded) { show(); return; }
 						table.draw($('#dataSelect').val(), $('#statUnitSelect').val());
 					}
 
@@ -173,7 +177,7 @@
 							if (want !== season || wantType !== type) return;
 							allRows = rows;
 							redraw();
-						}, { type: type });
+						}, { type: type, shotChart: needShots() });
 					}
 
 					// The type's seasons in the Season menu (the same season if it has one, else its latest)

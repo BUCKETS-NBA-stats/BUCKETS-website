@@ -4,7 +4,7 @@
 		<title>Peaks | BUCKETS</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=b8ac83af" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5f787a06" />
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
@@ -100,6 +100,17 @@
 							<div class="filters">
 								<div class="filter-row">
 									<input type="search" id="tableSearch" aria-label="Search" placeholder="Search">
+									<select id="dataSelect" aria-label="Data">
+										<option value="overall" selected>Overall</option>
+										<option value="onball">On-ball</option>
+										<option value="space">Space</option>
+										<option value="crash">Crash</option>
+										<option value="connect">Connect</option>
+										<option value="transition">Transition</option>
+										<option value="scoring">Scoring</option>
+										<option value="playmaking">Playmaking</option>
+										<option value="volume">Volume</option>
+									</select>
 								</div>
 								<div class="filter-row">
 									<select id="spanSelect" aria-label="Span">
@@ -146,7 +157,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=1290865d"></script>
+			<script src="assets/js/stat-tables.js?v=33c2d98a"></script>
 
 			<script>
 				$(function () {
@@ -154,6 +165,11 @@
 					var peaks = [];
 					var DEFAULT_SPAN = 'stretch-3';
 					var type = T.pageType(), span = DEFAULT_SPAN;
+					// The Data menu's other views are worked out for the best season and the stretches only
+					// (scripts/site/build_peaks.py, VIEW_SPANS); the N best seasons show Overall
+					var VIEW_SPANS = ['top-1', 'stretch-3', 'stretch-5', 'stretch-7'];
+					function hasViews() { return VIEW_SPANS.indexOf(span) >= 0; }
+					function view() { return hasViews() ? $('#dataSelect').val() : 'overall'; }
 
 					// The span's seasons by end year (2015-16: 16), each linked to its snapshot
 					function seasonLinks(r) {
@@ -164,7 +180,7 @@
 					}
 
 					var seasonsCol = {
-						label: 'Seasons', title: 'The seasons in the span, by end year',
+						label: 'Seasons', title: 'By end year',
 						data: function (r) { return r.Seasons; },
 						render: function (d, how, r) { return how === 'display' ? seasonLinks(r) : d; },
 						orderable: false,
@@ -175,6 +191,8 @@
 						el: '#playerTable',
 						rank: true,
 						pageLength: 100,
+						shooting: true,
+						spans: true,
 						lead: [
 							{ label: 'Rk', data: function () { return ''; }, orderable: false, width: '40px' },
 							{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '13em',
@@ -197,7 +215,8 @@
 							markEstimated();
 							var n = parseInt(span.split('-')[1], 10);
 							seasonsCol.width = Math.max(5, 0.1 + 1.47 * n).toFixed(1) + 'em';     // room for n seasons on one line
-							table.draw('overall', 'per game');
+							$('#dataSelect').toggle(hasViews());
+							table.draw(view(), 'per game');
 						}, type);
 					}
 
@@ -226,6 +245,7 @@
 						history.replaceState(null, '', q ? '?' + q : location.pathname);
 						show();
 					});
+					$('#dataSelect').on('change', function () { table.draw(view(), 'per game'); });
 					$('#tableSearch').on('input', function () { table.search(this.value); });
 				});
 			</script>

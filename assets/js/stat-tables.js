@@ -6,7 +6,8 @@
 // and the rows to show; draw() rebuilds the header and the table from those.
 //
 // Data (all written by scripts/site/build_site_data.py; numbers already rounded to what we show):
-//   BucketsTables.loadCSV(done, type)             every season (All-time leaders)
+//   BucketsTables.loadCSV(done, type, opts)       every season (All-time leaders); opts.shotChart adds the
+//                                                 shooting columns
 //   BucketsTables.loadPlayer(player, done, type, fail)  one player's seasons (Player page's Career tab);
 //                                                 fail runs if the file doesn't load
 //   BucketsTables.loadIndex(done, type)           the seasons, and each player's seasons (menus)
@@ -15,7 +16,11 @@
 //   BucketsTables.loadPeaks(done, type)           the All-time peaks file (both season types; scripts/site/build_peaks.py)
 // type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
 // that type's colour scales (colour-ranges.json) before calling done.
-//   var t = BucketsTables.create({ el, lead, rows, rank, sort })
+//   var t = BucketsTables.create({ el, lead, rows, rank, sort, shooting, spans })  shooting: the views of a
+//                                                 context with shots end with its shooting columns (SHOOTING);
+//                                                 the rows need the shot chart's columns. spans: rows are spans
+//                                                 of seasons (All-time peaks), for the note under the table
+//   BucketsTables.hasShooting(view)               whether a view has shooting columns (on such a page)
 //   t.draw(view, unit)                            view: a key of VIEWS ('overall', 'onball', 'space', 'crash', 'connect', 'transition', 'scoring', 'playmaking', 'volume')
 //   t.search(text)                                filter rows (League page search box)
 //   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
@@ -30,7 +35,6 @@
 	'use strict';
 
 	var SUFFIX = { 'per game': '/g', 'per 36 minutes': '/36', 'per 75 possessions': '/75' };
-	var UNIT_WORDS = { '/g': 'per game', '/36': 'per 36 minutes', '/75': 'per 75 possessions' };
 
 	// Colour scales come from colour-ranges.json: for each CSV column, its 2nd and 98th percentile
 	// over player-seasons with 1,000+ possessions in every season (300+ for the playoffs, which have
@@ -92,22 +96,22 @@
 		rpc:   'Relative points created: points added vs. baseline efficiency',
 		cusg:  'Creation Usage %: Percent of on-court plays where the player scores, playmakes, or commits a turnover',
 		rortg: 'Relative Offensive Rating: Points above baseline per 100 plays used',
-		score: 'Relative points created from scoring',
-		pass:  'Relative points created from playmaking',
-		onball:     'Includes ISO, PNR ball handler, Post-up, and passes out of those plays',
-		space:      'Spot-Up, Off-screen and Handoff plays, and pops (Roll/Pop shots from 16 ft out, or catch-and-shoot from 10-16 ft)',
-		crash:      'Basket cut and Putback plays, and rolls (Roll/Pop shots inside 10 ft, or on the move from 10-16 ft)',
-		connect:    'Connective passing: half-court passes other than out of his own ISO, PNR or Post-up',
-		transition: 'Scoring and playmaking plays in transition',
-		scoring:    'His own shots, free throws and turnovers other than bad passes',
-		playmaking: 'His passes that lead to a shot or a shooting foul within one dribble, and his bad passes',
-		onballPass: 'Passes out of his own ISO, PNR or Post-up',
-		drivers:    'What drives rPC: how many plays he ran, how efficiently he shot and passed, and how often he turned it over',
-		rplays:     "Plays minus the plays we expect: an average player's share on the ball, his position's off the ball and in transition",
-		rts:        'How efficiently he shot, relative to the context and what we would expect for his volume (true shooting % points)',
-		rpass:      'How efficiently he passed, relative to the context and what we would expect for his volume (true shooting % points)',
-		rtov:       "His turnover rate minus the context's: negative means fewer turnovers than expected",
-		plays:      'Plays where the player scores, playmakes, or commits a turnover'
+		score: 'rPC from scoring',
+		pass:  'rPC from playmaking',
+		onball:     'ISO, PNR ball handler, and post-up (passing + scoring)',
+		space:      'Spot-ups, off-screens, handoffs and pops',
+		crash:      'Cuts, putbacks and rolls',
+		connect:    'Connective passing: half-court passes other than out of ISO, PNR or Post-up',
+		transition: '',                      // no hover text
+		scoring:    'Shots, free throws and turnovers other than bad passes',
+		playmaking: 'Passes that lead to a shot or shooting foul, and bad passes',
+		onballPass: 'Passes out of ISO, PNR and post-ups',
+		drivers:    'What drives rPC',
+		rplays:     'Plays above expected for position',
+		rts:        'Relative true shooting: true shooting % above what is expected for the context and volume',
+		rpass:      "Relative passing efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
+		rtov:       'Relative turnover rate: total turnover rate above what is expected for the context and volume (lower is better)',
+		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover'
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -119,7 +123,7 @@
 
 	var C = {
 		rpc: function (ctx, label, title) {
-			return col('rpc', label || per('rPC'), title || TIP.rpc, per(ctx + ' rPC'));
+			return col('rpc', label || per('rPC'), title == null ? TIP.rpc : title, per(ctx + ' rPC'));
 		},
 		cusg: function (ctx, extra) {
 			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', extra);
@@ -142,8 +146,9 @@
 	// The groups of a view: its value (rPC, cUSG%, rORTG); its drivers (ts / pass: the context whose rTS /
 	// rPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
 	// rPC by component; and for Overall, Scoring and Playmaking, rPC by context
-	function valueGroup(label, ctx, title) {
-		return { label: label, title: title, cols: [C.rpc(ctx), C.cusg(ctx), C.rortg(ctx)] };
+	// button: a shorter name for the group's button on a phone (groupSwitch), so a view's buttons fit the screen
+	function valueGroup(label, ctx, title, button) {
+		return { label: label, button: button, title: title, cols: [C.rpc(ctx), C.cusg(ctx), C.rortg(ctx)] };
 	}
 	function driverGroup(ctx, ts, pass) {
 		return { label: 'Drivers', title: TIP.drivers, cols: [
@@ -151,10 +156,10 @@
 		].filter(Boolean) };
 	}
 	function componentGroup(ctx, title, what, ratioKey) {
-		return { label: function (s) { return 'rPC' + s + ' by component'; }, title: title, cols: [
+		return { label: function (s) { return 'rPC' + s + ' by component'; }, button: 'Components', title: title, cols: [
 			C.score(ctx + ' Scoring'),
 			C.pass(ctx + ' Playmaking'),
-			C.playmakingPct('% of ' + what + ' plays used for playmaking (vs. scoring)', ratioKey)
+			C.playmakingPct('% of ' + what + ' plays used for playmaking', ratioKey)
 		] };
 	}
 
@@ -166,10 +171,10 @@
 	function volumeGroups() {
 		return [
 			{ label: 'cUSG% by context', title: TIP.cusg, cols: CONTEXTS.map(function (c) {
-				return C.cusg(c[0], { label: c[1], title: c[2] || TIP.cusg });
+				return C.cusg(c[0], { label: c[1], title: c[2] === null ? TIP.cusg : c[2] });
 			}) },
 			{ label: function (s) { return 'Plays' + s + ' by context'; }, title: TIP.plays, cols: CONTEXTS.map(function (c) {
-				return col('count', c[1], c[2] || TIP.plays, per(c[0] + ' Plays'));
+				return col('count', c[1], c[2] === null ? TIP.plays : c[2], per(c[0] + ' Plays'));
 			}) }
 		];
 	}
@@ -180,7 +185,7 @@
 		overall: [
 			valueGroup('Overall', 'Total'),
 			driverGroup('Total', 'Total', 'Total'),
-			{ label: function (s) { return 'rPC' + s + ' by context'; }, cols: [
+			{ label: function (s) { return 'rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball', 'On-ball', TIP.onball),
 				C.rpc('Off-ball: Space', 'Space', TIP.space),
 				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
@@ -189,7 +194,7 @@
 			] }
 		],
 		onball: [
-			valueGroup('On-ball overall', 'On-ball', TIP.onball),
+			valueGroup('On-ball overall', 'On-ball', TIP.onball, 'On-ball'),
 			componentGroup('On-ball', TIP.onball, 'on-ball', 'On-ball playmaking ratio'),
 			driverGroup('On-ball', 'On-ball', 'On-ball')
 		],
@@ -206,14 +211,14 @@
 			driverGroup('Off-ball: Connect', null, 'Off-ball: Connect')
 		],
 		transition: [
-			valueGroup('Transition overall', 'Transition', TIP.transition),
+			valueGroup('Transition overall', 'Transition', TIP.transition, 'Transition'),
 			componentGroup('Transition', TIP.transition, 'transition', 'Transition playmaking ratio'),
 			driverGroup('Transition', 'Transition', 'Transition')
 		],
 		scoring: [
-			valueGroup('Scoring overall', 'Scoring', TIP.scoring),
+			valueGroup('Scoring overall', 'Scoring', TIP.scoring, 'Scoring'),
 			driverGroup('Scoring', 'Total', null),
-			{ label: function (s) { return 'Scoring rPC' + s + ' by context'; }, cols: [
+			{ label: function (s) { return 'Scoring rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball Scoring', 'On-ball', TIP.onball),
 				C.rpc('Off-ball: Space', 'Space', TIP.space),
 				C.rpc('Off-ball: Crash', 'Crash', TIP.crash),
@@ -221,9 +226,9 @@
 			] }
 		],
 		playmaking: [
-			valueGroup('Playmaking overall', 'Playmaking', TIP.playmaking),
+			valueGroup('Playmaking overall', 'Playmaking', TIP.playmaking, 'Playmaking'),
 			driverGroup('Playmaking', null, 'Total'),
-			{ label: function (s) { return 'Playmaking rPC' + s + ' by context'; }, cols: [
+			{ label: function (s) { return 'Playmaking rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball Playmaking', 'On-ball', TIP.onballPass),
 				C.rpc('Off-ball: Connect', 'Connect', TIP.connect),
 				C.rpc('Transition Playmaking', 'Transi&shy;tion', TIP.transition)
@@ -231,6 +236,41 @@
 		],
 		volume: volumeGroups()
 	};
+
+	// Shooting columns at the end of a view, on the pages that ask for them (create with shooting: true): the
+	// context's shots, as the Player Snapshot's shot chart shows them (shotCells), with FGA and FTA in the
+	// page's unit. Scoring shows all his shots. FT% is always his box score FT%, over all his free throws.
+	// Distances and catch-and-shoot % by context start in 2013-14 (camera tracking); catch-and-shoot % for
+	// all shots too. The block is one group on a phone (one button), its parts' headers shown there too.
+	var SHOOTING = { onball: 'On-ball', space: 'Off-ball: Space', crash: 'Off-ball: Crash', transition: 'Transition',
+	                 scoring: 'Total' };
+	var SHOOTING_FROM = '2013-14';
+	function shootingBlock(name) {
+		var all = name === 'Total', est = all ? null : 'Estimated';
+		function fga(title, key) { return col('fga', 'FGA', title, key, { total: true }); }
+		var parts = [
+			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), col('pct', 'FG%', null, name + ' FG%')] },
+			{ label: 'Free throws', cols: [
+				col('fga', 'FTA', est, name + ' FTA', { total: true }),
+				col('pct', 'FT%', all ? null : 'Overall FT%', 'Total FT%')
+			] }
+		];
+		DISTANCES.forEach(function (d) {
+			parts.push({ label: d[1], title: est, cols: [
+				fga(est, name + ' ' + d[0] + ' FGA'),
+				col('pct', 'FG%', est, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'))
+			] });
+		});
+		parts.push({ label: 'Catch & shoot %', title: 'Share of shots that were catch-and-shoot', cols: [
+			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %'),
+			col('pct', '3P', null, name + ' 3PT catch-and-shoot %')
+		] });
+		return { label: 'Shooting', parts: parts, cols: [].concat.apply([], parts.map(function (p) { return p.cols; })) };
+	}
+	// The view's column groups, with its shooting columns if the page asks for them
+	function viewGroups(view, shooting) {
+		return shooting && SHOOTING[view] ? VIEWS[view].concat(shootingBlock(SHOOTING[view])) : VIEWS[view];
+	}
 
 	/* ------------------------------------------------------------------ *
 	 *  Formatting and colour                                              *
@@ -424,24 +464,32 @@
 				});
 			});
 
-			var primary = columns.length;
-			VIEWS[view].forEach(function (g, gi) {
-				var cols = g.cols, grp = 'grp-' + gi;
-				top.push(th(text(g.label, s), g.title, 1, cols.length, classes('group-separator', 'grp-head', grp), true));
-				cols.forEach(function (c, j) {
-					var cls = classes(columns.length === primary && 'primary-stat',
-					                  j === cols.length - 1 && 'group-separator', grp);
-					bottom.push(th(text(c.label, s), c.title, 1, 1, classes(c.placeholder && 'placeholder-stat', grp)));
-					columns.push(statColumn(c, s, cls));
+			var primary = columns.length, groups = viewGroups(view, opts.shooting);
+			// A group with parts (the shooting columns) is one group on a phone, with a header over each part
+			// that shows there too; any other group's header gives way to its button on a phone
+			groups.forEach(function (g, gi) {
+				var grp = 'grp-' + gi;
+				(g.parts || [g]).forEach(function (p) {
+					var cols = p.cols.map(function (c) { return rateCell(c, s); });
+					top.push(th(text(p.label, s), p.title, 1, cols.length,
+					            classes('group-separator', !g.parts && 'grp-head', grp), true));
+					cols.forEach(function (c, j) {
+						var cls = classes(columns.length === primary && 'primary-stat',
+						                  j === cols.length - 1 && 'group-separator', grp);
+						bottom.push(th(text(c.label, s), c.title, 1, 1, classes(c.placeholder && 'placeholder-stat', grp)));
+						columns.push(statColumn(c, s, cls));
+					});
 				});
 			});
-			groupSwitch(view, s);
+			groupSwitch(view, s, groups);
 
 			if (dt) { dt.destroy(); dt = null; }
-			// The Volume view has 16 stat columns, which need 60px each or their numbers and headings run
-			// into each other: on a narrower screen the table scrolls sideways (stat-tables.css)
-			$t.attr('data-view', view);
-			$t[0].style.setProperty('--min-width', view === 'volume' ? Math.ceil(leadWidth() + 60 * (columns.length - primary)) + 'px' : '0px');
+			// The Volume view (16 stat columns) and the views with shooting columns need 60px a column or
+			// their numbers and headings run into each other: on a narrower screen the table scrolls
+			// sideways (stat-tables.css)
+			var wide = view === 'volume' || groups !== VIEWS[view];
+			$t.attr('data-view', view).toggleClass('wide-table', wide);
+			$t[0].style.setProperty('--min-width', wide ? Math.ceil(leadWidth() + 60 * (columns.length - primary)) + 'px' : '0px');
 			$t.html('<thead><tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr></thead><tbody></tbody>');
 
 			// DataTables drops the table's events when it is destroyed, so re-attach the note
@@ -465,6 +513,21 @@
 			if (sticky > 1) placeSecond();
 			stickHead($t[0]);
 			edges($t.closest('.table-container'));
+			shootingNote(view, groups !== VIEWS[view]);
+		}
+
+		// Under a table with shooting columns and seasons before 2013-14: what those seasons don't have
+		function shootingNote(view, shooting) {
+			var box = $t.closest('.table-container'), outer = box.parent('.table-wrap').length ? box.parent() : box;
+			var note = outer.next('.shooting-note');
+			// A row's season, or a span's earliest (All-time peaks)
+			var first = function (r) { return r.Year ? String(r.Year).trim() : String(r.Seasons || '').split(' ').sort()[0]; };
+			var early = shooting && opts.rows().some(function (r) { return first(r) < SHOOTING_FROM; });
+			if (!early) { note.remove(); return; }
+			if (!note.length) note = $('<p class="shooting-note">').insertAfter(outer);
+			// The same words on every page: blank cells before then, or (All-time peaks) a span's later seasons only
+			note.text((SHOOTING[view] === 'Total' ? 'Catch-and-shoot %' : 'Distances and catch-and-shoot %') +
+				' only from ' + SHOOTING_FROM + '.');
 		}
 
 		// The leading columns' set widths (px or em), together
@@ -478,10 +541,9 @@
 
 		// On a phone, one group of columns at a time (Overall, Drivers, by context…), picked with a row
 		// of buttons above the table; the columns that lead the table always show (stat-tables.css)
-		function groupSwitch(view, s) {
+		function groupSwitch(view, s, groups) {
 			var box = $t.closest('.table-container');
 			if (!box.length) return;
-			var groups = VIEWS[view];
 			if (view !== shownView) { shown = 0; shownView = view; }
 			shown = Math.min(shown, groups.length - 1);
 			// One row of buttons per table, kept across redraws (edges() wraps the box after the first)
@@ -492,7 +554,7 @@
 			}
 			bar.empty();
 			groups.forEach(function (g, gi) {
-				$('<button type="button">').html(text(g.label, s).replace(/&shy;/g, ''))
+				$('<button type="button">').html(text(g.button || g.label, s).replace(/&shy;/g, ''))
 					.attr('aria-pressed', gi === shown)
 					.on('click', function () {
 						shown = gi;
@@ -569,24 +631,23 @@
 	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
+		// The column headers come from the Overall row, so have no hover text; an estimated cell's says so
+		// (cellTitle)
+		var est = name === 'Total' ? {} : { cellTitle: 'Estimated' };
 		var cells = [
-			col('fga', 'FGA', 'Field goal attempts, season total', name + ' FGA', { total: true }),
-			col('pct', 'FG%', 'Field goal %', name + ' FG%'),
-			col('fga', 'FTA', name === 'Total' ? 'Free-throw attempts, season total'
-				: 'Free-throw attempts, season total (estimated: free throws made / his FT%)', name + ' FTA', { total: true }),
-			name === 'Total' ? col('pct', 'FT%', 'Free-throw %', 'Total FT%') : null
+			col('fga', 'FGA', null, name + ' FGA', { total: true }),
+			col('pct', 'FG%', null, name + ' FG%'),
+			col('fga', 'FTA', null, name + ' FTA', $.extend({ total: true }, est)),
+			name === 'Total' ? col('pct', 'FT%', null, 'Total FT%') : null
 		];
 		DISTANCES.forEach(function (d) {
-			cells.push(col('fga', 'FGA', 'Field goal attempts from ' + d[1] + ', season total',
-				name + ' ' + d[0] + ' FGA', { total: true }));
-			cells.push(col('pct', 'FG%', 'Field goal % from ' + d[1],
-				name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%')));
+			cells.push(col('fga', 'FGA', null, name + ' ' + d[0] + ' FGA', $.extend({ total: true }, est)));
+			cells.push(col('pct', 'FG%', null, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'), est));
 		});
 		if (!catchShoot) return cells.concat([null, null]);
 		return cells.concat([
-			col('pct', '16 ft-3P', '% of shots from 16 ft to the 3-point line that were catch-and-shoot',
-				name + ' 16 ft-3PT catch-and-shoot %'),
-			col('pct', '3P', '% of 3-point shots that were catch-and-shoot', name + ' 3PT catch-and-shoot %')
+			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %'),
+			col('pct', '3P', null, name + ' 3PT catch-and-shoot %')
 		]);
 	}
 	function shotGroup(label, ctx, title, playTypes) {
@@ -617,7 +678,7 @@
 		shots: {
 			groups: [{ label: 'Total', size: 2 }, { label: 'Free throws', size: 2 }]
 				.concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
-				.concat({ label: 'Catch & shoot %', size: 2 }),
+				.concat({ label: 'Catch & shoot %', title: 'Share of shots that were catch-and-shoot', size: 2 }),
 			phone: [{ label: 'Total, free throws', groups: [0, 1] }, { label: '0-3 ft, 3-10 ft', groups: [2, 3] },
 			        { label: '10-16 ft, 16 ft-3P', groups: [4, 5] }, { label: '3P, catch & shoot', groups: [6, 7] }],
 			rows: [
@@ -642,7 +703,6 @@
 	function rateCell(c, s) {
 		if (!c || !c.total) return c;
 		return $.extend({}, c, { kind: 'count', label: text(c.label, s) + s, key: c.key + s,
-			title: c.title.replace(', season total', ' ' + UNIT_WORDS[s]),
 			value: function (r) { return perUnit(r, c.value(r, s), s); } });
 	}
 
@@ -701,6 +761,7 @@
 				if (c.placeholder) { td.innerHTML = '&ndash;'; td.title = c.title; return; }
 				var v = c.value(row, s);
 				td.textContent = format(v, c.kind);
+				if (c.cellTitle) td.title = c.cellTitle;
 				paint(td, v, c.kind, rangeFor(c, s));
 			});
 			if (rd.children) {
@@ -797,9 +858,12 @@
 		return rows;
 	}
 
-	// Every season
-	function loadCSV(done, type) {
-		withRanges(fetchCSV('league-table-site' + TYPES[typeOf(type)].sfx + '.csv'), type).then(ready).then(done);
+	// Every season. opts.shotChart: also the shooting columns' file (site/league-table-shots.csv, same row
+	// order), its columns added to the matching rows
+	function loadCSV(done, type, opts) {
+		var sfx = TYPES[typeOf(type)].sfx, parts = [fetchCSV('league-table-site' + sfx + '.csv')];
+		if (opts && opts.shotChart) parts.push(fetchCSV('site/league-table-shots' + sfx + '.csv'));
+		withRanges(Promise.all(parts), type).then(addShots).then(ready).then(done);
 	}
 
 	// One player's seasons with the type's snapshot minimum of possessions (site/players/; only players in
@@ -830,14 +894,17 @@
 		var file = 'site/' + encodeURIComponent(season) + TYPES[typeOf(type)].sfx;
 		var parts = [fetchCSV(file + '.csv')];
 		if (opts && opts.shotChart) parts.push(fetchCSV(file + '-shots.csv'));
-		withRanges(Promise.all(parts), type).then(function (res) {
-			var rows = res[0];
-			if (res[1] && !rows.shotsAdded) {
-				res[1].forEach(function (sr, i) { if (rows[i] && rows[i].Player === sr.Player) $.extend(rows[i], sr); });
-				rows.shotsAdded = true;
-			}
-			return rows;
-		}).then(ready).then(done);
+		withRanges(Promise.all(parts), type).then(addShots).then(ready).then(done);
+	}
+
+	// [rows, shot rows (or none)] -> rows, with the shot rows' columns added to the rows they match (same order)
+	function addShots(res) {
+		var rows = res[0];
+		if (res[1] && !rows.shotsAdded) {
+			res[1].forEach(function (sr, i) { if (rows[i] && rows[i].Player === sr.Player) $.extend(rows[i], sr); });
+			rows.shotsAdded = true;
+		}
+		return rows;
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -1163,6 +1230,7 @@
 		headPicker: headPicker,
 		seasonText: seasonText,
 		views: VIEWS,
+		hasShooting: function (view) { return !!SHOOTING[view]; },
 		urlParam: urlParam,
 		types: TYPES,
 		typeOf: typeOf,

@@ -127,6 +127,10 @@ def site_files():
         full = full_all[rows].reset_index(drop=True)
         fullc = fullc_all[rows].reset_index(drop=True) if fullc_all is not None else None
         same_values(bsc, full, _read(os.path.join(DATA, f"league-table-site{sfx}.csv")), f"league-table-site{sfx}.csv")
+        # The All seasons page's shooting columns: the shot chart's, for the same rows in the same order
+        shots_file = os.path.join(SITE, f"league-table-shots{sfx}.csv")
+        if check(P, f"site/league-table-shots{sfx}.csv exists", os.path.exists(shots_file)) and fullc is not None:
+            same_values(bsc, fullc[KEYS + bsd.SHOOTING_COLUMNS], _read(shots_file), f"site/league-table-shots{sfx}.csv")
         # Season files: together, the same rows as the full files
         with open(os.path.join(SITE, f"index{sfx}.json"), encoding="utf-8") as fh:
             index = json.load(fh)
@@ -149,7 +153,8 @@ def site_files():
         check(P, f"site/index{sfx}.json: each player's seasons with {snap_min}+ possessions", not diff,
               [f"player {n}" for n in diff])
         # Player files (the Player page's Career tab): one per file name for the index's players, nothing
-        # else, and together the same rows as the full file's player-seasons with the snapshot minimum
+        # else, and together the same rows as the full file's player-seasons with the snapshot minimum, with
+        # the shot chart's shooting columns (build_site_data.SHOOTING_COLUMNS) after the master's
         folder = os.path.join(SITE, "players")
         want = {bsd.player_file(n) + sfx + ".csv" for n in exp}
         have = {f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
@@ -157,6 +162,8 @@ def site_files():
         if check(P, f"site/players/: a file for each player in index{sfx}.json, and no others", want == have,
                  [f"missing {f}" for f in sorted(want - have)][:10] + [f"extra {f}" for f in sorted(have - want)][:10]):
             order = lambda df: df.sort_values(KEYS, kind="mergesort").reset_index(drop=True)
+            if fullc is not None:
+                snap = pd.concat([snap, fullc.loc[snap.index, bsd.SHOOTING_COLUMNS]], axis=1)
             same_values(bsc, order(snap), order(pd.concat([_read(os.path.join(folder, f)) for f in sorted(have)],
                                                           ignore_index=True)), f"site/players/*{sfx}.csv, all players")
         # Colour scales: each column's values over the type's minimum of possessions (as shown), sorted; the
@@ -390,3 +397,137 @@ def peaks():
                 off = ((got[c] - v).abs() > 0.5 * 10 ** -d + 1e-9) | (got[c].isna() != v.isna())
                 lines += [f"{pl}: {c} {got.at[pl, c]}, from his totals {v[pl]:.4f}" for pl in off[off].index]
             check(P, f"Peaks {kind} {span}: every stat is his total over the span (to the digits shown)", not lines, lines)
+    peak_views(pk, bsc)
+    peak_shooting(pk, bsc)
+
+
+def peak_views(pk, bsc):
+    """The page's other views, for the best season and the stretches: each stat over the span's seasons
+    (the seasons checked above), as his totals within its context. Value and rPlays per game over games,
+    creation usage over possessions; rORTG, rTOV and playmaking % over the context's plays; rTS over its
+    shots (Space and Crash: plays less turnovers; On-ball and Transition: less playmaking plays); rPE over
+    its passes (Connect: plays less turnovers; On-ball and Transition: playmaking plays). The other spans
+    leave them blank."""
+    ctxs = ["On-ball", "Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect", "Transition", "Scoring", "Playmaking"]
+    want = {}
+    for c in ctxs:
+        want.update({f"{c} rPC/g": "games", f"{c} creation usage": "poss", f"{c} rORTG": f"{c} plays",
+                     f"{c} rPlays/g": "games", f"{c} rTOV": f"{c} plays", f"{c} Plays/g": "games"})
+    for c in ("On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition"):
+        want[f"{c} rTS"] = f"{c} shots"
+    for c in ("On-ball", "Off-ball: Connect", "Transition"):
+        want[f"{c} rPE"] = f"{c} passes"
+    for c in ("On-ball", "Transition"):
+        want.update({f"{c} Scoring rPC/g": "games", f"{c} Playmaking rPC/g": "games",
+                     f"{c} playmaking ratio": f"{c} plays"})
+    want["Total Plays/g"] = "games"
+    want = {k: v for k, v in want.items() if k not in ("On-ball rPC/g", "Off-ball: Space rPC/g", "Off-ball: Crash rPC/g",
+                                                       "Off-ball: Connect rPC/g", "Transition rPC/g")}
+    missing = [c for c in want if c not in pk.columns]
+    if not check(P, "Peaks: a column for each stat of the other views", not missing, missing):
+        return
+    inputs = [f"{c} Plays/g" for c in ctxs] + [f"{c} Turnovers/g" for c in ("Off-ball: Space", "Off-ball: Crash",
+                                                                           "Off-ball: Connect")] + [
+        "On-ball Playmaking Plays/g", "Transition Playmaking Plays/g"]
+    ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
+                     usecols=list(dict.fromkeys(["Player", "Year", "Season type", "Games", "Possessions", *want, *inputs])),
+                     float_precision="round_trip")
+    ms["Year"] = ms["Year"].str.strip()
+    # The seasons that count (two players with one name can share a season: only one counts)
+    minimum = ms["Season type"].map({"RS": 1000, "Playoffs": 300})
+    ms = ms[bsc.round_like_page(ms["Possessions"], 0) >= minimum].reset_index(drop=True)
+    g, z = ms["Games"], lambda c: ms[c].fillna(0)  # noqa: E731
+    w = {"games": g, "poss": ms["Possessions"]}
+    for c in ctxs:
+        w[f"{c} plays"] = z(f"{c} Plays/g") * g
+    for c in ("Off-ball: Space", "Off-ball: Crash"):
+        w[f"{c} shots"] = (z(f"{c} Plays/g") - z(f"{c} Turnovers/g")) * g
+    w["Off-ball: Connect passes"] = (z("Off-ball: Connect Plays/g") - z("Off-ball: Connect Turnovers/g")) * g
+    for c in ("On-ball", "Transition"):
+        w[f"{c} shots"] = (z(f"{c} Plays/g") - z(f"{c} Playmaking Plays/g")) * g
+        w[f"{c} passes"] = z(f"{c} Playmaking Plays/g") * g
+    sums = ms[["Player", "Year", "Season type"]].copy()
+    for c, by in want.items():
+        has = ms[c].notna()
+        sums[c + "|vw"] = (ms[c] * w[by]).where(has, 0)
+        sums[c + "|w"] = w[by].where(has, 0)
+    views = ("top-1", "stretch-3", "stretch-5", "stretch-7")
+    on = pk["Span"].isin(views)
+    blank = [c for c in want if pk.loc[~on, c].notna().any()]
+    check(P, "Peaks: the other views' stats blank for the N best seasons", not blank, blank)
+    rows = pk.loc[on, ["Season type", "Span", "Player", "Seasons"]].assign(Year=lambda d: d["Seasons"].str.split(" "))
+    rows = rows.explode("Year").merge(sums, on=["Player", "Year", "Season type"], how="left")
+    tot = rows.groupby(["Season type", "Span", "Player"], sort=False).sum(numeric_only=True)
+    got = pk.loc[on].set_index(["Season type", "Span", "Player"]).loc[tot.index]
+    lines = []
+    for c in want:
+        v = tot[c + "|vw"] / tot[c + "|w"].where(tot[c + "|w"] > 0)
+        d = bsc.digits(c)
+        off = ((got[c] - v).abs() > 0.5 * 10 ** -d + 1e-9) | (got[c].isna() != v.isna())
+        lines += [f"{k[0]} {k[1]} {k[2]}: {c} {got.at[k, c]}, from his totals {v[k]:.4f}" for k in off[off].index][:5]
+    check(P, f"Peaks: the other views' stats are his totals over the span, within each context "
+             f"({len(tot):,} rows, {len(want)} stats)", not lines, lines)
+
+
+def peak_shooting(pk, bsc):
+    """The shooting columns for the best season and the stretches: FGA, FTA and games are his totals over the
+    span; FG% (eFG% for a two-point distance), FT% and catch-and-shoot % his makes (or catch-and-shoot shots)
+    over the attempts they're out of, from the seasons that show them. Distances and 3P% by context and
+    catch-and-shoot % come from the span's seasons from 2013-14 on, their FGA his FGA per game in those seasons
+    times the span's games (blank with no such season). The other spans leave them blank."""
+    ctxs = ["Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition"]
+    dists = ["0-3 ft", "3-10 ft", "10-16 ft", "16 ft-3PT", "3PT"]
+    sums = ["Games"] + [f"{c} {k}" for c in ctxs for k in ["FGA", "FTA"] + [f"{d} FGA" for d in dists]]
+    pcts = {"Total FT%": "Total FTA"}
+    for c in ctxs:
+        pcts[f"{c} FG%"] = f"{c} FGA"
+        for d in dists:
+            pcts[f"{c} {d} " + ("FG%" if d == "3PT" else "eFG%")] = f"{c} {d} FGA"
+        pcts[f"{c} 16 ft-3PT catch-and-shoot %"] = f"{c} 16 ft-3PT FGA"
+        pcts[f"{c} 3PT catch-and-shoot %"] = f"{c} 3PT FGA"
+    from2014 = {k for k in [*sums, *pcts] if "catch-and-shoot" in k
+                or (not k.startswith("Total") and any(f" {d} " in k for d in dists))}
+    missing = [c for c in [*sums, *pcts] if c not in pk.columns]
+    if not check(P, "Peaks: a column for each shooting column", not missing, missing):
+        return
+    keys = ["Player", "Year", "Season type"]
+    ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
+                     usecols=keys + ["Possessions", "Games"] + [k for k in pcts if k.endswith("eFG%")],
+                     float_precision="round_trip")
+    ch = pd.read_csv(CHART_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
+                     usecols=keys + [k for k in dict.fromkeys([*sums, *pcts]) if k != "Games" and not k.endswith("eFG%")],
+                     float_precision="round_trip")
+    ms = pd.concat([ms, ch.drop(columns=keys)], axis=1)
+    ms["Year"] = ms["Year"].str.strip()
+    ms = ms[bsc.round_like_page(ms["Possessions"], 0) >= ms["Season type"].map({"RS": 1000, "Playoffs": 300})]
+    part = ms[keys].copy()
+    later = ms["Year"] >= "2013-14"
+    part["later games"] = ms["Games"].where(later, 0)
+    for k in sums:
+        use = later if k in from2014 else pd.Series(True, index=ms.index)
+        part[k + "|v"] = ms[k].where(use, 0).fillna(0)
+        part[k + "|n"] = (ms[k].isna() & use).astype(int)
+    for k, by in pcts.items():
+        has = ms[k].notna() & ms[by].notna() & (later if k in from2014 else True)
+        part[k + "|vw"], part[k + "|w"] = (ms[k] * ms[by]).where(has, 0), ms[by].where(has, 0)
+    views = ("top-1", "stretch-3", "stretch-5", "stretch-7")
+    on = pk["Span"].isin(views)
+    blank = [c for c in [*sums, *pcts] if pk.loc[~on, c].notna().any()]
+    check(P, "Peaks: the shooting columns blank for the N best seasons", not blank, blank)
+    rows = pk.loc[on, ["Season type", "Span", "Player", "Seasons"]].assign(Year=lambda d: d["Seasons"].str.split(" "))
+    rows = rows.explode("Year").merge(part, on=keys, how="left")
+    tot = rows.groupby(["Season type", "Span", "Player"], sort=False).sum(numeric_only=True)
+    got = pk.loc[on].set_index(["Season type", "Span", "Player"]).loc[tot.index]
+    lines = []
+    for k in [*sums, *pcts]:
+        if k in sums:
+            v = tot[k + "|v"].where(tot[k + "|n"] == 0)
+            if k in from2014:
+                v = v * tot["Games|v"] / tot["later games"].where(tot["later games"] > 0)
+        else:
+            v = tot[k + "|vw"] / tot[k + "|w"].where(tot[k + "|w"] > 0)
+        d = bsc.digits(k)
+        off = ((got[k] - v).abs() > 0.5 * 10 ** -d + 1e-9) | (got[k].isna() != v.isna())
+        lines += [f"{i[0]} {i[1]} {i[2]}: {k} {got.at[i, k]}, from his seasons {v[i]:.4f}" for i in off[off].index][:5]
+    check(P, f"Peaks: the shooting columns are his totals over the span ({len(tot):,} rows, {len(sums) + len(pcts)} columns)",
+          not lines, lines)

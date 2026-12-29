@@ -19,7 +19,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=b8ac83af" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5f787a06" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -196,7 +196,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=1290865d"></script>
+			<script src="assets/js/stat-tables.js?v=33c2d98a"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -319,6 +319,7 @@
 
 					var career = T.create({
 						el: '#playerTable',
+						shooting: true,
 						lead: [
 							{ label: 'Season', data: function (r) { return r.Year.trim(); }, stick: true, width: '5em', className: 'nowrap season-col',
 							  render: function (d, how, r) {
