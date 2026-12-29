@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-28T12:31:23.047845+00:00",
+  "generated_at_utc": "2026-12-29T09:03:31.757157+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -8,17 +8,15 @@
       "source_prefix": "nba_pass__",
       "missing_player_ids": [
         202978,
-        203605,
-        1643572
+        203605
       ],
       "carried_forward_player_ids": [],
       "not_found_in_prev_player_ids": [
         202978,
-        203605,
-        1643572
+        203605
       ],
       "carried_forward_count": 0,
-      "missing_count": 3
+      "missing_count": 2
     },
     {
       "source_prefix": "nba_pt_",
@@ -47,7 +45,6 @@
         1642873,
         1642911,
         1643265,
-        1643572,
         1643576,
         1643640
       ],
@@ -63,12 +60,11 @@
         1642873,
         1642911,
         1643265,
-        1643572,
         1643576,
         1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 13
+      "missing_count": 12
     },
     {
       "source_prefix": "pbp__",
@@ -87,10 +83,6 @@
     {
       "PLAYER_ID": 203605,
       "Player": "nan"
-    },
-    {
-      "PLAYER_ID": 1643572,
-      "Player": "Rafael Castro"
     }
   ],
   "notes": "If a player is missing from a secondary table today, we carry forward their last available values from the previous staging snapshot."

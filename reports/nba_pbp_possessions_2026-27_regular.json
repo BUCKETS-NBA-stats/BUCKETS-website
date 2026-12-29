@@ -1,17 +1,17 @@
 {
-  "generated_at_utc": "2026-12-28T12:30:07.507832+00:00",
+  "generated_at_utc": "2026-12-29T09:02:35.605945+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
-  "games": 477,
-  "games_saved": 477,
-  "games_split": 477,
-  "possessions": 93874,
+  "games": 481,
+  "games_saved": 481,
+  "games_split": 481,
+  "possessions": 94662,
   "possessions_per_48": 97.97,
   "players": 508,
-  "minutes_within_tolerance_rate": 0.999,
+  "minutes_within_tolerance_rate": 0.9991,
   "minutes_within_1_rate": 0.9985,
-  "minutes_total_gap": 0.000183,
+  "minutes_total_gap": 0.000225,
   "games_box_minutes_off": [
     "0022600111",
     "0022600127"
@@ -48,17 +48,17 @@
       "box": 39.0
     }
   ],
-  "turnovers": 13592,
-  "box_turnovers": 13590,
+  "turnovers": 13712,
+  "box_turnovers": 13710,
   "turnovers_within_1_rate": 0.998,
-  "bad_pass_turnovers": 6581,
+  "bad_pass_turnovers": 6648,
   "games_not_split": 0,
-  "subs": 64762,
+  "subs": 65366,
   "subs_unmatched": 0,
   "short_lineups": 4,
   "short_after_carry": 0,
   "long_lineups": 5,
-  "seconds": 70.4,
+  "seconds": 72.8,
   "problems": [],
   "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_pbp_possessions.parquet"
 }
