@@ -163,7 +163,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=33c2d98a"></script>
+			<script src="assets/js/stat-tables.js?v=22098157"></script>
 
 			<script>
 				$(function () {
@@ -206,10 +206,14 @@
 							  render: function (d, how) { return how === 'display' ? '<a href="' + T.careerURL(d, type) + '">' + d + '</a>' : d; } },
 							seasonsCol
 						],
+						// Highest overall rPC/g first in every view, as the spans are picked, until someone sorts by a
+						// heading
 						rows: function () {
 							var kind = type === 'playoffs' ? 'Playoffs' : 'RS';
-							return peaks.filter(function (r) { return r['Season type'] === kind && r.Span === span; });
-						}
+							return peaks.filter(function (r) { return r['Season type'] === kind && r.Span === span; })
+								.sort(function (a, b) { return parseFloat(b['Total rPC/g']) - parseFloat(a['Total rPC/g']); });
+						},
+						sort: function (primary) { return view() === 'overall' ? [[primary, 'desc']] : []; }
 					});
 
 					// Loads the type's colour scales, then draws (ignoring a load that another choice has overtaken)

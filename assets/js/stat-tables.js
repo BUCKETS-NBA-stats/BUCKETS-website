@@ -441,7 +441,7 @@
 	// opts.rank   true: column 0 is a rank by the current sort, ignoring the search box
 	// opts.sort   function(index of the headline rPC) → DataTables order; default: highest first. With
 //             its own order (Player Career: by season), the sorted column isn't shaded darker until
-//             someone sorts by a heading
+//             someone sorts by a heading; [] keeps the rows in opts.rows()'s order
 	// opts.pageLength   rows per page; default: one page with every row
 	function create(opts) {
 		var $t = $(opts.el), dt = null, searchText = '', watcher = null, shown = 0, shownView = null;
@@ -496,10 +496,11 @@
 			// about estimated seasons before each build
 			if (window.BucketsEst) BucketsEst.watch(opts.el);
 
+			var order = opts.sort ? opts.sort(primary) : [[primary, 'desc']];
 			dt = $t.DataTable({
 				data: opts.rows(),
 				columns: columns,
-				order: opts.sort ? opts.sort(primary) : [[primary, 'desc']],
+				order: order,
 				search: { search: searchText },
 				paging: !!opts.pageLength,
 				pageLength: opts.pageLength,
@@ -509,7 +510,7 @@
 				          bottomStart: opts.pageLength ? 'info' : null, bottomEnd: opts.pageLength ? 'paging' : null },
 				drawCallback: opts.rank ? numberRanks : null
 			});
-			$t.toggleClass('quiet-sort', !!opts.sort);
+			$t.toggleClass('quiet-sort', !(order.length === 1 && order[0][0] === primary && order[0][1] === 'desc'));
 			if (sticky > 1) placeSecond();
 			stickHead($t[0]);
 			edges($t.closest('.table-container'));
