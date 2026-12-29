@@ -13,7 +13,9 @@ a build step:
 
 In the head, {{page_title}} becomes the page's own <title> without " | BUCKETS", and {{share_image}} the
 page's link preview picture: images/share/<page>.png (its file name, spaces as hyphens) if there is one,
-else images/share/site.png. scripts/site/build_share_images.py makes those pictures.
+else images/share/site.png. scripts/site/build_share_images.py makes those pictures. An article with a
+byline (<span class="article-author">Name</span>, outside the cards' <p class="article-date">) also gets
+<meta name="author" content="Name" /> in its head.
 
 To change the menu (for example, to add a stats page), edit the partial and rerun:
 
@@ -21,7 +23,12 @@ To change the menu (for example, to add a stats page), edit the partial and reru
 
 A new page: copy the three marker pairs from any page (empty is fine), set <body data-section="..."> to
 stats, insights, methodology or about, and run this script. A new article needs no menu change: add it
-to insights.html, run build_share_images.py for its preview picture, then run this script.
+to insights.html (and to the featured article on index.html if it's the newest), run
+build_share_images.py for its preview picture, then run this script. Give the article and its cards a
+byline the way the current ones have it, so the author shows on the page, on the cards and in the head:
+
+    insights.html and index.html:  <p class="article-date">By <span class="article-author">Name</span> &middot; <time ...>...</time></p>
+    the article, under its title:  <p><i>By <span class="article-author">Name</span> &middot; Month D, YYYY</i></p>
 
 Then tags the pages' style and script links with each file's version (stamp_assets.py), as the
 partials' links have none.
@@ -65,10 +72,23 @@ def page_title(page: str) -> str:
     return html.escape(html.unescape(title), quote=True)
 
 
+def author_meta(page: str) -> str:
+    """An author line for the head if the page has its own byline (<span class="article-author">), else
+    nothing. The bylines on the article cards (<p class="article-date">) don't count."""
+    own = re.sub(r'<p class="article-date">.*?</p>', "", page, flags=re.S)
+    m = re.search(r'<span class="article-author">(.*?)</span>', own, re.S)
+    if not m:
+        return ""
+    author = html.escape(html.unescape(m.group(1).strip()), quote=True)
+    return f'\n{INDENT}<meta name="author" content="{author}" />'
+
+
 def fill(page: str, parts: dict[str, str], name: str = "") -> tuple[str, list[str]]:
     """The page with each marker pair holding its partial, and the markers it lacks."""
-    parts = dict(parts, head=parts["head"].replace("{{page_title}}", page_title(page))
-                 .replace("{{share_image}}", share_image(name)))
+    head = (parts["head"].replace("{{page_title}}", page_title(page))
+            .replace("{{share_image}}", share_image(name)))
+    head = re.sub(r'(<meta name="description"[^\n]*)', lambda m: m.group(1) + author_meta(page), head, count=1)
+    parts = dict(parts, head=head)
     missing = []
     for name in PARTS:
         tag = "site-" + name
