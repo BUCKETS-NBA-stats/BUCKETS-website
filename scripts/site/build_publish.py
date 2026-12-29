@@ -15,6 +15,7 @@ What goes in:
     test pages use
   - the data the pages load: assets/data/site/, league-table-site*.csv, all-time-peaks.csv,
     reports/data_through.json
+  - site.webmanifest (the name, icon and full-screen setting for a phone's home screen)
   - robots.txt, and sitemap.xml, which it writes: the address of every page except 404.html (the page
     Cloudflare shows for an address that doesn't exist), as Cloudflare serves them (no .html)
 
@@ -68,6 +69,7 @@ THEME_FILES = {
 }
 FILES = [
     "robots.txt",
+    "site.webmanifest",
     "assets/data/league-table-site.csv",
     "assets/data/league-table-site-playoffs.csv",
     "assets/data/all-time-peaks.csv",
