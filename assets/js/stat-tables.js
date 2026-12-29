@@ -43,6 +43,9 @@
 	// colour. Worked out by scripts/site/build_site_data.py.
 	var DATA = 'assets/data/';
 	var RANGES = null;
+	// The league's shooting averages each season (site/league-shooting.json, scripts/site/league_shooting.py):
+	// {season: {FGA column: attempts per play in its context, FG% column: the league's percentage}}
+	var LEAGUE = null;
 
 	// Season types. The playoffs' files end in "-playoffs". minPoss: the colour scales' minimum, which
 	// is also the League table's; snapshotPoss: the Player Snapshot menus' minimum, which is also the
@@ -89,7 +92,8 @@
 		rplays: { digits: 1, scale: 'diverging', sign: true },
 		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // rTS, rPassEff: percentage points
 		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' },  // fewer turnovers (below 0) shade green
-		similar: { digits: 0, scale: 'up', after: '%' }                         // similarity score: white at 0%, full green at 100%
+		similar: { digits: 0, scale: 'up', after: '%' },                        // similarity score: white at 0%, full green at 100%
+		gap:   { digits: 2, scale: 'diverging' }                                // a shooting column's gap from average (colour only)
 	};
 
 	var TIP = {
@@ -247,9 +251,10 @@
 	var SHOOTING_FROM = '2013-14';
 	function shootingBlock(name) {
 		var all = name === 'Total', est = all ? null : 'Estimated';
-		function fga(title, key) { return col('fga', 'FGA', title, key, { total: true }); }
+		function fga(title, key) { return col('fga', 'FGA', title, key, { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }); }
+		function fg(title, key) { return col('pct', 'FG%', title, key, { vs: 'pct' }); }
 		var parts = [
-			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), col('pct', 'FG%', null, name + ' FG%')] },
+			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), fg(null, name + ' FG%')] },
 			{ label: 'Free throws', cols: [
 				col('fga', 'FTA', est, name + ' FTA', { total: true }),
 				col('pct', 'FT%', all ? null : 'Overall FT%', 'Total FT%')
@@ -258,7 +263,7 @@
 		DISTANCES.forEach(function (d) {
 			parts.push({ label: d[1], title: est, cols: [
 				fga(est, name + ' ' + d[0] + ' FGA'),
-				col('pct', 'FG%', est, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'))
+				fg(est, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'))
 			] });
 		});
 		parts.push({ label: 'Catch & shoot %', title: 'Share of shots that were catch-and-shoot', cols: [
@@ -311,6 +316,40 @@
 		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#16191d' : '#ffffff';
 	}
 
+	// Shooting columns (c.vs) are coloured green above average and orange below (scripts/site/league_shooting.py):
+	// FG% by his FG% minus the league's in that column that season; FGA by his attempts per 75 possessions minus
+	// the attempts we expect, his expected plays in the column's context (c.ctx: plays minus rPlays) x the
+	// league's attempts there per play. The same colour in every unit. All-time peaks' rows carry their gaps,
+	// worked out over the span ("{column} vs expected", "{column} vs league").
+	// The context whose plays a column's attempts are measured against (Total: all his shots, so Scoring)
+	var PLAYS_CONTEXT = {
+		'Total': 'Scoring', 'On-ball': 'On-ball', 'Off-ball: Space': 'Off-ball: Space',
+		'Off-ball: Crash': 'Off-ball: Crash', 'Transition': 'Transition',
+		'ISO': 'On-ball', 'PnR ball handler': 'On-ball', 'Post-up': 'On-ball', 'Misc': 'On-ball',
+		'Spot-up': 'Off-ball: Space', 'Off-screen': 'Off-ball: Space', 'Handoff': 'Off-ball: Space',
+		'Pop': 'Off-ball: Space', 'Cut': 'Off-ball: Crash', 'Putbacks': 'Off-ball: Crash', 'Roll': 'Off-ball: Crash'
+	};
+	var VS = { fga: ' vs expected', pct: ' vs league' };
+	function baseKey(c) { return c.total ? c.key.replace(/\/(g|36|75)$/, '') : c.key; }
+	function gapOf(c, row) {
+		var k = baseKey(c), name = k + VS[c.vs];
+		if (name in row) return num(row, name);
+		var avg = LEAGUE && LEAGUE[String(row.Year || '').trim()], a = avg && avg[k];
+		var v = num(row, k);
+		if (a == null || v === null) return null;
+		if (c.vs === 'pct') return v - a;
+		var poss = num(row, 'Possessions'), plays = num(row, c.ctx + ' Plays/75'), rp = num(row, c.ctx + ' rPlays/75');
+		return poss && plays !== null && rp !== null ? v / poss * 75 - (plays - rp) * a : null;
+	}
+	// Paint a cell: a shooting column by its gap from average, any other by its value. range: the column's
+	// colour scale if already looked up
+	function paintCell(td, v, c, s, row, range) {
+		if (v === null) return;
+		if (!c.vs) return paint(td, v, c.kind, range !== undefined ? range : rangeFor(c, s));
+		var r = RANGES && RANGES[baseKey(c) + VS[c.vs]];
+		paint(td, gapOf(c, row), 'gap', r ? { min: r[0], max: r[1] } : null);
+	}
+
 	// Colour scale of a column in the current unit, or null (no scale: the cell stays white)
 	function rangeFor(c, s) {
 		var r = RANGES && c.key !== null ? RANGES[keyOf(c.key, s)] : null;
@@ -355,7 +394,7 @@
 				if (type === 'sort' || type === 'type') return v === null ? -Infinity : v;
 				return v === null ? '' : v;
 			},
-			createdCell: function (td, v) { paint(td, v, c.kind, range); }
+			createdCell: function (td, v, row) { paintCell(td, v, c, s, row, range); }
 		};
 	}
 
@@ -633,17 +672,18 @@
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
 		// The column headers come from the Overall row, so have no hover text; an estimated cell's says so
-		// (cellTitle)
+		// (cellTitle). FGA and FG% are coloured by their gap from average (vs, gapOf)
 		var est = name === 'Total' ? {} : { cellTitle: 'Estimated' };
+		var fga = { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }, fg = { vs: 'pct' };
 		var cells = [
-			col('fga', 'FGA', null, name + ' FGA', { total: true }),
-			col('pct', 'FG%', null, name + ' FG%'),
+			col('fga', 'FGA', null, name + ' FGA', fga),
+			col('pct', 'FG%', null, name + ' FG%', fg),
 			col('fga', 'FTA', null, name + ' FTA', $.extend({ total: true }, est)),
 			name === 'Total' ? col('pct', 'FT%', null, 'Total FT%') : null
 		];
 		DISTANCES.forEach(function (d) {
-			cells.push(col('fga', 'FGA', null, name + ' ' + d[0] + ' FGA', $.extend({ total: true }, est)));
-			cells.push(col('pct', 'FG%', null, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'), est));
+			cells.push(col('fga', 'FGA', null, name + ' ' + d[0] + ' FGA', $.extend({}, fga, est)));
+			cells.push(col('pct', 'FG%', null, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'), $.extend({}, fg, est)));
 		});
 		if (!catchShoot) return cells.concat([null, null]);
 		return cells.concat([
@@ -763,7 +803,7 @@
 				var v = c.value(row, s);
 				td.textContent = format(v, c.kind);
 				if (c.cellTitle) td.title = c.cellTitle;
-				paint(td, v, c.kind, rangeFor(c, s));
+				paintCell(td, v, c, s, row);
 			});
 			if (rd.children) {
 				node.link = name.querySelector('.expander');
@@ -847,10 +887,13 @@
 	function fetchJSON(file) {
 		return once(file, function () { return Promise.resolve($.getJSON(DATA + file)); });
 	}
-	function withRanges(p, type) {
-		var file = 'site/colour-ranges' + TYPES[typeOf(type)].sfx + '.json';
-		return Promise.all([p, fetchJSON(file)]).then(function (res) {
+	// shots: also the league's shooting averages (LEAGUE), for the shooting columns' colours
+	function withRanges(p, type, shots) {
+		var sfx = TYPES[typeOf(type)].sfx;
+		return Promise.all([p, fetchJSON('site/colour-ranges' + sfx + '.json'),
+		                    shots ? fetchJSON('site/league-shooting' + sfx + '.json') : null]).then(function (res) {
 			RANGES = res[1].ranges;
+			if (res[2]) LEAGUE = res[2].seasons;
 			return res[0];
 		});
 	}
@@ -864,7 +907,7 @@
 	function loadCSV(done, type, opts) {
 		var sfx = TYPES[typeOf(type)].sfx, parts = [fetchCSV('league-table-site' + sfx + '.csv')];
 		if (opts && opts.shotChart) parts.push(fetchCSV('site/league-table-shots' + sfx + '.csv'));
-		withRanges(Promise.all(parts), type).then(addShots).then(ready).then(done);
+		withRanges(Promise.all(parts), type, opts && opts.shotChart).then(addShots).then(ready).then(done);
 	}
 
 	// One player's seasons with the type's snapshot minimum of possessions (site/players/; only players in
@@ -874,7 +917,7 @@
 		return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'player';
 	}
 	function loadPlayer(player, done, type, fail) {
-		withRanges(fetchCSV('site/players/' + playerFile(player) + TYPES[typeOf(type)].sfx + '.csv'), type)
+		withRanges(fetchCSV('site/players/' + playerFile(player) + TYPES[typeOf(type)].sfx + '.csv'), type, true)
 			.then(ready).then(done, fail);
 	}
 
@@ -895,7 +938,7 @@
 		var file = 'site/' + encodeURIComponent(season) + TYPES[typeOf(type)].sfx;
 		var parts = [fetchCSV(file + '.csv')];
 		if (opts && opts.shotChart) parts.push(fetchCSV(file + '-shots.csv'));
-		withRanges(Promise.all(parts), type).then(addShots).then(ready).then(done);
+		withRanges(Promise.all(parts), type, opts && opts.shotChart).then(addShots).then(ready).then(done);
 	}
 
 	// [rows, shot rows (or none)] -> rows, with the shot rows' columns added to the rows they match (same order)

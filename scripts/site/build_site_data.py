@@ -30,7 +30,15 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
                                           Columns where lo == hi have none. Also each FGA and FTA column per game,
-                                          36 minutes and 75 possessions (fga_rates), which aren't in the CSVs
+                                          36 minutes and 75 possessions (fga_rates), and each FGA and FG%
+                                          column's gap from average ("{column} vs expected", "{column} vs
+                                          league": league_shooting.gaps, from the averages below), which
+                                          aren't in the CSVs
+    assets/data/site/league-shooting.json  {"seasons": {season: {column: average}}}: for each FGA column the
+                                          league's attempts per play in its context, for each FG% column the
+                                          league's percentage, that season (league_shooting.averages, over
+                                          every player, at full precision): the shooting columns are coloured
+                                          by the gap from them
     assets/data/site/overview-scale.json  {"min_poss": .., "ranges": {column: [lo, hi, centre]}}: the
                                           Player Snapshot overview's scale for each OVERVIEW_COLUMNS column,
                                           over the regular season's colour-scale player-seasons (rounded
@@ -58,6 +66,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_site_csv import round_frame, round_like_page  # noqa: E402
+import league_shooting  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEYS = ["Player", "Year", "Season type", "Tm"]
@@ -238,6 +247,11 @@ def write_players(snap: pd.DataFrame, folder: str, sfx: str) -> int:
     return len(names)
 
 
+def both_frames(m: pd.DataFrame, sh: pd.DataFrame) -> pd.DataFrame:
+    """The master's rows with the shot chart's columns it doesn't have (same rows)."""
+    return pd.concat([m, sh[[c for c in sh.columns if c not in m.columns]]], axis=1)
+
+
 def write_csv(df: pd.DataFrame, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -267,8 +281,8 @@ def main() -> int:
     out_dir = path(args.out_dir)
 
     try:
-        master = round_frame(read_full(path(args.master)))
-        shots = round_frame(read_full(path(args.shot_chart)))
+        master_full, shots_full = read_full(path(args.master)), read_full(path(args.shot_chart))
+        master, shots = round_frame(master_full), round_frame(shots_full)
     except ValueError as e:
         print(f"[ERROR] {e}")
         return 1
@@ -309,7 +323,13 @@ def main() -> int:
         n_files = write_players(pd.concat([snap, sh.loc[snap.index, SHOOTING_COLUMNS]], axis=1),
                                 os.path.join(site_dir, "players"), sfx)
 
-        ranges = colour_ranges([m, sh, fga_rates(m, sh)], m["Possessions"], st["colour_min_poss"])
+        # The shooting columns' averages (full precision, every player), and each row's gap from them as the
+        # page works it out from the rounded numbers, for their colour scales
+        full = both_frames(master_full[of_kind], shots_full[of_kind])
+        avg = league_shooting.averages(full)
+        write_json({"seasons": avg}, os.path.join(site_dir, f"league-shooting{sfx}.json"))
+        gaps = league_shooting.gaps(both_frames(m, sh), avg)
+        ranges = colour_ranges([m, sh, fga_rates(m, sh), gaps], m["Possessions"], st["colour_min_poss"])
         write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
                    os.path.join(site_dir, f"colour-ranges{sfx}.json"))
         if not sfx:
@@ -333,7 +353,8 @@ def main() -> int:
               f"+ {size(last + '-similar.json') * 1e3:.0f} KB similar seasons), "
               f"index{sfx}.json ({len(players)} players, {size(f'index{sfx}.json') * 1e3:.0f} KB), "
               f"{n_files} player files, "
-              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB)"
+              f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB), "
+              f"league-shooting{sfx}.json ({size(f'league-shooting{sfx}.json') * 1e3:.0f} KB)"
               + ("" if sfx else f", overview-scale.json ({size('overview-scale.json') * 1e3:.1f} KB)"))
     return 0
 
