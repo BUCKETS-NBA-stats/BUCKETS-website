@@ -31,6 +31,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts.ingest.nba_playtypes import atomic_write_parquet, ensure_dir, with_retries  # noqa: E402
+from scripts.ingest.nba_tracking_posted import held_back_games  # noqa: E402
 
 
 def fetch_player_opponents(season: str, season_type: str) -> pd.DataFrame:
@@ -39,6 +40,10 @@ def fetch_player_opponents(season: str, season_type: str) -> pd.DataFrame:
         return leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
                                            player_or_team_abbreviation="P").get_data_frames()[0]
     g = with_retries(_call, "NBA player game log")
+    # Games NBA.com hasn't posted tracking data for yet are left out (nba_tracking_posted.py)
+    slug = "regular" if season_type == "Regular Season" else "playoffs"
+    held = held_back_games(os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug))
+    g = g[~g["GAME_ID"].astype(str).str.zfill(10).isin(held)]
     # MATCHUP is "GSW vs. HOU" (home) or "GSW @ HOU" (away): the opponent is the last word
     out = pd.DataFrame({
         "PLAYER_ID": g["PLAYER_ID"].astype("int64"),

@@ -7,7 +7,8 @@
 #
 # Requirements:
 #   - Must be run as Administrator
-#   - Machine timezone should be set to Central Time for the 4:00 AM trigger to be correct
+#   - Machine timezone should be set to Central Time for the 1:00 PM trigger to be correct
+#     (NBA.com posts the night's tracking data around 10 AM Central; see scripts/ingest/nba_tracking_posted.py)
 #
 # Log output: C:\BUCKETS\prod\logs\update.log  (written by update.ps1 itself)
 
@@ -16,7 +17,7 @@ $ErrorActionPreference = "Stop"
 $TaskName   = "BUCKETS Daily Refresh (2025-26)"
 $ScriptPath = "C:\BUCKETS\prod\scripts\local\update.ps1"
 $WorkingDir = "C:\BUCKETS\prod"
-$RunAt      = "04:00"
+$RunAt      = "13:00"
 
 # ---- Check for admin rights ----
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -43,7 +44,7 @@ try {
         -Argument   "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$ScriptPath`"" `
         -WorkingDirectory $WorkingDir
 
-    # ---- Trigger: daily at 4:00 AM (machine local time) ----
+    # ---- Trigger: daily at 1:00 PM (machine local time) ----
     $Trigger = New-ScheduledTaskTrigger -Daily -At $RunAt
 
     # ---- Settings ----

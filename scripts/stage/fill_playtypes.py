@@ -7,7 +7,8 @@ build_stage_season.py.
 
 Steps, per season:
   1c  Games missing from NBA.com's data: each team's play-type totals and its players' listed rows
-      are scaled by the team's games / its games in the play-type data.
+      are scaled by the team's games / its games in the play-type data (down, too, for a team whose
+      games left out until NBA.com posts their tracking data are already in its play-type data).
   1b  Rows NBA.com listed on an earlier day and dropped since (nba_playtypes_last_seen.parquet)
       are kept at their last listed numbers.
   1a  For each team, a grid of players x play types holds the plays NBA.com doesn't list:
@@ -295,15 +296,21 @@ def fill_season(df_pt: pd.DataFrame, team_tot: pd.DataFrame, team_games: pd.Data
 
     # 1c: scale team totals and listed rows by the team's games / its games in the play-type data
     tt = counts(team_tot)
-    team_gp = tg.drop_duplicates("TEAM_ID").set_index("TEAM_ID")["TEAM_GP"]
-    tt["f"] = (tt["TEAM_ID"].map(team_gp) / tt["GP"]).clip(lower=1.0).fillna(1.0)
+    # A team's games left out until NBA.com posts their tracking data (TEAM_HELD_BACK) may already be in
+    # its play-type data; its totals then come down by up to those games
+    teams = tg.drop_duplicates("TEAM_ID").set_index("TEAM_ID")
+    team_gp = teams["TEAM_GP"]
+    held = teams["TEAM_HELD_BACK"] if "TEAM_HELD_BACK" in teams else pd.Series(0, index=teams.index)
+    floor = (team_gp / (team_gp + held)).where(team_gp + held > 0, 1.0)
+    tt["f"] = (tt["TEAM_ID"].map(team_gp) / tt["GP"]).fillna(1.0)
+    tt["f"] = tt["f"].clip(lower=tt["TEAM_ID"].map(floor).fillna(1.0).clip(upper=1.0))
     listed = counts(df_pt)
     listed = listed.merge(tt[["TEAM_ID", "PLAY_TYPE", "f"]], on=["TEAM_ID", "PLAY_TYPE"], how="left")
     listed["f"] = listed["f"].fillna(1.0)
     for s in STATS:
         tt[s] = tt[s] * tt["f"]
         listed[s] = listed[s] * listed["f"]
-    n_scaled = int((tt["f"] > 1).sum())
+    n_scaled = int((tt["f"] != 1).sum())
     listed["SOURCE"] = "listed"
 
     # 1b: rows listed on an earlier day and missing today, at their last listed numbers

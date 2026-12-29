@@ -1,5 +1,7 @@
 # scripts/local/update.ps1
-# Runs: pull -> ingest -> stage -> validate -> calculate (the regular season, then the playoffs while
+# Runs at 1 PM Central (scripts/local/create_scheduled_task.ps1), after NBA.com posts the night's
+# tracking data (about 10 AM).
+# Runs: pull -> tracking check -> ingest -> stage -> validate -> calculate (the regular season, then the playoffs while
 # they're on) -> master -> test -> commit+push (if changed)
 # Uses config from: config\buckets.json
 # Writes logs to: logs\update.log
@@ -94,6 +96,12 @@ try {
   # ---- One season type: ingest / stage / validate / calculate (stop immediately if any fails) ----
   function Invoke-SeasonType($Type) {
     Write-Log "--- $Season $Type ---"
+    # Games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot) for yet: every
+    # ingest below leaves them out until it has, so a player's numbers don't move the next day
+    Write-Log "Checking which games have tracking data posted..."
+    & $VenvPython scripts/ingest/nba_tracking_posted.py --season $Season --season-type $Type
+    if ($LASTEXITCODE -ne 0) { throw "Tracking data check failed (exit code $LASTEXITCODE)." }
+
     Write-Log "Running ingest..."
     & $VenvPython scripts/ingest/run_ingest.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Ingest failed (exit code $LASTEXITCODE)." }

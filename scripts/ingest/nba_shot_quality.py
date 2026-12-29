@@ -53,6 +53,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts.calculate.config import XFG_FIRST_SEASON  # noqa: E402
+from scripts.ingest.nba_tracking_posted import held_back_games  # noqa: E402
 
 SHOT_LOG_URL = "https://stats.nba.com/stats/shotqualityshotlog?LeagueID=00&GameID={game_id}"
 PBP_URL = "https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_{game_id}.json"
@@ -180,6 +181,11 @@ def main() -> int:
 
     games = fetch_game_list(season, season_type)
     print(f"[INFO] {season} {season_type}: {len(games)} games played")
+    # Games NBA.com hasn't posted tracking data for yet are left out (nba_tracking_posted.py)
+    held = held_back_games(raw_dir)
+    if held:
+        games = games[~games["game_id"].astype(str).str.zfill(10).isin(held)].reset_index(drop=True)
+        print(f"[INFO] {len(held)} games left out until NBA.com posts their tracking data")
     write_data_through(games, season, season_type)
     today = date.today()
     fetched = pending = 0

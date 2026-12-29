@@ -1,0 +1,183 @@
+"""
+scripts/ingest/nba_tracking_posted.py
+
+Which games NBA.com hasn't posted camera-tracking data for yet. The box score and the play-by-play are
+up within an hour or two of a game, but the tracking data (passing, touches, catch-and-shoot and
+pull-up shots) comes about half a day later (around 10 AM Central the next morning), and now and then
+a game takes several days. Counting a game's box score before its passes understates everyone who
+played in it, and their numbers move on the next day even if they don't play.
+
+So each run we leave out the games NBA.com hasn't posted tracking data for, from every source, until
+it has. A game is left out for at most MAX_HOLD_DAYS days; after that it counts without its tracking
+data (a [WARN] names it).
+
+How we find them (a few requests): each team's games in NBA.com's game log against its games in the
+passing data. For a team short of games, we look back over its last LOOKBACK_GAMES games, a date at a
+time, for the dates the passing data doesn't have the team. A game is left out if either team's
+passing is missing for it.
+
+Output:
+    assets/data/raw/{season}/{season_type_slug}/nba_held_back_games.json
+        {"checked_at_utc", "season", "season_type", "games": [{"game_id", "game_date", "teams",
+         "missing_for"}]}; read by held_back_games() below
+    reports/nba_tracking_posted.json
+
+Used by (each leaves these games out): run_ingest.py (season totals), nba_playtypes.py (games with
+each team), nba_pbp_shots.py (the game list, nba_games.parquet, which the play-by-play possessions and
+league averages read), nba_shot_quality.py and nba_opponents.py.
+
+Usage:
+    .venv/Scripts/python.exe scripts/ingest/nba_tracking_posted.py --season 2026-27 --season-type "Regular Season"
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+from datetime import date, datetime, timezone
+
+import pandas as pd
+from nba_api.stats.endpoints import leaguedashptstats, leaguegamelog
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from scripts.ingest.nba_playtypes import ensure_dir, with_retries  # noqa: E402
+
+TRACKING_FIRST_SEASON = "2013-14"   # NBA.com's camera tracking starts here
+LOOKBACK_GAMES = 10                 # how far back we look for a team's missing games
+MAX_HOLD_DAYS = 7                   # a game left out longer than this counts without its tracking data
+STALE_HOURS = 24                    # a list checked longer ago than this is ignored (an old season's file)
+FILENAME = "nba_held_back_games.json"
+
+
+def held_back_games(raw_dir: str) -> set[str]:
+    """Game IDs (ten digits) the last check left out; empty if there was no check in the last
+    STALE_HOURS hours (the daily run checks first, before every ingest)."""
+    path = os.path.join(raw_dir, FILENAME)
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(d["checked_at_utc"])).total_seconds() / 3600
+    if age > STALE_HOURS:
+        print(f"[WARN] {path.replace(chr(92), '/')} was checked {age:.0f} hours ago; no games left out")
+        return set()
+    return {str(g["game_id"]).zfill(10) for g in d["games"]}
+
+
+def fetch_team_games(season: str, season_type: str) -> pd.DataFrame:
+    """One row per team per game: GAME_ID, GAME_DATE, TEAM_ID, TEAM_ABBREVIATION."""
+    def _call() -> pd.DataFrame:
+        return leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
+                                           player_or_team_abbreviation="T", timeout=60).get_data_frames()[0]
+    g = with_retries(_call, "NBA team game log")
+    g = g[["GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION"]].copy()
+    g["GAME_ID"] = g["GAME_ID"].astype(str).str.zfill(10)
+    g["GAME_DATE"] = g["GAME_DATE"].astype(str).str[:10]
+    return g
+
+
+def fetch_team_passing(season: str, season_type: str, day: str | None = None) -> pd.DataFrame:
+    """Each team's passing (TEAM_ID, GP): the season so far, or one date (only the teams NBA.com has
+    posted for it)."""
+    d = datetime.strptime(day, "%Y-%m-%d").strftime("%m/%d/%Y") if day else ""
+
+    def _call() -> pd.DataFrame:
+        return leaguedashptstats.LeagueDashPtStats(
+            season=season, season_type_all_star=season_type, per_mode_simple="Totals",
+            pt_measure_type="Passing", player_or_team="Team",
+            date_from_nullable=d, date_to_nullable=d, timeout=60).get_data_frames()[0]
+    return with_retries(_call, f"NBA team passing {day or season}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--season", required=True, help='e.g. "2026-27"')
+    parser.add_argument("--season-type", required=True, help='e.g. "Regular Season"')
+    args = parser.parse_args()
+
+    season, season_type = args.season, args.season_type
+    season_type_slug = "regular" if season_type == "Regular Season" else "playoffs"
+    raw_dir = os.path.join(REPO_ROOT, "assets", "data", "raw", season, season_type_slug)
+    out_path = os.path.join(raw_dir, FILENAME)
+    report_path = os.path.join(REPO_ROOT, "reports", "nba_tracking_posted.json")
+    ensure_dir(raw_dir)
+    ensure_dir(os.path.dirname(report_path))
+
+    held: list[dict] = []
+    counted_anyway: list[dict] = []
+    unexplained: dict[str, int] = {}
+    short: dict[str, int] = {}
+    dates_checked: list[str] = []
+    if season >= TRACKING_FIRST_SEASON:
+        games = fetch_team_games(season, season_type)
+        if not games.empty:
+            time.sleep(1)
+            passing = fetch_team_passing(season, season_type)
+            gp = games.groupby("TEAM_ID")["GAME_ID"].nunique()
+            gap = (gp - passing.set_index("TEAM_ID")["GP"].reindex(gp.index).fillna(0)).astype(int)
+            abbr = games.drop_duplicates("TEAM_ID").set_index("TEAM_ID")["TEAM_ABBREVIATION"]
+            short = {abbr[t]: int(n) for t, n in gap[gap > 0].items()}
+
+            posted: dict[str, set[int]] = {}     # date -> teams NBA.com has passing for
+            missing: dict[str, set[int]] = {}    # game -> teams whose passing for it is missing
+            for team, n in gap[gap > 0].items():
+                found = 0
+                recent = games[games["TEAM_ID"] == team].sort_values("GAME_DATE", ascending=False)
+                for g in recent.head(LOOKBACK_GAMES).itertuples(index=False):
+                    if g.GAME_DATE not in posted:
+                        time.sleep(1)
+                        posted[g.GAME_DATE] = set(fetch_team_passing(season, season_type, g.GAME_DATE)["TEAM_ID"])
+                        dates_checked.append(g.GAME_DATE)
+                    if team not in posted[g.GAME_DATE]:
+                        missing.setdefault(g.GAME_ID, set()).add(int(team))
+                        found += 1
+                        if found == n:
+                            break
+                if found < n:
+                    unexplained[abbr[team]] = int(n - found)
+
+            today = date.today()
+            for gid in sorted(missing):
+                rows = games[games["GAME_ID"] == gid]
+                day = rows["GAME_DATE"].iloc[0]
+                entry = {"game_id": gid, "game_date": day, "teams": sorted(rows["TEAM_ABBREVIATION"]),
+                         "missing_for": sorted(abbr[t] for t in missing[gid])}
+                if (today - date.fromisoformat(day)).days > MAX_HOLD_DAYS:
+                    counted_anyway.append(entry)
+                else:
+                    held.append(entry)
+
+    for g in held:
+        print(f"[INFO] Game {g['game_id']} ({g['game_date']}, {' v '.join(g['teams'])}): no tracking data for "
+              f"{', '.join(g['missing_for'])} yet; left out until NBA.com posts it")
+    for g in counted_anyway:
+        print(f"[WARN] Game {g['game_id']} ({g['game_date']}, {' v '.join(g['teams'])}): still no tracking data "
+              f"after {MAX_HOLD_DAYS} days; counted without it")
+    for t, n in unexplained.items():
+        print(f"[INFO] {t}: passing data short {n} games we didn't find in its last {LOOKBACK_GAMES}; counted as they are")
+
+    out = {"checked_at_utc": datetime.now(timezone.utc).isoformat(), "season": season,
+           "season_type": season_type, "games": held}
+    with open(out_path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2)
+    os.replace(out_path + ".tmp", out_path)
+
+    report = {
+        "generated_at_utc": out["checked_at_utc"], "season": season, "season_type": season_type, "ok": True,
+        "teams_short_in_passing": short, "dates_checked": sorted(dates_checked),
+        "games_left_out": held, "games_counted_without_tracking": counted_anyway,
+        "teams_short_not_found": unexplained, "output": out_path.replace("\\", "/"),
+    }
+    with open(report_path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    os.replace(report_path + ".tmp", report_path)
+    print(f"[OK]   {season} {season_type}: {len(held)} games left out until NBA.com posts their tracking data")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

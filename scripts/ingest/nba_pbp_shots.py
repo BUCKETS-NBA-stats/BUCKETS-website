@@ -59,6 +59,10 @@ from nba_api.stats.endpoints import leaguegamelog, playbyplayv3
 from nba_api.stats.library.http import STATS_HEADERS
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from scripts.ingest.nba_tracking_posted import held_back_games  # noqa: E402
 
 LIVE_FIRST_SEASON = "2019-20"   # the live feed returns 403 for earlier games
 PBP_URL = "https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_{game_id}.json"
@@ -427,6 +431,12 @@ def main() -> int:
     os.makedirs(game_dir, exist_ok=True)
 
     games = fetch_game_list(season, season_type)
+    # Games NBA.com hasn't posted tracking data for yet (nba_tracking_posted.py) are left out here and
+    # in nba_games.parquet, so the play-by-play possessions and league averages leave them out too
+    held = held_back_games(raw_dir)
+    if held:
+        games = games[~games["game_id"].isin(held)].reset_index(drop=True)
+        print(f"[INFO] {len(held)} games left out until NBA.com posts their tracking data", flush=True)
     write_games(games, raw_dir)
     rosters = {} if live else fetch_rosters(season, season_type)   # live: fetched on the first missing game
     box_fga = games.set_index("game_id")["fga"]

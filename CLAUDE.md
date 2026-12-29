@@ -8,7 +8,7 @@ BUCKETS is a custom NBA stats website at creatingbuckets.com, hosted on Cloudfla
 - **Data pipeline**: Python scripts running on a local Windows machine, pushing to GitHub
 - **Hosting**: Cloudflare Pages (project buckets-website) builds the site on every push to main: scripts/site/build_publish.py copies the site's files into _site/, which Cloudflare publishes at creatingbuckets.com (and www.creatingbuckets.com). The old GitHub Pages address (buckets-nba-stats.github.io/BUCKETS-website) still serves the repo, but every page sends its visitors on to the same page at creatingbuckets.com (the first line of partials/head.html)
 - **Repo structure**: Two local clones — `C:\BUCKETS\dev` (development/testing) and `C:\BUCKETS\prod` (daily scheduled runs). Both track the same GitHub repo.
-- **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` early each morning (registered by `scripts/local/create_scheduled_task.ps1`)
+- **Daily automation**: Windows Task Scheduler runs `scripts/local/update.ps1` from `prod` at 1 PM Central, after NBA.com posts the night's tracking data around 10 AM (registered by `scripts/local/create_scheduled_task.ps1`). Games whose tracking data isn't posted yet are left out of every source until it is (scripts/ingest/nba_tracking_posted.py)
 - **Season types**: each season has a regular season and a playoffs. Playoff files end in `-playoffs` (or `__playoffs` in staging); docs/playoffs_plan.md has the method
 
 ## Data Flow
@@ -86,7 +86,8 @@ Staging parquet: 350 columns covering all raw source data.
 ## Important Scripts
 | Script | Purpose |
 |--------|---------|
-| scripts/ingest/run_ingest.py | NBA.com traditional + passing totals. Where NBA.com's player game logs disagree with its league game log for a game, corrects those players' season totals from the game's box score, each run (nothing saved) |
+| scripts/ingest/nba_tracking_posted.py | Runs first each night: the games NBA.com hasn't posted tracking data (passing, touches, catch-and-shoot / pull-up shots) for yet, which come about half a day after the box score. The season totals, games with each team, play-by-play, shot quality and playoff opponents leave them out until they're posted (at most 7 days) |
+| scripts/ingest/run_ingest.py | NBA.com traditional + passing totals. Where NBA.com's player game logs disagree with its league game log for a game, corrects those players' season totals from the game's box score, each run (nothing saved). Takes out the games nba_tracking_posted.py leaves out |
 | scripts/ingest/nba_playtypes.py | NBA.com play types (11 categories) |
 | scripts/ingest/nba_tracking_shots.py | NBA.com tracking shot data |
 | scripts/ingest/nba_pbp_shots.py | NBA.com play-by-play shots: distance, description, assister; and-ones after each passer's assists and the league's points per free-throw trip. Checks every game's shots and makes against the box score |

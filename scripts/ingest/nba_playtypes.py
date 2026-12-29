@@ -88,7 +88,8 @@ BOX_COLS = ["FGA", "FGM", "FG3M", "FTA", "FTM", "TOV", "PTS"]
 
 def fetch_player_team_games(season: str, season_type: str) -> pd.DataFrame:
     """Games (GP), minutes (MIN) and box score (BOX_COLS) each player had with each team, the date of
-    his first game there, and the team's games (TEAM_GP). Staging uses these with the team totals to
+    his first game there, the team's games (TEAM_GP) and its games left out until NBA.com posts their
+    tracking data (TEAM_HELD_BACK). Staging uses these with the team totals to
     fill games missing from NBA.com's play-type data and the plays NBA.com doesn't list for a player
     (docs/filling_every_cell_plan.md, 1a): his box score with a team minus his listed rows there."""
     def _call() -> pd.DataFrame:
@@ -97,10 +98,19 @@ def fetch_player_team_games(season: str, season_type: str) -> pd.DataFrame:
         ).get_data_frames()[0]
 
     log = with_retries(_call, "NBA player game log", attempts=5)
+    # Games NBA.com hasn't posted tracking data for yet are left out (nba_tracking_posted.py);
+    # TEAM_HELD_BACK counts them, as the team's play-type data may already hold them
+    from scripts.ingest.nba_tracking_posted import held_back_games
+    slug = "regular" if season_type == "Regular Season" else "playoffs"
+    held = held_back_games(os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug))
+    gid = log["GAME_ID"].astype(str).str.zfill(10)
+    team_held = log[gid.isin(held)].groupby("TEAM_ID")["GAME_ID"].nunique()
+    log = log[~gid.isin(held)]
     out = (log.groupby(["PLAYER_ID", "TEAM_ID", "TEAM_ABBREVIATION"], as_index=False)
               .agg(GP=("GAME_ID", "nunique"), MIN=("MIN", "sum"), FIRST_GAME_DATE=("GAME_DATE", "min"),
                    **{c: (c, "sum") for c in BOX_COLS}))
     out["TEAM_GP"] = out["TEAM_ID"].map(log.groupby("TEAM_ID")["GAME_ID"].nunique())
+    out["TEAM_HELD_BACK"] = out["TEAM_ID"].map(team_held).fillna(0).astype("int64")
     return out
 
 

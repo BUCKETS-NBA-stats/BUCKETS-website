@@ -16,6 +16,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts.ingest.nba_policy import validate_player_totals_df  # noqa: E402
+from scripts.ingest.nba_tracking_posted import held_back_games  # noqa: E402
 
 T = TypeVar("T")
 
@@ -66,7 +67,79 @@ def fetch_traditional_totals(season: str, season_type: str) -> pd.DataFrame:
 
     df = with_retries(_call, "NBA traditional totals", attempts=5)
     validate_player_totals_df(df, "nba_traditional_totals", min_rows=150)
-    return fix_wrong_game_logs(df, season, season_type)
+    pgl, lgl, tgl = fetch_game_logs(season, season_type)
+    held = held_back_games(raw_dir_for(season, season_type))
+    df = take_out_held_back(df, pgl, held)
+    return fix_wrong_game_logs(df, pgl[~pgl["GAME_ID"].isin(held)], lgl[~lgl["GAME_ID"].isin(held)], tgl)
+
+
+def raw_dir_for(season: str, season_type: str) -> str:
+    slug = "regular" if season_type == "Regular Season" else "playoffs"
+    return os.path.join(REPO_ROOT, "assets", "data", "raw", season, slug)
+
+
+def fetch_game_logs(season: str, season_type: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """NBA.com's player game logs (playergamelogs: what its season totals add up), its league game log
+    for players and for teams (leaguegamelog). GAME_ID as ten digits."""
+    def _player_logs() -> pd.DataFrame:
+        return playergamelogs.PlayerGameLogs(season_nullable=season, season_type_nullable=season_type,
+                                             timeout=60).get_data_frames()[0]
+
+    def _league_log(level: str) -> Callable[[], pd.DataFrame]:
+        return lambda: leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
+                                                   player_or_team_abbreviation=level,
+                                                   timeout=60).get_data_frames()[0]
+
+    pgl = with_retries(_player_logs, "NBA player game logs", attempts=5)
+    time.sleep(1)
+    lgl = with_retries(_league_log("P"), "NBA league game log (players)", attempts=5)
+    time.sleep(1)
+    tgl = with_retries(_league_log("T"), "NBA league game log (teams)", attempts=5)
+    for g in (pgl, lgl, tgl):
+        if "GAME_ID" in g.columns:
+            g["GAME_ID"] = g["GAME_ID"].astype(str).str.zfill(10)
+    return pgl, lgl, tgl
+
+
+# Season-total columns that add up game by game
+SUM_STATS = ["MIN", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "TOV", "STL",
+             "BLK", "BLKA", "PF", "PFD", "PTS", "PLUS_MINUS", "NBA_FANTASY_PTS", "DD2", "TD3", "WNBA_FANTASY_PTS"]
+
+
+def take_out_held_back(df: pd.DataFrame, pgl: pd.DataFrame, held: set[str]) -> pd.DataFrame:
+    """Season totals without the games NBA.com hasn't posted tracking data for yet
+    (nba_tracking_posted.py): each player's rows for those games in the player game logs, which his
+    totals add up, come off his totals. A player with no other game is left out."""
+    if not held or pgl.empty:
+        return df
+    out = pgl[pgl["GAME_ID"].isin(held)]
+    if out.empty:
+        return df
+    df = df.copy()
+    sums = out.groupby("PLAYER_ID")[[c for c in SUM_STATS if c in out.columns]].sum()
+    wl = out.groupby("PLAYER_ID")["WL"].agg(W=lambda s: int((s == "W").sum()), L=lambda s: int((s == "L").sum()))
+    gp = out.groupby("PLAYER_ID")["GAME_ID"].nunique()
+    row = df["PLAYER_ID"].isin(gp.index)
+    pid = df.loc[row, "PLAYER_ID"]
+    for c in sums.columns:
+        if c in df.columns:
+            df.loc[row, c] = df.loc[row, c] - pid.map(sums[c]).values
+    df.loc[row, "GP"] = df.loc[row, "GP"] - pid.map(gp).values
+    for c in ("W", "L"):
+        if c in df.columns:
+            df.loc[row, c] = df.loc[row, c] - pid.map(wl[c]).values
+    if "W_PCT" in df.columns:
+        n = df.loc[row, "W"] + df.loc[row, "L"]
+        df.loc[row, "W_PCT"] = (df.loc[row, "W"] / n.where(n > 0)).round(3).fillna(0.0)
+    for made, att, pct in [("FGM", "FGA", "FG_PCT"), ("FG3M", "FG3A", "FG3_PCT"), ("FTM", "FTA", "FT_PCT")]:
+        if pct in df.columns:
+            a = df.loc[row, att]
+            df.loc[row, pct] = (df.loc[row, made] / a.where(a > 0)).round(3).fillna(0.0)
+    gone = df["GP"] <= 0
+    df = df[~gone].reset_index(drop=True)
+    print(f"[INFO] Season totals: {len(held)} games left out until NBA.com posts their tracking data "
+          f"({int(row.sum())} players; {int(gone.sum())} with no other game)")
+    return df
 
 
 # Counting stats in the season totals that a wrong game can throw off
@@ -87,7 +160,8 @@ def box_minutes(m) -> float:
     return int(mm) + float(ss) / 60
 
 
-def fix_wrong_game_logs(df: pd.DataFrame, season: str, season_type: str) -> pd.DataFrame:
+def fix_wrong_game_logs(df: pd.DataFrame, pgl: pd.DataFrame, lgl: pd.DataFrame,
+                        tgl: pd.DataFrame) -> pd.DataFrame:
     """NBA.com's season totals add up its player game logs (playergamelogs). Now and then a game's
     rows there stay wrong for days, short of what the player did (MIL-MIN on Dec 23, 2026: Bones
     Hyland 9 FGA and 8 points against 14 and 16 in the game). The league game log (leaguegamelog)
@@ -97,20 +171,6 @@ def fix_wrong_game_logs(df: pd.DataFrame, season: str, season_type: str) -> pd.D
     players' numbers from the game's box score (checked against the league game log and the final
     score) and correct their season totals by the difference. Nothing is saved: once NBA.com fixes
     its game logs, the two agree, no game is corrected and the totals are NBA.com's own again."""
-    def _player_logs() -> pd.DataFrame:
-        return playergamelogs.PlayerGameLogs(season_nullable=season, season_type_nullable=season_type,
-                                             timeout=60).get_data_frames()[0]
-
-    def _league_log(level: str) -> Callable[[], pd.DataFrame]:
-        return lambda: leaguegamelog.LeagueGameLog(season=season, season_type_all_star=season_type,
-                                                   player_or_team_abbreviation=level,
-                                                   timeout=60).get_data_frames()[0]
-
-    pgl = with_retries(_player_logs, "NBA player game logs", attempts=5)
-    time.sleep(1)
-    lgl = with_retries(_league_log("P"), "NBA league game log (players)", attempts=5)
-    time.sleep(1)
-    tgl = with_retries(_league_log("T"), "NBA league game log (teams)", attempts=5)
     if pgl.empty or lgl.empty:
         return df
 
