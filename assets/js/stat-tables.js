@@ -243,7 +243,8 @@
 
 	// Shooting columns at the end of a view, on the pages that ask for them (create with shooting: true): the
 	// context's shots, as the Player Snapshot's shot chart shows them (shotCells), with FGA and FTA in the
-	// page's unit. Scoring shows all his shots. FT% is always his box score FT%, over all his free throws.
+	// page's unit, and TS% overall where the shot chart shows FG%. Scoring shows all his shots. FT% is always
+	// his box score FT%, over all his free throws.
 	// Distances and catch-and-shoot % by context start in 2013-14 (camera tracking); catch-and-shoot % for
 	// all shots too. The block is one group on a phone (one button), its parts' headers shown there too.
 	var SHOOTING = { onball: 'On-ball', space: 'Off-ball: Space', crash: 'Off-ball: Crash', transition: 'Transition',
@@ -254,7 +255,8 @@
 		function fga(title, key) { return col('fga', 'FGA', title, key, { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }); }
 		function fg(title, key) { return col('pct', 'FG%', title, key, { vs: 'pct' }); }
 		var parts = [
-			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), fg(null, name + ' FG%')] },
+			// Overall: TS% (the context's free throws over his FT%, as its FTA)
+			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), col('pct', 'TS%', est, name + ' TS%', { vs: 'pct' })] },
 			{ label: 'Free throws', cols: [
 				col('fga', 'FTA', est, name + ' FTA', { total: true }),
 				col('pct', 'FT%', all ? null : 'Overall FT%', 'Total FT%')

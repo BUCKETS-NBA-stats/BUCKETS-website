@@ -44,8 +44,9 @@ spans in VIEW_SPANS (VIEW_STATS; blank for the other spans), summed up the same 
 and the shooting columns at the end of the On-ball, Space, Crash, Transition and Scoring views (SHOOT_SUMS,
 SHOOT_PCTS; the page shows FGA and FTA per game from the span's Games):
     FGA, FTA, Games            his totals over the span
-    FG%, FT%, catch-and-shoot  weighted by the attempts they're out of (FG% from a distance by its FGA,
-                               catch-and-shoot % by the FGA from its distance, FT% by FTA). A season that
+    TS%, FG%, FT%,             weighted by the attempts they're out of (TS% by true shooting attempts,
+    catch-and-shoot            FGA + 0.44 x FTA; FG% from a distance by its FGA, catch-and-shoot % by the
+                               FGA from its distance, FT% by FTA). A season that
                                leaves one blank (too few shots) is left out of it
     from 2013-14 (TRACKED)     distances by context, 3P% by context and catch-and-shoot %: from the span's
                                seasons from 2013-14 on (blank if none). Their FGA is his FGA per game over
@@ -55,7 +56,8 @@ SHOOT_PCTS; the page shows FGA and FTA per game from the span's Games):
                                "{column} vs expected" = (his attempts - the attempts we expect) per 75 of his
                                possessions, each season's expected attempts his expected plays (plays - rPlays)
                                x that season's league attempts per play; each FG% column's "{column} vs league" =
-                               his percentage minus the league's, each season's gap weighted by his attempts
+                               his percentage minus the league's (TS% overall, FG% from each distance), each
+                               season's gap weighted by the attempts it's out of
 
 Columns (one row per season type, span and player):
     Season type         RS or Playoffs
@@ -146,7 +148,7 @@ SHOOT_SUMS = ["Games"] + [f"{c} {k}" for c in SHOOT_CONTEXTS
                           for k in ("FGA", "FTA", *(f"{d} FGA" for d in (*DISTANCES, "3PT")))]
 SHOOT_PCTS = {"Total FT%": "Total FTA"}
 for _c in SHOOT_CONTEXTS:
-    SHOOT_PCTS[f"{_c} FG%"] = f"{_c} FGA"
+    SHOOT_PCTS[f"{_c} TS%"] = f"{_c} TSA"          # true shooting attempts: FGA + 0.44 x FTA (add_tsa)
     for _d in DISTANCES:
         SHOOT_PCTS[f"{_c} {_d} eFG%"] = f"{_c} {_d} FGA"
     SHOOT_PCTS[f"{_c} 3PT FG%"] = f"{_c} 3PT FGA"
@@ -155,10 +157,14 @@ for _c in SHOOT_CONTEXTS:
 TRACKED_FROM = 2014                     # 2013-14 (end year): camera tracking
 TRACKED = {k for k in [*SHOOT_SUMS, *SHOOT_PCTS] if "catch-and-shoot" in k or (
     not k.startswith("Total") and any(f" {d} " in k for d in (*DISTANCES, "3PT")))}
-SHOOT_CHART = [c for c in dict.fromkeys([*SHOOT_SUMS, *SHOOT_PCTS]) if c != "Games" and not c.endswith(" eFG%")]
-# Gaps from average for the colours: (name, FGA column, FG% column) for the contexts above
-GAP_PAIRS = [p for p in ls.PAIRS if p[0] in SHOOT_CONTEXTS]
-GAPS = [c for _, fga, pct in GAP_PAIRS for c in (fga + ls.VS_FGA, pct + ls.VS_PCT)]
+IN_MASTER = (" eFG%", " TS%")           # the combined CSV's columns; the rest are the shot chart's
+SHOOT_CHART = [c for c in dict.fromkeys([*SHOOT_SUMS, *SHOOT_PCTS]) if c != "Games" and not c.endswith(IN_MASTER)]
+# Gaps from average for the colours, for the contexts above: each FGA column's (name, FGA column), and each
+# percentage's (percentage, the attempts it's weighted by): FG% from each distance, and TS% overall
+GAP_FGA = [(n, fga) for n, fga, _ in ls.PAIRS if n in SHOOT_CONTEXTS]
+GAP_PCTS = [(pct, fga) for n, fga, pct in ls.PAIRS if n in SHOOT_CONTEXTS and pct != f"{n} FG%"] + [
+    (ts, f"{n} TSA") for n, ts, _, _ in ls.TS]
+GAPS = [fga + ls.VS_FGA for _, fga in GAP_FGA] + [pct + ls.VS_PCT for pct, _ in GAP_PCTS]
 GAP_DIGITS = 2
 
 VIEW_INPUTS = [f"{c} Turnovers/g" for c in ("Off-ball: Space", "Off-ball: Crash", "Off-ball: Connect")] + [
@@ -196,15 +202,21 @@ def span_value(seasons: pd.DataFrame, stat: str = VALUE) -> float | None:
     return float((v[has] * weight).sum() / weight.sum())
 
 
+def add_tsa(seasons: pd.DataFrame) -> pd.DataFrame:
+    """Each context's true shooting attempts ("{context} TSA" = FGA + 0.44 x FTA), what its TS% is out of."""
+    return seasons.assign(**{f"{n} TSA": seasons[fga] + 0.44 * seasons[fta] for n, _, fga, fta in ls.TS})
+
+
 def add_expected(seasons: pd.DataFrame, avg: dict) -> pd.DataFrame:
-    """Each season's expected attempts in each GAP_PAIRS FGA column ("{column} expected": expected plays x the
-    league's attempts per play) and its FG% minus the league's ("{column} gap")."""
+    """Each season's expected attempts in each GAP_FGA column ("{column} expected": expected plays x the
+    league's attempts per play) and each GAP_PCTS percentage minus the league's ("{column} gap")."""
     year = seasons["Year"]
     extra = {}
-    for name, fga, pct in GAP_PAIRS:
+    for name, fga in GAP_FGA:
         ctx = ls.CONTEXT_OF[name]
         per_play = year.map(lambda y: avg.get(y, {}).get(fga)).astype(float)
         extra[fga + " expected"] = (seasons[f"{ctx} Plays/g"] - seasons[f"{ctx} rPlays/g"]) * seasons["Games"] * per_play
+    for pct, _ in GAP_PCTS:
         extra[pct + " gap"] = seasons[pct] - year.map(lambda y: avg.get(y, {}).get(pct)).astype(float)
     return seasons.assign(**extra)
 
@@ -214,12 +226,13 @@ def span_gaps(seasons: pd.DataFrame) -> dict:
     later = (seasons["yr"] >= TRACKED_FROM).to_numpy()
     poss = seasons["Possessions"].to_numpy(float)
     out = {}
-    for _, fga, pct in GAP_PAIRS:
+    for _, fga in GAP_FGA:
         use = later if fga in TRACKED else np.ones(len(seasons), bool)
         a, e = seasons[fga].to_numpy(float)[use], seasons[fga + " expected"].to_numpy(float)[use]
         ok = len(a) and not np.isnan(a).any() and not np.isnan(e).any() and poss[use].sum() > 0
         out[fga + ls.VS_FGA] = float((a.sum() - e.sum()) / poss[use].sum() * 75) if ok else None
-        g, w = seasons[pct + " gap"].to_numpy(float), seasons[fga].to_numpy(float)
+    for pct, by in GAP_PCTS:
+        g, w = seasons[pct + " gap"].to_numpy(float), seasons[by].to_numpy(float)
         has = ~np.isnan(g) & ~np.isnan(w) & (later if pct in TRACKED else True)
         out[pct + ls.VS_PCT] = float((g[has] * w[has]).sum() / w[has].sum()) if w[has].sum() > 0 else None
     return out
@@ -276,14 +289,15 @@ def peaks(master: pd.DataFrame) -> pd.DataFrame:
         every = master[(master["Season type"] == kind) & master["Player"].notna()].copy()
         every["Year"] = every["Year"].str.strip()
         every["yr"] = every["Year"].str[:4].astype(int) + 1
-        every = add_expected(every, ls.averages(every))      # the league's averages over every player
+        every = add_expected(add_tsa(every), ls.averages(every))      # the league's averages over every player
         games = {pl: dict(zip(g["yr"], g["Games"])) for pl, g in every.groupby("Player")}
         m = add_weights(every[every[VALUE].notna()
                               & (round_like_page(every["Possessions"], 0) >= MIN_POSS[kind])])
         m[EST] = round_like_page(m[EST].astype(float), digits(EST)).fillna(0)
         m = m[list(dict.fromkeys(["Player", "Year", "yr", EST, "Possessions", *WEIGHTS, *WEIGHTS.values(),
                                   *SHOOT_SUMS, *SHOOT_PCTS,
-                                  *(c for _, fga, pct in GAP_PAIRS for c in (fga + " expected", pct + " gap"))]))].copy()
+                                  *SHOOT_PCTS.values(), *(fga + " expected" for _, fga in GAP_FGA),
+                                  *(pct + " gap" for pct, _ in GAP_PCTS)]))].copy()
         for player, g in m.groupby("Player"):
             for span, w in best_spans(g.sort_values("yr", kind="mergesort"), kind, games[player]).items():
                 views = VIEW_STATS if span in VIEW_SPANS else {}
@@ -325,7 +339,7 @@ def main() -> int:
                                                      *WEIGHTS, *PLAYS, *VIEW_INPUTS,
                                                      *(f"{c} Plays/g" for c in CONTEXTS),
                                                      *(f"{c} rPlays/g" for c in CONTEXTS),
-                                                     *(k for k in SHOOT_PCTS if k.endswith(" eFG%"))])),
+                                                     *(k for k in SHOOT_PCTS if k.endswith(IN_MASTER))])),
                          float_precision="round_trip")
     keys = ["Player", "Year", "Season type"]
     shots = pd.read_csv(chart, keep_default_na=False, na_values=[""], low_memory=False,

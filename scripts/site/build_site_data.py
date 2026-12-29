@@ -103,7 +103,7 @@ SIMILAR_COUNT = 10          # players in each list
 SHOOTING_CONTEXTS = ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition")
 SHOOTING_COLUMNS = ["Total FT%"] + [
     f"{c} {stat}" for c in SHOOTING_CONTEXTS for stat in (
-        "FGA", "FG%", "FTA", "0-3 ft FGA", "3-10 ft FGA", "10-16 ft FGA", "16 ft-3PT FGA", "3PT FGA", "3PT FG%",
+        "FGA", "FTA", "0-3 ft FGA", "3-10 ft FGA", "10-16 ft FGA", "16 ft-3PT FGA", "3PT FGA", "3PT FG%",
         "16 ft-3PT catch-and-shoot %", "3PT catch-and-shoot %")]
 
 

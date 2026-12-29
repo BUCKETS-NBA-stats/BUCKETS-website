@@ -29,6 +29,8 @@ SHOT_CONTEXT.update({t: "Off-ball: Crash" for t in ("Cut", "Putbacks", "Roll")})
 # (name, FGA column, FG% column): overall and from each distance (eFG% for two-point distances)
 SHOT_PAIRS = [(n, f"{n}{d} FGA", f"{n}{d} " + ("FG%" if d in ("", " 3PT") else "eFG%")) for n in SHOT_CONTEXT
               for d in ("", " 0-3 ft", " 3-10 ft", " 10-16 ft", " 16 ft-3PT", " 3PT")]
+# The stats tables' overall shooting: each context's TS%, out of FGA + 0.44 x FTA
+SHOT_TS = ["Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition"]
 
 
 def shooting_averages(df):
@@ -49,6 +51,11 @@ def shooting_averages(df):
             has = v.notna() & (a > 0)
             if a[has].sum() > 0:
                 avg[pct] = (v[has] * a[has]).sum() / a[has].sum()
+        for n in SHOT_TS:
+            v, w = g[f"{n} TS%"].astype(float), g[f"{n} FGA"].astype(float) + 0.44 * g[f"{n} FTA"].astype(float)
+            has = v.notna() & (w > 0)
+            if w[has].sum() > 0:
+                avg[f"{n} TS%"] = (v[has] * w[has]).sum() / w[has].sum()
         out[season] = avg
     return out
 
@@ -255,7 +262,11 @@ def site_files():
                          - (shown(f"{ctx} Plays/75") - shown(f"{ctx} rPlays/75"))
                          * year.map(lambda y: avg.get(y, {}).get(fga)).astype(float))
                 g_pct = shown(pct) - year.map(lambda y: avg.get(y, {}).get(pct)).astype(float)
-                for c, g in ((fga + " vs expected", g_fga), (pct + " vs league", g_pct)):
+                gs = [(fga + " vs expected", g_fga), (pct + " vs league", g_pct)]
+                if name in SHOT_TS and fga == f"{name} FGA":
+                    ts = f"{name} TS%"
+                    gs.append((ts + " vs league", shown(ts) - year.map(lambda y: avg.get(y, {}).get(ts)).astype(float)))
+                for c, g in gs:
                     v = np.sort(g[poss].dropna().to_numpy())
                     if len(v):
                         lo = v[int(np.floor(cr["trim"] * (len(v) - 1) + 0.5))]
@@ -542,7 +553,7 @@ def peak_shooting(pk, bsc):
     sums = ["Games"] + [f"{c} {k}" for c in ctxs for k in ["FGA", "FTA"] + [f"{d} FGA" for d in dists]]
     pcts = {"Total FT%": "Total FTA"}
     for c in ctxs:
-        pcts[f"{c} FG%"] = f"{c} FGA"
+        pcts[f"{c} TS%"] = f"{c} TSA"        # true shooting attempts, FGA + 0.44 x FTA
         for d in dists:
             pcts[f"{c} {d} " + ("FG%" if d == "3PT" else "eFG%")] = f"{c} {d} FGA"
         pcts[f"{c} 16 ft-3PT catch-and-shoot %"] = f"{c} 16 ft-3PT FGA"
@@ -554,13 +565,15 @@ def peak_shooting(pk, bsc):
         return
     keys = ["Player", "Year", "Season type"]
     ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
-                     usecols=keys + ["Possessions", "Games"] + [k for k in pcts if k.endswith("eFG%")],
+                     usecols=keys + ["Possessions", "Games"] + [k for k in pcts if k.endswith(("eFG%", "TS%"))],
                      float_precision="round_trip")
     ch = pd.read_csv(CHART_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
-                     usecols=keys + [k for k in dict.fromkeys([*sums, *pcts]) if k != "Games" and not k.endswith("eFG%")],
-                     float_precision="round_trip")
+                     usecols=keys + [k for k in dict.fromkeys([*sums, *pcts]) if k != "Games"
+                                     and not k.endswith(("eFG%", "TS%"))], float_precision="round_trip")
     ms = pd.concat([ms, ch.drop(columns=keys)], axis=1)
     ms["Year"] = ms["Year"].str.strip()
+    for c in ctxs:
+        ms[f"{c} TSA"] = ms[f"{c} FGA"] + 0.44 * ms[f"{c} FTA"]
     ms = ms[bsc.round_like_page(ms["Possessions"], 0) >= ms["Season type"].map({"RS": 1000, "Playoffs": 300})]
     part = ms[keys].copy()
     later = ms["Year"] >= "2013-14"
@@ -601,8 +614,10 @@ def peak_gaps(pk, bsc):
     expect, per 75 of his possessions (each season's expected attempts his expected plays, plays - rPlays, x
     that season's league attempts per play in the context, league-shooting.json); FG%, his percentage minus
     the league's, each season weighted by his attempts. Blank for the other spans."""
-    pairs = [p for p in SHOT_PAIRS if p[0] in ("Total", "On-ball", "Off-ball: Space", "Off-ball: Crash", "Transition")]
-    gaps = [c for _, fga, pct in pairs for c in (fga + " vs expected", pct + " vs league")]
+    pairs = [p for p in SHOT_PAIRS if p[0] in SHOT_TS]
+    # Percentages: FG% from each distance (by its FGA) and TS% overall (by FGA + 0.44 x FTA)
+    pcts = [(pct, fga) for n, fga, pct in pairs if pct != f"{n} FG%"] + [(f"{n} TS%", f"{n} TSA") for n in SHOT_TS]
+    gaps = [fga + " vs expected" for _, fga, _ in pairs] + [pct + " vs league" for pct, _ in pcts]
     missing = [c for c in gaps if c not in pk.columns]
     if not check(P, "Peaks: a gap from average for each FGA and FG% shooting column", not missing, missing):
         return
@@ -610,11 +625,14 @@ def peak_gaps(pk, bsc):
     ctxs = sorted({SHOT_CONTEXT[n] for n, *_ in pairs})
     ms = pd.read_csv(MASTER_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
                      usecols=keys + ["Possessions", "Games"] + [f"{c} {k}/g" for c in ctxs for k in ("Plays", "rPlays")]
-                     + [pct for _, _, pct in pairs if pct.endswith("eFG%")], float_precision="round_trip")
+                     + [pct for pct, _ in pcts if pct.endswith(("eFG%", "TS%"))], float_precision="round_trip")
     ch = pd.read_csv(CHART_CSV, keep_default_na=False, na_values=[""], dtype={"Player": str, "Year": str},
-                     usecols=keys + [c for _, fga, pct in pairs for c in (fga, pct) if not c.endswith("eFG%")],
+                     usecols=keys + list(dict.fromkeys([fga for _, fga, _ in pairs] + [f"{n} FTA" for n in SHOT_TS]
+                                                       + [p for p, _ in pcts if not p.endswith(("eFG%", "TS%"))])),
                      float_precision="round_trip")
     ms = pd.concat([ms, ch.drop(columns=keys)], axis=1)
+    for n in SHOT_TS:
+        ms[f"{n} TSA"] = ms[f"{n} FGA"] + 0.44 * ms[f"{n} FTA"]
     ms["Year"] = ms["Year"].str.strip()
     ms = ms[bsc.round_like_page(ms["Possessions"], 0) >= ms["Season type"].map({"RS": 1000, "Playoffs": 300})]
     avg = {}
@@ -626,16 +644,18 @@ def peak_gaps(pk, bsc):
     later = ms["Year"] >= "2013-14"
     tracked = lambda c: not c.startswith("Total") and any(f" {d} " in c for d in ("0-3 ft", "3-10 ft", "10-16 ft", "16 ft-3PT", "3PT"))  # noqa: E731,E501
     part = ms[keys].copy()
-    for name, fga, pct in pairs:
+    for name, fga, _ in pairs:
         ctx = SHOT_CONTEXT[name]
         use = later if tracked(fga) else pd.Series(True, index=ms.index)
         expd = (ms[f"{ctx} Plays/g"] - ms[f"{ctx} rPlays/g"]) * ms["Games"] * look(fga)
         part[fga + "|d"] = (ms[fga] - expd).where(use, 0)
         part[fga + "|p"] = ms["Possessions"].where(use, 0)
         part[fga + "|n"] = ((ms[fga] - expd).isna() & use).astype(int)
-        has = ms[pct].notna() & ms[fga].notna() & use
-        part[pct + "|vw"] = ((ms[pct] - look(pct)) * ms[fga]).where(has, 0)
-        part[pct + "|w"] = ms[fga].where(has, 0)
+    for pct, by in pcts:
+        use = later if tracked(pct) else pd.Series(True, index=ms.index)
+        has = ms[pct].notna() & ms[by].notna() & use
+        part[pct + "|vw"] = ((ms[pct] - look(pct)) * ms[by]).where(has, 0)
+        part[pct + "|w"] = ms[by].where(has, 0)
     views = ("top-1", "stretch-3", "stretch-5", "stretch-7")
     on = pk["Span"].isin(views)
     blank = [c for c in gaps if pk.loc[~on, c].notna().any()]
@@ -645,10 +665,10 @@ def peak_gaps(pk, bsc):
     tot = rows.groupby(["Season type", "Span", "Player"], sort=False).sum(numeric_only=True)
     got = pk.loc[on].set_index(["Season type", "Span", "Player"]).loc[tot.index]
     lines = []
-    for _, fga, pct in pairs:
-        for c, v in ((fga + " vs expected", (tot[fga + "|d"] / tot[fga + "|p"].where(tot[fga + "|p"] > 0) * 75)
-                      .where(tot[fga + "|n"] == 0)),
-                     (pct + " vs league", tot[pct + "|vw"] / tot[pct + "|w"].where(tot[pct + "|w"] > 0))):
-            off = ((got[c] - v).abs() > 0.005 + 1e-9) | (got[c].isna() != v.isna())
-            lines += [f"{i[0]} {i[1]} {i[2]}: {c} {got.at[i, c]}, from his seasons {v[i]:.4f}" for i in off[off].index][:5]
+    want = [(fga + " vs expected", (tot[fga + "|d"] / tot[fga + "|p"].where(tot[fga + "|p"] > 0) * 75)
+             .where(tot[fga + "|n"] == 0)) for _, fga, _ in pairs]
+    want += [(pct + " vs league", tot[pct + "|vw"] / tot[pct + "|w"].where(tot[pct + "|w"] > 0)) for pct, _ in pcts]
+    for c, v in want:
+        off = ((got[c] - v).abs() > 0.005 + 1e-9) | (got[c].isna() != v.isna())
+        lines += [f"{i[0]} {i[1]} {i[2]}: {c} {got.at[i, c]}, from his seasons {v[i]:.4f}" for i in off[off].index][:5]
     check(P, f"Peaks: the gaps from average over the span ({len(tot):,} rows, {len(gaps)} columns)", not lines, lines)
