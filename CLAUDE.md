@@ -35,8 +35,9 @@ tests/test_end_to_end.py (gate) → commit + push → Cloudflare Pages publishes
 - PC = Points created: points the player scored or set up, including free throws
 - rPC = Relative points created: PC minus the baseline (value added)
 - In code, `prf` names hold PC and `pc` names hold rPC
-- rORTG = points per 100 plays above baseline
-- cUSG% = total creation usage
+- cORTG = points per 100 plays above baseline (stored as rORTG)
+- cUSG% = total creation usage (c for creation)
+- What drives rPC: cTS, cPassEff, cTOV, cPlays (stored as rTS, rPE, rTOV, rPlays). The c means "context-relative": compared with the baseline for his kinds of plays and volume, not the league average (elsewhere rTS and rORTG usually mean compared with the league). The site shows the c names; the CSV columns and code keep the r names
 - On-ball / Off-ball (Space, Crash, Connect) / Transition splits; Roll/Pop is valued as one play type and shown as rolls (Crash) and pops (Space)
 - Components of Total rPC: Score / Pass
 

@@ -707,8 +707,8 @@ def paragraphs(F: dict) -> list[tuple[str, str]]:
     t = (", ".join(f"{sgn(x)} {w}" for x, w in parts[:-1]) + f" and {sgn(parts[-1][0])} {parts[-1][1]} add up to "
          f"<b>{sgn(T_['rpc'])} relative points created, or {per_g(T_['rpc'])}.</b> That came on {n0(T_['plays'])} plays "
          f"({pct(T_['usage'])} creation usage), ")
-    t += (f"for an rORTG of {sgn(T_['rortg'])}. " if pd.notna(T_["rortg"])
-          else f"too few for an rORTG (we leave it blank under {bs.MIN_PLAYS_RORTG:.0f} plays). ")
+    t += (f"for a cORTG of {sgn(T_['rortg'])}. " if pd.notna(T_["rortg"])
+          else f"too few for a cORTG (we leave it blank under {bs.MIN_PLAYS_RORTG:.0f} plays). ")
     t += (f"Scoring accounts for {sgn(T_['sc_rpc'])} ({per_g(T_['sc_rpc'])}) and playmaking for {sgn(T_['pm_rpc'])} "
           f"({per_g(T_['pm_rpc'])}).")
     out.append(("Overall", t))

@@ -636,6 +636,8 @@ A context adds up its groups, and Total adds up all of them. Shots are scoring p
 
 rTS, rPE and rTOV are percentage points (× 100), like TS%, shown with a sign, and are null under 10 shots, passes or plays in the context (`MIN_PLAYS_RORTG`).
 
+The website shows rORTG, rTS, rPE, rTOV and rPlays as cORTG, cTS, cPassEff, cTOV and cPlays ("context-relative"), because elsewhere rTS and rORTG usually mean compared with the league average. We measure them against the baseline for his kinds of plays and volume instead. The CSV columns keep the r names; rPC keeps its name on the site too.
+
 **Box-score stats by context** (On-ball, Off-ball, Off-ball: Space, Off-ball: Crash, Off-ball: Connect, Transition). Points, Assists and Turnovers come in /g, /36 and /75; Assists only for On-ball, Off-ball: Connect, Off-ball (= Connect) and Transition; Off-ball: Connect has no Points (it's passing).
 
 | Column | Source |

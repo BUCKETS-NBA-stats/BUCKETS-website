@@ -90,7 +90,7 @@
 		fga:   { digits: 0, scale: 'up' },             // season totals, whole shots
 		tov:   { digits: 1, scale: 'down' },       // more turnovers shade orange
 		rplays: { digits: 1, scale: 'diverging', sign: true },
-		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // rTS, rPassEff: percentage points
+		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // cTS, cPassEff: percentage points
 		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' },  // fewer turnovers (below 0) shade green
 		similar: { digits: 0, scale: 'up', after: '%' },                        // similarity score: white at 0%, full green at 100%
 		gap:   { digits: 2, scale: 'diverging' }                                // a shooting column's gap from average (colour only)
@@ -99,7 +99,7 @@
 	var TIP = {
 		rpc:   'Relative points created: points added vs. baseline efficiency',
 		cusg:  'Creation Usage %: Percent of on-court plays where the player scores, playmakes, or commits a turnover',
-		rortg: 'Relative Offensive Rating: Points above baseline per 100 plays used',
+		rortg: 'Context-relative offensive rating: Points above baseline per 100 plays used',
 		score: 'rPC from scoring',
 		pass:  'rPC from playmaking',
 		onball:     'ISO, PNR ball handler, and post-up (passing + scoring)',
@@ -112,9 +112,9 @@
 		onballPass: 'Passes out of ISO, PNR and post-ups',
 		drivers:    'What drives rPC',
 		rplays:     'Plays above expected for position',
-		rts:        'Relative true shooting: true shooting % above what is expected for the context and volume',
-		rpass:      "Relative passing efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
-		rtov:       'Relative turnover rate: total turnover rate above what is expected for the context and volume (lower is better)',
+		rts:        'Context-relative true shooting: true shooting % above what is expected for the context and volume',
+		rpass:      "Context-relative passing efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
+		rtov:       'Context-relative turnover rate: total turnover rate above what is expected for the context and volume (lower is better)',
 		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover'
 	};
 
@@ -133,7 +133,7 @@
 			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', extra);
 		},
 		rortg: function (ctx) {
-			return col('rortg', 'rORTG', TIP.rortg, ctx + ' rORTG');
+			return col('rortg', 'cORTG', TIP.rortg, ctx + ' rORTG');
 		},
 		score: function (part) { return col('rpc', per('Score rPC'), TIP.score, per(part + ' rPC')); },
 		pass:  function (part) { return col('rpc', per('Pass rPC'), TIP.pass, per(part + ' rPC')); },
@@ -141,14 +141,14 @@
 	};
 
 	var DRIVER = {
-		rplays: function (ctx) { return col('rplays', per('rPlays'), TIP.rplays, per(ctx + ' rPlays')); },
-		rts:    function (ctx) { return col('rpct', 'rTS', TIP.rts, ctx + ' rTS'); },
-		rpass:  function (ctx) { return col('rpct', 'rPassEff', TIP.rpass, ctx + ' rPE'); },
-		rtov:   function (ctx) { return col('rtov', 'rTOV', TIP.rtov, ctx + ' rTOV'); }
+		rplays: function (ctx) { return col('rplays', per('cPlays'), TIP.rplays, per(ctx + ' rPlays')); },
+		rts:    function (ctx) { return col('rpct', 'cTS', TIP.rts, ctx + ' rTS'); },
+		rpass:  function (ctx) { return col('rpct', 'cPassEff', TIP.rpass, ctx + ' rPE'); },
+		rtov:   function (ctx) { return col('rtov', 'cTOV', TIP.rtov, ctx + ' rTOV'); }
 	};
 
-	// The groups of a view: its value (rPC, cUSG%, rORTG); its drivers (ts / pass: the context whose rTS /
-	// rPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
+	// The groups of a view: its value (rPC, cUSG%, cORTG); its drivers (ts / pass: the context whose cTS /
+	// cPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
 	// rPC by component; and for Overall, Scoring and Playmaking, rPC by context
 	// button: a shorter name for the group's button on a phone (groupSwitch), so a view's buttons fit the screen
 	function valueGroup(label, ctx, title, button) {
@@ -653,8 +653,8 @@
 	 * ------------------------------------------------------------------ */
 
 	// The drivers of rPC (docs/calculation_spec.md, "What drives rPC")
-	// One row of the snapshot's main table: value (rPC, cUSG%, rORTG), then the drivers. ts / pass: the
-	// context whose rTS / rPassEff the row shows, or null for none (Space and Crash have no passing).
+	// One row of the snapshot's main table: value (rPC, cUSG%, cORTG), then the drivers. ts / pass: the
+	// context whose cTS / cPassEff the row shows, or null for none (Space and Crash have no passing).
 	// row: 'lead' (bold) or 'gap' (a gap above it)
 	function contextRow(label, ctx, title, ts, pass, row) {
 		return { label: label, title: title, lead: row === 'lead', gap: row === 'gap', cells: [
@@ -705,7 +705,7 @@
 		contexts: {
 			groups: [{ label: '', size: 3 }, { label: 'Drivers', title: TIP.drivers, size: 4 }],
 			// On a phone, one of these at a time (each lists the groups above it shows)
-			phone: [{ label: function (s) { return 'rPC' + s + ', cUSG%, rORTG'; }, groups: [0] },
+			phone: [{ label: function (s) { return 'rPC' + s + ', cUSG%, cORTG'; }, groups: [0] },
 			        { label: 'Drivers', groups: [1] }],
 			rows: [
 				contextRow('Overall', 'Total', null, 'Total', 'Total', 'lead'),

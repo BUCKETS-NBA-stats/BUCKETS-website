@@ -12,7 +12,7 @@ The stat tables show the columns of `assets/data/league-table-combined.csv` and
 - All-time peaks: `assets/data/all-time-peaks.csv` (`scripts/site/build_peaks.py`), with each
   player's best span of seasons worked out for each season type and span
 
-The column definitions are in `assets/js/stat-tables.js`. Every stat the site shows comes straight
+The column definitions are in `assets/js/stat-tables.js`. The site shows some columns under other names than the CSV's: rORTG, rTS, rPE, rTOV and rPlays as cORTG, cTS, cPassEff, cTOV and cPlays. Every stat the site shows comes straight
 from these files: the pages do no calculations of their own.
 
 "Contexts" below means Total, On-ball, Off-ball, Space, Crash and Transition. "Parts"
@@ -25,8 +25,9 @@ means the scoring and the playmaking part of Total, On-ball and Transition. Colu
 |---|---|---|
 | rPC (*per unit*) | `{context} rPC/g`, `{part} rPC/g` (`Scoring`, `Playmaking`, `On-ball Scoring`, `Transition Playmaking`, …) | All views; Snapshot summary and Off-ball tables |
 | PC (*per unit*) | `{context} PC/g`, `{part} PC/g` | Same |
-| rORTG | `{context} rORTG`, `{part} rORTG` | Same |
+| cORTG | `{context} rORTG`, `{part} rORTG` | Same |
 | cUSG% | `{context} creation usage`, `{part} creation usage` | Same. For Space and Crash it's hidden in the Off-ball view to save space. |
+| Drivers: cPlays (*per unit*), cTS, cPassEff, cTOV | `{context} rPlays/g`, `{context} rTS`, `{context} rPE`, `{context} rTOV` | Overall and each context's view; Snapshot contexts table. cTS only where the context has shots, cPassEff only where it has passes |
 | Score rPC and Pass rPC (*per unit*) | `Scoring rPC/g`, `Playmaking rPC/g`, `On-ball Scoring rPC/g`, `On-ball Playmaking rPC/g`, `Transition Scoring rPC/g`, `Transition Playmaking rPC/g` | Overall, On-ball and Transition views |
 | Playmaking % | `% Playmaking`, `On-ball playmaking ratio`, `Transition playmaking ratio` | Overall, On-ball and Transition views; Snapshot |
 | On-ball Share | `On-ball share` | On-ball view; Snapshot |

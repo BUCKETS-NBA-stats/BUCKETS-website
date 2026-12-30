@@ -20,14 +20,14 @@ We built these stats based on two key principles that we didn't see reflected in
 Two more stats show how he got there:
 
 - **Creation usage (cUSG%)** measures volume. It's his scoring and playmaking plays (including turnovers) per 100 possessions.
-- **Relative offensive rating (rORTG)** measures efficiency. It's his rPC per 100 plays.
+- **Context-relative offensive rating (cORTG)** measures efficiency. It's his rPC per 100 plays.
 
 Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team. We have stats to measure each of those drivers. Each compares him with what we'd expect from a random player with his volume, on the same kinds of plays:
 
-- **Relative true shooting (rTS):** how much more efficiently he scored than the league on the same kinds of plays. +5.0 rTS means he averaged 5 percentage points better true shooting than a random player with his volume on the same kinds of plays would have.
-- **Relative pass efficiency (rPassEff):** the true shooting on the chances he sets up for teammates (adjusted for shooting luck), compared with the chances a random passer with his volume would have created.
-- **Relative turnovers (rTOV):** his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
-- **Relative plays (rPlays):** how many plays he used minus the plays we'd expect from a player in his role. The more he used, the more he is minimizing tough shots for his teammates.
+- **Context-relative true shooting (cTS):** how much more efficiently he scored than the league on the same kinds of plays. +5.0% cTS means he averaged 5 percentage points better true shooting than a random player with his volume on the same kinds of plays would have.
+- **Context-relative pass efficiency (cPassEff):** the true shooting on the chances he sets up for teammates (adjusted for shooting luck), compared with the chances a random passer with his volume would have created.
+- **Context-relative turnovers (cTOV):** his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
+- **Context-relative plays (cPlays):** how many plays he used minus the plays we'd expect from a player in his role. The more he used, the more he is minimizing tough shots for his teammates.
 
 We can break these stats down in different ways:
 
