@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-29T09:02:35.605945+00:00",
+  "generated_at_utc": "2026-12-30T09:08:34.472681+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
@@ -58,7 +58,7 @@
   "short_lineups": 4,
   "short_after_carry": 0,
   "long_lineups": 5,
-  "seconds": 72.8,
+  "seconds": 73.1,
   "problems": [],
   "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/nba_pbp_possessions.parquet"
 }

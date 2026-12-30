@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-29T09:03:18.477491+00:00",
+  "generated_at_utc": "2026-12-30T09:11:38.579193+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
@@ -11,7 +11,7 @@
     "0022600243",
     "0022601212"
   ],
-  "coverage_of_final_games": 0.9935,
+  "coverage_of_final_games": 0.9937,
   "shots": 78606,
   "assisted_makes": 24414,
   "shooter_match_rate": 0.9988,

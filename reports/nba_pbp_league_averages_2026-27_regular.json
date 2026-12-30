@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-29T09:03:03.332658+00:00",
+  "generated_at_utc": "2026-12-30T09:09:01.349387+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "ok": true,
@@ -40,7 +40,7 @@
   "short_lineups": 4,
   "short_after_carry": 0,
   "long_lineups": 5,
-  "seconds": 26.2,
+  "seconds": 25.4,
   "problems": [],
   "output": "C:/BUCKETS/prod/assets/data/raw/2026-27/regular/pbp_league_averages.json"
 }
