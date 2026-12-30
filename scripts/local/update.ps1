@@ -128,7 +128,9 @@ try {
 
   Write-Log "Pulling latest main..."
   git checkout main | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "git checkout main failed (exit code $LASTEXITCODE)." }
   git pull | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "git pull failed (exit code $LASTEXITCODE)." }
 
   # The season types to build: the regular season, then the playoffs while they're being played
   # (scripts/local/playoffs_active.py). They reuse the regular season's per-player rates, so they run
@@ -313,9 +315,13 @@ try {
   $commitMsg = "Daily refresh: $Season ($types) - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') CT"
   Write-Log "Committing..."
   git commit -m "$commitMsg" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit code $LASTEXITCODE)." }
 
+  # A failed push leaves the commit here and the day not done, so the next try pulls, refreshes and
+  # pushes both
   Write-Log "Pushing..."
   git push | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "git push failed (exit code $LASTEXITCODE); the commit is still here, not on GitHub." }
 
   Write-Log "Push complete. Done."
   Set-RefreshDone

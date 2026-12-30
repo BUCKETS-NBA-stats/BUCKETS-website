@@ -11,10 +11,12 @@ So each run we leave out the games NBA.com hasn't posted tracking data for, from
 it has. A game is left out for at most MAX_HOLD_DAYS days; after that it counts without its tracking
 data (a [WARN] names it).
 
-How we find them (a few requests): each team's games in NBA.com's game log against its games in the
-passing data. For a team short of games, we look back over its last LOOKBACK_GAMES games, a date at a
-time, for the dates the passing data doesn't have the team. A game is left out if either team's
-passing is missing for it.
+How we find them (a few requests), from each team's games in NBA.com's game log and its games in the
+passing data. The newest night: a team's newest game is in the season passing totals if its games
+there are more than its games through the night before. Older games: for a team whose games before the
+newest night are more than its passing games through the night before, we look back over its last
+LOOKBACK_GAMES games, a date at a time, for the dates the passing data doesn't have the team. A game is
+left out if either team's passing is missing for it.
 
 Output:
     assets/data/raw/{season}/{season_type_slug}/nba_held_back_games.json
@@ -39,7 +41,7 @@ import json
 import os
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from nba_api.stats.endpoints import leaguedashptstats, leaguegamelog
@@ -86,55 +88,88 @@ def fetch_team_games(season: str, season_type: str) -> pd.DataFrame:
     return g
 
 
-def fetch_team_passing(season: str, season_type: str, day: str | None = None) -> pd.DataFrame:
-    """Each team's passing (TEAM_ID, GP): the season so far, or one date (only the teams NBA.com has
-    posted for it)."""
-    d = datetime.strptime(day, "%Y-%m-%d").strftime("%m/%d/%Y") if day else ""
+def fetch_team_passing(season: str, season_type: str, day: str | None = None,
+                       through: str | None = None) -> pd.DataFrame:
+    """Each team's passing (TEAM_ID, GP): the season so far, one date (only the teams NBA.com has
+    posted for it) or the season through a date."""
+    def us(d: str | None) -> str:
+        return datetime.strptime(d, "%Y-%m-%d").strftime("%m/%d/%Y") if d else ""
+    d_from, d_to = (us(day), us(day)) if day else ("", us(through))
 
     def _call() -> pd.DataFrame:
         return leaguedashptstats.LeagueDashPtStats(
             season=season, season_type_all_star=season_type, per_mode_simple="Totals",
             pt_measure_type="Passing", player_or_team="Team",
-            date_from_nullable=d, date_to_nullable=d, timeout=60).get_data_frames()[0]
-    return with_retries(_call, f"NBA team passing {day or season}")
+            date_from_nullable=d_from, date_to_nullable=d_to, timeout=60).get_data_frames()[0]
+    label = day or (f"{season} through {through}" if through else season)
+    return with_retries(_call, f"NBA team passing {label}")
 
 
 def find_missing(season: str, season_type: str) -> dict:
     """The games whose tracking data NBA.com hasn't posted: held (left out), counted_anyway (older than
-    MAX_HOLD_DAYS), plus each team's games short in the season passing totals (short), the shortfall we
-    didn't find in its last LOOKBACK_GAMES games (unexplained), the dates looked at and the newest
-    night's date and teams."""
+    MAX_HOLD_DAYS), plus each team's games short in the season passing totals (short), the older
+    shortfall we didn't find in its last LOOKBACK_GAMES games (unexplained), the dates looked at, the
+    newest night's date and teams, and the teams whose newest-night passing is posted but not yet in
+    the season totals (behind).
+
+    The newest night, team by team: the season passing totals have a team's newest game if its games
+    there are more than its games through the night before. Older games: a team's games before the
+    newest night against its passing games through the night before; for a team short of games we
+    look back over its last LOOKBACK_GAMES games before the newest night, a date at a time, for the
+    dates the passing data doesn't have the team."""
     r = {"held": [], "counted_anyway": [], "unexplained": {}, "short": {}, "dates_checked": [],
-         "newest_night": None, "newest_teams": set(), "newest_games": {}}
+         "newest_night": None, "newest_teams": set(), "newest_games": {}, "behind": []}
     if season < TRACKING_FIRST_SEASON:
         return r
     games = fetch_team_games(season, season_type)
     if games.empty:
         return r
-    r["newest_night"] = games["GAME_DATE"].max()
+    night = r["newest_night"] = games["GAME_DATE"].max()
     abbr = games.drop_duplicates("TEAM_ID").set_index("TEAM_ID")["TEAM_ABBREVIATION"]
-    newest = games[games["GAME_DATE"] == r["newest_night"]]
+    newest = games[games["GAME_DATE"] == night]
     r["newest_teams"] = set(abbr[newest["TEAM_ID"]])
-    r["newest_games"] = {abbr[t]: {"game_id": gid, "game_date": r["newest_night"],
+    r["newest_games"] = {abbr[t]: {"game_id": gid, "game_date": night,
                                    "teams": sorted(newest.loc[newest["GAME_ID"] == gid, "TEAM_ABBREVIATION"])}
                          for gid, t in zip(newest["GAME_ID"], newest["TEAM_ID"])}
-    time.sleep(1)
-    passing = fetch_team_passing(season, season_type)
     gp = games.groupby("TEAM_ID")["GAME_ID"].nunique()
-    gap = (gp - passing.set_index("TEAM_ID")["GP"].reindex(gp.index).fillna(0)).astype(int)
+
+    def passing_gp(**kw) -> pd.Series:
+        time.sleep(1)
+        p = fetch_team_passing(season, season_type, **kw)
+        return p.set_index("TEAM_ID")["GP"].reindex(gp.index).fillna(0).astype(int)
+
+    season_gp = passing_gp()
+    gap = gp - season_gp
     r["short"] = {abbr[t]: int(n) for t, n in gap[gap > 0].items()}
+    day_before = (date.fromisoformat(night) - timedelta(days=1)).isoformat()
+    before = games[games["GAME_DATE"] < night]
+    gp_before = before.groupby("TEAM_ID")["GAME_ID"].nunique().reindex(gp.index).fillna(0).astype(int)
+    through_gp = passing_gp(through=day_before) if not before.empty else pd.Series(0, index=gp.index)
 
     posted: dict[str, set[int]] = {}     # date -> teams NBA.com has passing for
     missing: dict[str, set[int]] = {}    # game -> teams whose passing for it is missing
-    for team, n in gap[gap > 0].items():
+
+    def posted_on(day: str) -> set[int]:
+        if day not in posted:
+            time.sleep(1)
+            posted[day] = set(fetch_team_passing(season, season_type, day=day)["TEAM_ID"])
+            r["dates_checked"].append(day)
+        return posted[day]
+
+    # The newest night: in the season totals or not
+    for gid, team in zip(newest["GAME_ID"], newest["TEAM_ID"]):
+        if season_gp[team] - through_gp[team] < 1:
+            missing.setdefault(gid, set()).add(int(team))
+            if team in posted_on(night):
+                r["behind"].append(abbr[team])
+
+    # Older games
+    old_gap = gp_before - through_gp
+    for team, n in old_gap[old_gap > 0].items():
         found = 0
-        recent = games[games["TEAM_ID"] == team].sort_values("GAME_DATE", ascending=False)
+        recent = before[before["TEAM_ID"] == team].sort_values("GAME_DATE", ascending=False)
         for g in recent.head(LOOKBACK_GAMES).itertuples(index=False):
-            if g.GAME_DATE not in posted:
-                time.sleep(1)
-                posted[g.GAME_DATE] = set(fetch_team_passing(season, season_type, g.GAME_DATE)["TEAM_ID"])
-                r["dates_checked"].append(g.GAME_DATE)
-            if team not in posted[g.GAME_DATE]:
+            if team not in posted_on(g.GAME_DATE):
                 missing.setdefault(g.GAME_ID, set()).add(int(team))
                 found += 1
                 if found == n:
@@ -149,6 +184,7 @@ def find_missing(season: str, season_type: str) -> dict:
         entry = {"game_id": gid, "game_date": day, "teams": sorted(rows["TEAM_ABBREVIATION"]),
                  "missing_for": sorted(abbr[t] for t in missing[gid])}
         (r["counted_anyway"] if (today - date.fromisoformat(day)).days > MAX_HOLD_DAYS else r["held"]).append(entry)
+    r["behind"] = sorted(r["behind"])
     return r
 
 
@@ -168,35 +204,18 @@ def main() -> int:
     ensure_dir(raw_dir)
     ensure_dir(os.path.dirname(report_path))
 
-    # The shortfall the last check couldn't place (a game NBA.com never posted, like DEN v IND on
-    # 2026-12-07). For about a minute after NBA.com posts a night, its season totals still lack the
-    # night while the night's own numbers have it; a team from the newest night with more such
-    # shortfall than last time is checked again after RECHECK_WAIT seconds
-    prev: dict[str, int] = {}
-    if os.path.exists(out_path):
-        with open(out_path, encoding="utf-8") as f:
-            prev = json.load(f).get("teams_short_not_found", {})
+    # For about a minute after NBA.com posts a night, its season totals still lack the night while the
+    # night's own numbers have it: check those teams again after RECHECK_WAIT seconds. Still behind,
+    # their newest games wait like games not posted
     r = find_missing(season, season_type)
-    new_gap = sorted(t for t in r["newest_teams"] if r["unexplained"].get(t, 0) > prev.get(t, 0))
-    if new_gap:
-        print(f"[INFO] {', '.join(new_gap)}: season passing totals short of the newest night's posted numbers; "
-              f"checking again in {RECHECK_WAIT} seconds", flush=True)
+    if r["behind"]:
+        print(f"[INFO] {', '.join(r['behind'])}: the newest night's passing is posted but not yet in the "
+              f"season totals; checking again in {RECHECK_WAIT} seconds", flush=True)
         time.sleep(RECHECK_WAIT)
         r = find_missing(season, season_type)
-        # Still short: the season totals we download don't have that team's newest game yet, so it
-        # waits like a game not posted
-        for t in sorted(t for t in r["newest_teams"] if r["unexplained"].get(t, 0) > prev.get(t, 0)):
-            g = r["newest_games"][t]
-            entry = next((e for e in r["held"] if e["game_id"] == g["game_id"]), None)
-            if entry is None:
-                r["held"].append({**g, "missing_for": [t]})
-            elif t not in entry["missing_for"]:
-                entry["missing_for"] = sorted(entry["missing_for"] + [t])
-            r["unexplained"][t] -= 1
-            if r["unexplained"][t] == 0:
-                del r["unexplained"][t]
-            print(f"[INFO] {t}: season passing totals still short of the newest night; its game "
-                  f"{g['game_id']} is left out until they catch up", flush=True)
+        if r["behind"]:
+            print(f"[INFO] {', '.join(r['behind'])}: season totals still without the newest night; "
+                  "those games are left out until they catch up", flush=True)
     held, counted_anyway, unexplained = r["held"], r["counted_anyway"], r["unexplained"]
     newest_held = [g for g in held if g["game_date"] == r["newest_night"]]
 

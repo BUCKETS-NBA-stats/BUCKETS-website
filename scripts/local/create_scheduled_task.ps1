@@ -69,7 +69,15 @@ try {
         -RunLevel  Highest `
         -User      $RunAsUser `
         -Password  $PlainPassword `
-        -Force | Out-Null
+        -Force `
+        -ErrorAction Stop | Out-Null
+
+    # Register-ScheduledTask can fail without stopping the script (a wrong password, for one), so
+    # read the task back
+    $Registered = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if (-not $Registered -or @($Registered.Triggers).Count -ne $RunTimes.Count) {
+        throw "The task wasn't registered (or kept its old times). Check the password: it's your Microsoft account password, not the PIN."
+    }
 
     Write-Host ""
     Write-Host "Task registered successfully."
