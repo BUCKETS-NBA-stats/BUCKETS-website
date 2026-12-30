@@ -97,9 +97,9 @@
 	};
 
 	var TIP = {
-		rpc:   'Relative points created: points added vs. baseline efficiency',
+		rpc:   'Relative Points Created: points added vs. baseline efficiency',
 		cusg:  'Creation Usage %: Percent of on-court plays where the player scores, playmakes, or commits a turnover',
-		rortg: 'Context-relative offensive rating: Points above baseline per 100 plays used',
+		rortg: 'Context-relative Offensive Rating: Points above baseline per 100 plays used',
 		score: 'rPC from scoring',
 		pass:  'rPC from playmaking',
 		onball:     'ISO, PNR ball handler, and post-up (passing + scoring)',
@@ -112,9 +112,9 @@
 		onballPass: 'Passes out of ISO, PNR and post-ups',
 		drivers:    'What drives rPC',
 		rplays:     'Plays above expected for position',
-		rts:        'Context-relative true shooting: true shooting % above what is expected for the context and volume',
-		rpass:      "Context-relative passing efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
-		rtov:       'Context-relative turnover rate: total turnover rate above what is expected for the context and volume (lower is better)',
+		rts:        'Context-relative True Shooting: true shooting % above what is expected for the context and volume',
+		rpass:      "Context-relative Pass Efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
+		rtov:       'Context-relative Turnover Rate: total turnover rate above what is expected for the context and volume (lower is better)',
 		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover'
 	};
 
@@ -144,7 +144,7 @@
 		rplays: function (ctx) { return col('rplays', per('cPlays'), TIP.rplays, per(ctx + ' rPlays')); },
 		rts:    function (ctx) { return col('rpct', 'cTS', TIP.rts, ctx + ' rTS'); },
 		rpass:  function (ctx) { return col('rpct', 'cPassEff', TIP.rpass, ctx + ' rPE'); },
-		rtov:   function (ctx) { return col('rtov', 'cTOV', TIP.rtov, ctx + ' rTOV'); }
+		rtov:   function (ctx) { return col('rtov', 'cTOV%', TIP.rtov, ctx + ' rTOV'); }
 	};
 
 	// The groups of a view: its value (rPC, cUSG%, cORTG); its drivers (ts / pass: the context whose cTS /

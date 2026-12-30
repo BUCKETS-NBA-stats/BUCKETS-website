@@ -26,7 +26,7 @@ Overall, these stats reward players who **score efficiently** themselves, **make
 
 - **Context-relative true shooting (cTS):** how much more efficiently he scored than the league on the same kinds of plays. +5.0% cTS means he averaged 5 percentage points better true shooting than a random player with his volume on the same kinds of plays would have.
 - **Context-relative pass efficiency (cPassEff):** the true shooting on the chances he sets up for teammates (adjusted for shooting luck), compared with the chances a random passer with his volume would have created.
-- **Context-relative turnovers (cTOV):** his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
+- **Context-relative turnovers (cTOV%):** his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
 - **Context-relative plays (cPlays):** how many plays he used minus the plays we'd expect from a player in his role. The more he used, the more he is minimizing tough shots for his teammates.
 
 We can break these stats down in different ways:
