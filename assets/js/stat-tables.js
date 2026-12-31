@@ -126,7 +126,7 @@
 		rpass:      "Context-relative Pass Efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
 		rtov:       'Context-relative Turnover Rate: total turnover rate above what is expected for the context and volume (lower is better)',
 		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover',
-		cf:         'Ceiling Factor: how much of the player\'s value per 75 possessions holds up next to a title team\'s ' +
+		cf:         'Ceiling Factor: how much of the player\'s value per 75 possessions holds up next to a title-caliber team\'s ' +
 		            'players, compared with players as valuable against the league-wide baseline. 100 is typical; every ' +
 		            '10 points is one standard deviation (250+ possessions)'
 	};
@@ -202,7 +202,7 @@
 	var VIEWS = {
 		overall: [
 			valueGroup('Overall', 'Total', undefined, undefined,
-			           [col('cf', 'Ceiling<br>factor', TIP.cf, 'Ceiling factor', { noSpans: true, ifData: true, width: '46px' })]),
+			           [col('cf', 'Ceiling<br>factor', TIP.cf, 'Ceiling factor', { ifData: true, width: '46px' })]),
 			driverGroup('Total', 'Total', 'Total'),
 			{ label: function (s) { return 'rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball', 'On-ball', TIP.onball),
@@ -289,13 +289,11 @@
 		] });
 		return { label: 'Shooting', parts: parts, cols: [].concat.apply([], parts.map(function (p) { return p.cols; })) };
 	}
-	// The view's column groups, with its shooting columns if the page asks for them. Spans of seasons (All-time
-	// peaks) leave out the columns marked noSpans (the Ceiling factor is a single season's), and rows with no
-	// value in a column marked ifData leave it out (the Ceiling factor in the playoffs)
+	// The view's column groups, with its shooting columns if the page asks for them. Rows with no value in a
+	// column marked ifData leave it out (the Ceiling factor in the playoffs)
 	function viewGroups(view, shooting, spans, rows) {
 		var groups = shooting && SHOOTING[view] ? VIEWS[view].concat(shootingBlock(SHOOTING[view])) : VIEWS[view];
 		function keep(c) {
-			if (spans && c.noSpans) return false;
 			return !(c.ifData && rows && !rows.some(function (r) { var v = r[c.key]; return v != null && v !== ''; }));
 		}
 		return groups.map(function (g) {

@@ -42,7 +42,7 @@ tests/test_end_to_end.py (gate) → commit + push → Cloudflare Pages publishes
 - On-ball / Off-ball (Space, Crash, Connect) / Transition splits; Roll/Pop is valued as one play type and shown as rolls (Crash) and pops (Space)
 - Components of Total rPC: Score / Pass
 - Title-team baseline: the regular season measured against a title winner's teammates instead of the whole league (scripts/calculate/title_baseline.py; the fixed settings are TITLE_BASELINE in config.py). Each team's weight comes from its regular-season net rating (NBA.com) and the title odds that go with it. The site's Baseline menu switches to it (`?baseline=title`); the playoffs have the league baseline only
-- Ceiling factor: how much of a player's value holds up against the title-team baseline, compared with players of the same value against the league, per 75 possessions. 100 is typical, 10 points per standard deviation from the line (CEILING_FACTOR_LINE in config.py); blank under 250 possessions
+- Ceiling factor: how much of a player's value holds up against the title-team baseline, compared with players of the same value against the league, per 75 possessions. 100 is typical, 10 points per standard deviation from the line (CEILING_FACTOR_LINE in config.py); blank under 250 possessions. All-time peaks: the same formula on the span's rPC per 75 possessions (its seasons weighted by possessions)
 
 ## Multi-Phase Plan
 

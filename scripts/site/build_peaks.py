@@ -29,6 +29,10 @@ season counts by how much he played in it.
     rORTG, rTOV      weighted by plays
     rTS              weighted by shots (scoring plays less scoring turnovers)
     rPE              weighted by passes (playmaking plays less bad passes)
+    Ceiling factor   weighted by possessions, regular season only (from the title baseline's combined
+                     CSV, --title-input). The Ceiling factor is a straight line in a season's Total rPC/75
+                     against each baseline, so this is the span's own Ceiling factor: the same formula on
+                     his rPC per 75 possessions over the span (every season that counts has 1,000+ possessions)
 The contexts' rPC/g add up to Total rPC/g, and rORTG is 100 x Total rPC/g / plays per game. rTS and
 rPE are close to, not exactly, what we'd get from his pooled shots and passes: the season values
 divide by the larger of his shots and his share of shots (docs/calculation_spec.md, "What drives
@@ -87,6 +91,7 @@ import league_shooting as ls  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VALUE = "Total rPC/g"
+CF = "Ceiling factor"
 EST = "Estimated play-type share"
 MIN_POSS = {"RS": 1000, "Playoffs": 300}        # as the League table (build_site_data.SEASON_TYPES)
 TOP_N = (1, 3, 5, 7)
@@ -107,6 +112,7 @@ STATS = {
     "Off-ball: Crash rPC/g": "games",
     "Off-ball: Connect rPC/g": "games",
     "Transition rPC/g": "games",
+    "Ceiling factor": "possessions",
 }
 SPANS = [f"top-{n}" for n in TOP_N] + [f"stretch-{n}" for n in STRETCH_N]
 PLAYS = ["Total Plays/g", "Scoring Plays/g", "Scoring Turnovers/g", "Playmaking Plays/g", "Playmaking Turnovers/g"]
@@ -327,18 +333,21 @@ def main() -> int:
     p.add_argument("--input", default="assets/data/league-table-combined.csv", help="Full-precision combined CSV")
     p.add_argument("--shot-chart", default="assets/data/shot-chart-combined.csv", help="Full-precision combined shot chart")
     p.add_argument("--output", default="assets/data/all-time-peaks.csv", help="Peaks CSV for the website")
+    p.add_argument("--title-input", default="assets/data/league-table-combined-title.csv",
+                   help="The title baseline's full-precision combined CSV (the seasons' Ceiling factor)")
     args = p.parse_args()
     src = args.input if os.path.isabs(args.input) else os.path.join(REPO_ROOT, args.input)
     dst = args.output if os.path.isabs(args.output) else os.path.join(REPO_ROOT, args.output)
     chart = args.shot_chart if os.path.isabs(args.shot_chart) else os.path.join(REPO_ROOT, args.shot_chart)
-    for f in (src, chart):
+    title = args.title_input if os.path.isabs(args.title_input) else os.path.join(REPO_ROOT, args.title_input)
+    for f in (src, chart, title):
         if not os.path.exists(f):
             print(f"[ERROR] Missing input: {f}")
             return 1
     master = pd.read_csv(src, keep_default_na=False, na_values=[""], low_memory=False,
                          dtype={"Player": str, "Year": str, "Season type": str, "Tm": str},
-                         usecols=list(dict.fromkeys(["Player", "Year", "Season type", "Games", "Possessions", EST,
-                                                     *WEIGHTS, *PLAYS, *VIEW_INPUTS,
+                         usecols=list(dict.fromkeys(["Player", "Year", "Season type", "Tm", "Games", "Possessions", EST,
+                                                     *(w for w in WEIGHTS if w != CF), *PLAYS, *VIEW_INPUTS,
                                                      *(f"{c} Plays/g" for c in CONTEXTS),
                                                      *(f"{c} rPlays/g" for c in CONTEXTS),
                                                      *(k for k in SHOOT_PCTS if k.endswith(IN_MASTER))])),
@@ -353,6 +362,14 @@ def main() -> int:
         print("[ERROR] The shot chart's rows don't match the combined CSV's")
         return 1
     master = pd.concat([master, shots[SHOOT_CHART]], axis=1)
+    # Each regular season's Ceiling factor, from the title baseline's file (blank in the playoffs)
+    cf = pd.read_csv(title, keep_default_na=False, na_values=[""], low_memory=False,
+                     dtype={"Player": str, "Year": str, "Season type": str, "Tm": str},
+                     usecols=keys + ["Tm", CF], float_precision="round_trip")
+    if cf.duplicated(keys + ["Tm"]).any():      # Tm tells apart two players of the same name
+        print("[ERROR] Duplicate rows in the title baseline's file")
+        return 1
+    master = master.merge(cf, on=keys + ["Tm"], how="left", validate="one_to_one")
     out = peaks(master)
     tmp = dst + ".tmp"
     out.to_csv(tmp, index=False, na_rep="")
