@@ -483,13 +483,14 @@
 		return /^\d{4}-\d{2}$/.test(season) ? '<span class="yr-c">' + season.slice(0, 2) + '</span>' + season.slice(2) : season;
 	}
 
-	// On a phone, menu choices with a short name (data-short) show it, so the menus fit side by side
+	// On a phone, menu choices with a short name (data-short) show it, so the menus fit side by side; the
+	// Player page's four Season tab menus (.snapshot-row) always do, as they share the card's width
 	function shortNames() {
 		var phone = window.matchMedia('(max-width: 480px)');
 		function fill() {
 			document.querySelectorAll('option[data-short]').forEach(function (o) {
 				if (!o.dataset.long) o.dataset.long = o.textContent;
-				o.textContent = phone.matches ? o.dataset.short : o.dataset.long;
+				o.textContent = phone.matches || o.closest('.snapshot-row') ? o.dataset.short : o.dataset.long;
 			});
 		}
 		fill();

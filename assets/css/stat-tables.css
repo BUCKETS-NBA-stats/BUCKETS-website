@@ -167,8 +167,8 @@
 .snapshot-menus select:disabled {    /* the Baseline menu in the playoffs */
 	opacity: 0.55;
 }
-.filters input[type="search"] {
-	flex: 0 1 14em;
+.filters input[type="search"] {      /* room for the four menus beside it */
+	flex: 0 1 10em;
 }
 .filters .f-player {
 	flex: 0 1 250px;
@@ -194,6 +194,14 @@
 	}
 	.filter-row #dataSelect {          /* room for "Playmaking" */
 		flex-grow: 1.1;
+	}
+	.filter-row #typeSelect,           /* Season type, Baseline and Units: each as wide as its choices */
+	.filter-row #baselineSelect,
+	.filter-row #careerBaselineSelect,
+	.filter-row #careerTypeSelect,
+	.filter-row #statUnitSelect,
+	.filter-row #careerUnitSelect {
+		flex-basis: auto;
 	}
 	.filters button {
 		flex: none;
@@ -559,10 +567,10 @@ table.similar-table tr.sim-more a {
 .snapshot-row > div {
 	min-width: 0;
 }
-.snapshot-row .m-season { flex: 0.8 1 0; }
-.snapshot-row .m-type   { flex: 1.15 1 0; }
-.snapshot-row .m-baseline { flex: 1.25 1 0; }
-.snapshot-row .m-unit   { flex: 1.35 1 0; }
+.snapshot-row .m-season   { flex: 1 1 0; }
+.snapshot-row .m-type     { flex: 1 1 0; }
+.snapshot-row .m-baseline { flex: 1.15 1 0; }
+.snapshot-row .m-unit     { flex: 1.1 1 0; }
 .snapshot-row select,
 .filters select {
 	padding-left: 0.7em;
@@ -570,8 +578,9 @@ table.similar-table tr.sim-more a {
 	background-size: 0.9em;
 	background-position: calc(100% - 0.6em) center;
 }
-@media (max-width: 480px) {      /* short choices on a phone (snapshot.html): the four take equal room */
-	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-baseline, .snapshot-row .m-unit { flex: 1 1 0; }
+@media (max-width: 480px) {      /* on a phone: two rows of two menus */
+	.snapshot-row { flex-wrap: wrap; }
+	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-baseline, .snapshot-row .m-unit { flex: 1 1 calc(50% - 4px); }
 	.snapshot-row select,
 	.filters select {
 		padding-left: 0.6em;
