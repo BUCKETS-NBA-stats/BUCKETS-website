@@ -95,6 +95,46 @@ OB_VOLUME_CURVE = (0.5594, -0.7996, 0.5781, -0.1986)
 # players who change teams vs players who stay (same script).
 OB_VOLUME_SHARE = 0.91
 
+# Title baseline (scripts/calculate/title_baseline.py): every baseline as it is for a title winner's players,
+# not the league's. Each team 1984-85 to 2025-26 counts by its chance of the title that season (each point of
+# net rating multiplies a team's chances by 1.75, against the other teams that season); each baseline is
+# refitted the same way as the league's at net ratings -8 to +13 (2013-14 to 2025-26 players, by their
+# latest team, teams near each net rating counting more: Gaussian weights, width 1.5) and averaged over
+# those title chances. Fitted in the Insights article on teammates; fixed here like the league's baselines.
+#   OB_SHIFT      added to the on-ball average (points per play)
+#   OB_SHARE      equal share, as a multiple of the league's
+#   OB_CURVE      on-ball volume curve (as OB_VOLUME_CURVE)
+#   D             added to each play type's league average (points per play, turnovers included)
+#   R             each play type's expected plays, as a multiple of the league's
+#   NET_WEIGHTS   (net rating, weight): the title winners' share at each net rating, for netting the
+#                 on-ball volume part to zero over a title winner's players (Gaussian weights, width 1.5)
+TITLE_BASELINE = {
+    "OB_SHIFT": 0.050354,
+    "OB_SHARE": 0.975600,
+    "OB_CURVE": (0.412747, -0.652242, 0.600676, -0.242443),
+    "D": {"spotup": 0.043200, "offscreen": 0.045265, "handoff": 0.023945, "prrollman": 0.017278,
+          "cut": 0.038866, "offrebound": 0.008553, "connective": 0.045476, "transition": 0.038478},
+    "R": {"spotup": 0.996639, "offscreen": 1.157645, "handoff": 0.896434, "prrollman": 0.982099,
+          "cut": 1.030586, "offrebound": 0.911800, "connective": 1.044518, "transition": 1.035714},
+    "NET_WIDTH": 1.5,
+    "NET_WEIGHTS": (
+        (-8.0, 0.00005), (-7.5, 0.00001), (-7.0, 0.00003), (-6.5, 0.00003), (-6.0, 0.00006), (-5.5, 0.00010),
+        (-5.0, 0.00014), (-4.5, 0.00017), (-4.0, 0.00031), (-3.5, 0.00039), (-3.0, 0.00047), (-2.5, 0.00052),
+        (-2.0, 0.00118), (-1.5, 0.00191), (-1.0, 0.00140), (-0.5, 0.00343), (0.0, 0.00264), (0.5, 0.00289),
+        (1.0, 0.00578), (1.5, 0.00657), (2.0, 0.00875), (2.5, 0.01304), (3.0, 0.01192), (3.5, 0.01506),
+        (4.0, 0.01958), (4.5, 0.01730), (5.0, 0.02769), (5.5, 0.03156), (6.0, 0.02372), (6.5, 0.04306),
+        (7.0, 0.05719), (7.5, 0.06386), (8.0, 0.07076), (8.5, 0.08483), (9.0, 0.09376), (9.5, 0.07895),
+        (10.0, 0.08617), (10.5, 0.04498), (11.0, 0.02541), (11.5, 0.00847), (12.0, 0.01685), (12.5, 0.03900),
+        (13.0, 0.09002)),
+}
+# Ceiling factor: how much of a player's value holds up next to a title winner's players, against players
+# who were as valuable against the league's baseline. Straight line through every regular season 2005-06 to
+# 2025-26 with 1,000+ possessions: title-baseline Total rPC/g = SLOPE x league-baseline Total rPC/g +
+# INTERCEPT; SD = the standard deviation of the seasons' gaps from it. 100 is on the line, every 10 points
+# one standard deviation. Blank under MIN_POSS possessions: the line is for players with a full season's
+# minutes (a player's gap grows with his minutes, so the line doesn't fit players with few).
+CEILING_FACTOR_LINE = {"SLOPE": 0.848460, "INTERCEPT": -0.652204, "SD": 0.232301, "MIN_POSS": 1000}
+
 # Volume credit for off-ball play types, putbacks and transition
 # (docs/2026-12-03_baseline_refinement_plan.md, steps 3 and 5).
 # PC = n·(p − b), b = avg − s·(avg − HC)·(n − E)/n, E = expected plays for his position.

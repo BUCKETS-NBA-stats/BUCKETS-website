@@ -247,6 +247,17 @@ def rebuild_one(season: str, with_playoffs: bool) -> list[str]:
             if not po:
                 lines += _compare(f"{s.key} rates", os.path.join(STAGING_DIR, f"{season}__regular__rates.parquet"),
                                   b.rates_path(season))
+                # The title baseline, against the rebuilt league-baseline file
+                t_out = os.path.join(tmp, "title-" + os.path.basename(s.csv_path))
+                sys.argv = ["build_season.py", "--season", season, "--season-type", s.season_type,
+                            "--baseline", "title", "--output", t_out, "--league-input", out]
+                try:
+                    with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+                        b.main()
+                except BaseException as e:  # noqa: BLE001
+                    lines.append(f"{s.key} title baseline: rebuild failed: {type(e).__name__}: {e}")
+                    continue
+                lines += _compare(f"{s.key} title baseline", s.title_path, t_out)
     return lines
 
 

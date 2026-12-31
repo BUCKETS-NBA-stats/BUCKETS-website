@@ -76,6 +76,8 @@ def run(seasons: list[Season]):
     guarded("Site files", site_files)
     guarded("Most similar seasons", similar_seasons)
     guarded("All-time peaks", peaks)
+    from . import title_checks
+    guarded("Title baseline", title_checks.published, seasons)
 
 
 def guarded(name, fn, *args):
@@ -153,6 +155,10 @@ def site_files():
     if not check(P, "Site files exist (league-table-site.csv, site/)", ok):
         return
     full_all, fullc_all = _read(MASTER_CSV, exact=True), _read(CHART_CSV, exact=True)
+    # The site's files carry the title baseline's Ceiling factor too (build_site_data.py)
+    title_csv = os.path.join(DATA, "league-table-combined-title.csv")
+    if os.path.exists(title_csv):
+        full_all = full_all.merge(_read(title_csv, exact=True)[KEYS + ["Ceiling factor"]], on=KEYS, how="left")
     same = len(full_all) == len(fullc_all) and (full_all[KEYS].to_numpy() == fullc_all[KEYS].to_numpy()).all()
     if not check(P, "Combined shot chart rows match the combined master's", bool(same),
                  f"{len(fullc_all)} vs {len(full_all)} rows"):
@@ -197,7 +203,7 @@ def site_files():
         folder = os.path.join(SITE, "players")
         want = {bsd.player_file(n) + sfx + ".csv" for n in exp}
         have = {f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
-                if (f.endswith("-playoffs.csv") if sfx else (f.endswith(".csv") and not f.endswith("-playoffs.csv")))}
+                if (f.endswith(sfx + ".csv") if sfx else (f.endswith(".csv") and not f.endswith(("-playoffs.csv", "-title.csv"))))}
         if check(P, f"site/players/: a file for each player in index{sfx}.json, and no others", want == have,
                  [f"missing {f}" for f in sorted(want - have)][:10] + [f"extra {f}" for f in sorted(have - want)][:10]):
             order = lambda df: df.sort_values(KEYS, kind="mergesort").reset_index(drop=True)

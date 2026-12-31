@@ -23,6 +23,7 @@ if REPO_ROOT not in sys.path:
 
 DATA = os.path.join(REPO_ROOT, "assets", "data")
 SEASON_DIR = os.path.join(DATA, "season")
+TITLE_DIR = os.path.join(DATA, "season-title")
 CHART_DIR = os.path.join(DATA, "shot-chart")
 STAGING_DIR = os.path.join(DATA, "staging")
 RAW_DIR = os.path.join(DATA, "raw")
@@ -67,6 +68,10 @@ class Season:
     @property
     def csv_path(self) -> str:
         return os.path.join(SEASON_DIR, f"league-table-{self.yr}.csv")
+
+    @property
+    def title_path(self) -> str:          # the title baseline's season CSV (regular season only)
+        return os.path.join(TITLE_DIR, f"league-table-{self.yr}.csv")
 
     @property
     def chart_path(self) -> str:

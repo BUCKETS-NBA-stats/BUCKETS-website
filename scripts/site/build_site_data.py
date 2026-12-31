@@ -52,6 +52,12 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
     assets/data/site/{season}-similar.json  {player: [[name, [[season, score], ...]], ...]}: the Player
                                           Snapshot's most similar seasons (see similar_lists)
 e.g. assets/data/site/2024-25-playoffs.csv, assets/data/site/index-playoffs.json.
+
+The title baseline (--title-master, the regular season only; scripts/calculate/title_baseline.py) has files of
+its own, ending in "-title": league-table-site-title.csv, site/{season}-title.csv, site/players/{file}-title.csv
+and site/colour-ranges-title.json (its own colour scales, shooting columns included). The page uses the regular
+season's other files with them (shots, index, league shooting, overview scale, similar seasons). Its Ceiling
+factor is added to the regular season's files too (it compares the two baselines).
 """
 
 import argparse
@@ -78,6 +84,8 @@ SEASON_TYPES = {
     "RS":       {"suffix": "",          "colour_min_poss": 1000, "snapshot_min_poss": 600},
     "Playoffs": {"suffix": "-playoffs", "colour_min_poss": 300,  "snapshot_min_poss": 150},
 }
+TITLE_SUFFIX = "-title"     # the title baseline's files (regular season)
+SUFFIXES = ("-playoffs", TITLE_SUFFIX)
 
 
 # The Player Snapshot's overview: each row's bar starts from its centre (0 for rPC, the median for creation
@@ -241,7 +249,8 @@ def write_players(snap: pd.DataFrame, folder: str, sfx: str) -> int:
         write_csv(snap[snap["Player"].isin(group)], os.path.join(folder, f + sfx + ".csv"))
     keep = {f + sfx + ".csv" for f in names}
     for old in os.listdir(folder):
-        mine = old.endswith("-playoffs.csv") if sfx else (old.endswith(".csv") and not old.endswith("-playoffs.csv"))
+        mine = old.endswith(sfx + ".csv") if sfx else (old.endswith(".csv") and
+                                                       not any(old.endswith(x + ".csv") for x in SUFFIXES))
         if mine and old not in keep:
             os.remove(os.path.join(folder, old))
     return len(names)
@@ -271,10 +280,11 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--master", default="assets/data/league-table-combined.csv")
     p.add_argument("--shot-chart", default="assets/data/shot-chart-combined.csv")
+    p.add_argument("--title-master", default="assets/data/league-table-combined-title.csv")
     p.add_argument("--out-dir", default="assets/data")
     args = p.parse_args()
     path = lambda x: x if os.path.isabs(x) else os.path.join(REPO_ROOT, x)
-    for f in (args.master, args.shot_chart):
+    for f in (args.master, args.shot_chart, args.title_master):
         if not os.path.exists(path(f)):
             print(f"[ERROR] Missing input: {path(f)}")
             return 1
@@ -282,12 +292,23 @@ def main() -> int:
 
     try:
         master_full, shots_full = read_full(path(args.master)), read_full(path(args.shot_chart))
-        master, shots = round_frame(master_full), round_frame(shots_full)
+        title_full = read_full(path(args.title_master))
+        # The Ceiling factor (title baseline's file) in the regular season's rows too
+        cf = title_full[KEYS + ["Ceiling factor"]]
+        if cf.duplicated(KEYS).any():
+            print("[ERROR] Duplicate rows in the title baseline's file")
+            return 1
+        master_full = master_full.drop(columns=["Ceiling factor"], errors="ignore").merge(cf, on=KEYS, how="left")
+        master, shots, title = round_frame(master_full), round_frame(shots_full), round_frame(title_full)
     except ValueError as e:
         print(f"[ERROR] {e}")
         return 1
     if len(master) != len(shots) or not (master[KEYS].to_numpy() == shots[KEYS].to_numpy()).all():
         print("[ERROR] The shot chart file's rows don't match the master's")
+        return 1
+    rs = (master["Season type"].str.strip() == "RS").to_numpy()
+    if len(title) != rs.sum() or not (title[KEYS].to_numpy() == master.loc[rs, KEYS].to_numpy()).all():
+        print("[ERROR] The title baseline file's rows don't match the master's regular-season rows")
         return 1
     missing = [c for c in SHOOTING_COLUMNS if c not in shots.columns]
     if missing:
@@ -356,6 +377,25 @@ def main() -> int:
               f"colour-ranges{sfx}.json ({len(ranges)} columns, {size(f'colour-ranges{sfx}.json') * 1e3:.0f} KB), "
               f"league-shooting{sfx}.json ({size(f'league-shooting{sfx}.json') * 1e3:.0f} KB)"
               + ("" if sfx else f", overview-scale.json ({size('overview-scale.json') * 1e3:.1f} KB)"))
+
+    # The title baseline: the regular season's rows against it, with the regular season's shooting columns
+    st, sfx = SEASON_TYPES["RS"], TITLE_SUFFIX
+    sh = shots[rs].set_index(title.index)
+    write_csv(title, os.path.join(out_dir, f"league-table-site{sfx}.csv"))
+    seasons = sorted(title["Year"].str.strip().unique())
+    for season in seasons:
+        write_csv(title[(title["Year"].str.strip() == season).to_numpy()], os.path.join(site_dir, f"{season}{sfx}.csv"))
+    snap = title[title["Possessions"] >= st["snapshot_min_poss"]]
+    n_files = write_players(pd.concat([snap, sh.loc[snap.index, SHOOTING_COLUMNS]], axis=1),
+                            os.path.join(site_dir, "players"), sfx)
+    avg = league_shooting.averages(both_frames(master_full[rs], shots_full[rs]))
+    gaps = league_shooting.gaps(both_frames(title, sh), avg)
+    ranges = colour_ranges([title, sh, fga_rates(title, sh), gaps], title["Possessions"], st["colour_min_poss"])
+    write_json({"min_poss": st["colour_min_poss"], "trim": COLOUR_TRIM, "ranges": ranges},
+               os.path.join(site_dir, f"colour-ranges{sfx}.json"))
+    print(f"[OK]   Written (title baseline): league-table-site{sfx}.csv "
+          f"({os.path.getsize(os.path.join(out_dir, f'league-table-site{sfx}.csv')) / 1e6:.1f} MB), "
+          f"{len(seasons)} season files, {n_files} player files, colour-ranges{sfx}.json ({len(ranges)} columns)")
     return 0
 
 

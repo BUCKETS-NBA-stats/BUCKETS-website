@@ -15,7 +15,7 @@
 		<!-- Papa Parse CSV parser -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f9f1fdaa" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=db1b6c7c" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -103,6 +103,10 @@
 										<option value="regular" data-short="Regular" selected>Regular season</option>
 										<option value="playoffs">Playoffs</option>
 									</select>
+									<select id="baselineSelect" aria-label="Baseline" title="Baseline: what we compare each player with">
+										<option value="league" data-short="League" selected>League-wide baseline</option>
+										<option value="title" data-short="Title teams">Title-team baseline</option>
+									</select>
 									<select id="statUnitSelect" aria-label="Units">
 										<option value="per game" data-short="Per game" selected>per game</option>
 										<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
@@ -139,7 +143,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=9645db23"></script>
+			<script src="assets/js/stat-tables.js?v=88607225"></script>
 
 			<script>
 				$(function () {
@@ -188,12 +192,11 @@
 					}
 
 					T.shortNames();
-					$('#typeSelect').val(type);
 					show();
 
 					$('#dataSelect, #statUnitSelect').on('change', redraw);
-					$('#typeSelect').on('change', function () {
-						type = $(this).val();
+					T.typeMenus(type, function (t) {
+						type = t;
 						var q = $.param(T.withType({}, type));
 						history.replaceState(null, '', q ? '?' + q : location.pathname);
 						show();

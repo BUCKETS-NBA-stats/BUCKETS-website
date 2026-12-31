@@ -12,7 +12,8 @@ for the tests and the analysis scripts.
         --output assets/data/shot-chart-site.csv
 
 The digits follow KINDS in assets/js/stat-tables.js: rPC 2; PC, plays, points, assists, turnovers,
-rORTG, rTS, rPE, rTOV, rPlays and percentages 1; shot and free-throw attempts, games, minutes and possessions whole numbers. A numeric column
+rORTG, rTS, rPE, rTOV, rPlays and percentages 1; shot and free-throw attempts, games, minutes, possessions and
+the Ceiling factor whole numbers. A numeric column
 that matches no rule stops the build: add a rule here (and check its format in stat-tables.js).
 """
 
@@ -29,7 +30,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 # (pattern on the column name, digits). First match wins.
 RULES = [
     (r" rPC/(g|36|75)$", 2),
-    (r"^(Games|Minutes|Possessions)$", 0),
+    (r"^(Games|Minutes|Possessions|Ceiling factor)$", 0),
     (r" (FGA|FTA)$", 0),
     (r" (PC|Plays|Points|Assists|Turnovers)/(g|36|75)$", 1),
     (r" rORTG$", 1),

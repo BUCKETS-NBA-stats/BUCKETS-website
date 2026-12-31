@@ -24,10 +24,11 @@ scripts/qa/validate_stage_season.py (QA gate)
 ↓
 scripts/calculate/build_season.py → assets/data/season/league-table-{year}[-playoffs].csv (297 cols)
                                   + assets/data/shot-chart/shot-chart-{year}[-playoffs].csv (181 cols)
+build_season.py --baseline title  → assets/data/season-title/league-table-{year}.csv (regular season; + Ceiling factor)
 ↓
-scripts/build_master.py → assets/data/league-table-combined.csv, shot-chart-combined.csv
+scripts/build_master.py → assets/data/league-table-combined.csv, shot-chart-combined.csv, league-table-combined-title.csv
 ↓
-scripts/site/build_site_data.py, build_peaks.py → assets/data/site/, league-table-site*.csv, all-time-peaks.csv
+scripts/site/build_site_data.py, build_peaks.py → assets/data/site/, league-table-site*.csv, all-time-peaks*.csv
 ↓
 tests/test_end_to_end.py (gate) → commit + push → Cloudflare Pages publishes the website (scripts/site/build_publish.py)
 
@@ -40,6 +41,8 @@ tests/test_end_to_end.py (gate) → commit + push → Cloudflare Pages publishes
 - What drives rPC: cTS, cPassEff, cTOV%, cPlays (stored as rTS, rPE, rTOV, rPlays). The c means "context-relative": compared with the baseline for his kinds of plays and volume, not the league average (elsewhere rTS and rORTG usually mean compared with the league). The site shows the c names; the CSV columns and code keep the r names
 - On-ball / Off-ball (Space, Crash, Connect) / Transition splits; Roll/Pop is valued as one play type and shown as rolls (Crash) and pops (Space)
 - Components of Total rPC: Score / Pass
+- Title-team baseline: the regular season measured against a title winner's teammates instead of the whole league (scripts/calculate/title_baseline.py; the fixed settings are TITLE_BASELINE in config.py). Each team's weight comes from its regular-season net rating (NBA.com) and the title odds that go with it. The site's Baseline menu switches to it (`?baseline=title`); the playoffs have the league baseline only
+- Ceiling factor: how much of a player's value holds up against the title-team baseline, compared with players of the same value against the league. 100 is typical, 10 points per standard deviation from the line (CEILING_FACTOR_LINE in config.py); blank under 1,000 possessions
 
 ## Multi-Phase Plan
 
@@ -98,6 +101,7 @@ Staging parquet: 350 columns covering all raw source data.
 | scripts/ingest/nba_shot_chart.py | NBA.com shot chart (shot spots before 2019-20) |
 | scripts/ingest/nba_shot_quality.py | NBA.com shot quality (xFG), from 2025-26 |
 | scripts/ingest/bbref_positions.py | Basketball-Reference positions |
+| scripts/ingest/nba_team_net_rating.py | NBA.com team net ratings, regular season: the title-team baseline's team weights |
 | scripts/ingest/nba_opponents.py | Playoffs: minutes against each opponent, regular-season defences, play-in minutes |
 | scripts/ingest/synergy_archive.py | Old Synergy downloads (C:\BUCKETS\Basketball Data copy.zip), 2005-06 to 2023-24 (playoffs to 2021-22, with --playoffs): play types, passes out of isolation, pick-and-roll and post-ups, assists by half court and transition. Staging uses its play types for the rows NBA.com doesn't list, 2013-14 to 2023-24, and for every row before 2013-14 (raw files needed to rebuild those seasons) |
 | scripts/stage/build_stage_season.py | Merges all sources into staging parquet |
@@ -107,6 +111,7 @@ Staging parquet: 350 columns covering all raw source data.
 | scripts/calculate/build_season.py | Calculates all metrics → season CSV |
 | scripts/calculate/config.py | Loads per-season config (league averages, constants) |
 | scripts/calculate/compute_pct_ast_pts.py | Computes pct_ast_pts_in_pa constant |
+| scripts/calculate/title_baseline.py | The title-team baseline's changes to the league's (build_season.py --baseline title) and the Ceiling factor |
 | scripts/calculate/shot_zones.py | Estimates each player's shots by zone in each play type |
 | scripts/build_master.py | Combines all season CSVs into master |
 | scripts/build_player_aliases.py | Builds canonical name mappings |

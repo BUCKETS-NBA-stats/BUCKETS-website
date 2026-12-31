@@ -1,7 +1,8 @@
 """
 Part C. Season files: each season's CSV (assets/data/season) and shot chart file (assets/data/shot-chart).
 Checks the file as published: its shape, blanks where there's no data, every sum, every rate, the league
-netting to zero, shot zones, the box score and ranges.
+netting to zero, shot zones, the box score and ranges. Regular seasons: the title baseline's file too
+(title_checks.py).
 """
 
 import os
@@ -62,6 +63,9 @@ def run(seasons: list[Season]):
         box_score(s, df)
         ranges(s, df)
         shot_chart(s, df)
+        if not s.playoffs:
+            from . import title_checks
+            title_checks.season(s)
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────────────────────────────

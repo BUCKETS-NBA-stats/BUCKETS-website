@@ -163,6 +163,10 @@
 	width: auto;
 	min-width: 0;
 }
+.filters select:disabled,
+.snapshot-menus select:disabled {    /* the Baseline menu in the playoffs */
+	opacity: 0.55;
+}
 .filters input[type="search"] {
 	flex: 0 1 14em;
 }
@@ -546,8 +550,8 @@ table.similar-table tr.sim-more a {
 	flex: 0 1 500px;
 	min-width: 0;
 }
-/* Season, season type and units side by side, on a phone too: a narrower arrow and padding so the
-   choices fit */
+/* Season, season type, baseline and units side by side, on a phone too: a narrower arrow and padding so
+   the choices fit */
 .snapshot-row {
 	display: flex;
 	gap: 8px;
@@ -557,6 +561,7 @@ table.similar-table tr.sim-more a {
 }
 .snapshot-row .m-season { flex: 0.8 1 0; }
 .snapshot-row .m-type   { flex: 1.15 1 0; }
+.snapshot-row .m-baseline { flex: 1.25 1 0; }
 .snapshot-row .m-unit   { flex: 1.35 1 0; }
 .snapshot-row select,
 .filters select {
@@ -565,8 +570,8 @@ table.similar-table tr.sim-more a {
 	background-size: 0.9em;
 	background-position: calc(100% - 0.6em) center;
 }
-@media (max-width: 480px) {      /* short choices on a phone (snapshot.html): the three take equal room */
-	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-unit { flex: 1 1 0; }
+@media (max-width: 480px) {      /* short choices on a phone (snapshot.html): the four take equal room */
+	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-baseline, .snapshot-row .m-unit { flex: 1 1 0; }
 	.snapshot-row select,
 	.filters select {
 		padding-left: 0.6em;

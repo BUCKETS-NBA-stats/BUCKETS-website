@@ -73,6 +73,8 @@ FILES = [
     "assets/data/league-table-site.csv",
     "assets/data/league-table-site-playoffs.csv",
     "assets/data/all-time-peaks.csv",
+    "assets/data/league-table-site-title.csv",
+    "assets/data/all-time-peaks-title.csv",
     "reports/data_through.json",
 ]
 

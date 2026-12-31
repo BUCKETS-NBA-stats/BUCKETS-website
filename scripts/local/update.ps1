@@ -37,6 +37,8 @@ $OutputPaths = @(
   "assets/data/staging", "assets/data/season", "assets/data/league-table-combined.csv",
   "assets/data/shot-chart", "assets/data/shot-chart-combined.csv", "assets/data/league-table-site.csv",
   "assets/data/league-table-site-playoffs.csv", "assets/data/site", "assets/data/all-time-peaks.csv",
+  "assets/data/season-title", "assets/data/league-table-combined-title.csv",
+  "assets/data/league-table-site-title.csv", "assets/data/all-time-peaks-title.csv",
   "reports"
 )
 # Set once the tree is known to be clean at the start, so a failure never discards changes the run
@@ -233,6 +235,17 @@ try {
       Write-Log "Running touches ingest..."
       & $VenvPython scripts/ingest/nba_touches.py --season $Season --season-type $Type
       if ($LASTEXITCODE -ne 0) { throw "Touches ingest failed (exit code $LASTEXITCODE)." }
+
+      # Team net ratings for the title baseline (scripts/calculate/title_baseline.py). They barely move in
+      # a day, so if the download fails the title baseline uses the last one; fatal only if there is none.
+      Write-Log "Running team net rating ingest..."
+      & $VenvPython scripts/ingest/nba_team_net_rating.py --season $Season --season-type $Type
+      if ($LASTEXITCODE -ne 0) {
+        $code = $LASTEXITCODE
+        $saved = Join-Path $RepoRoot "assets\data\raw\$Season\regular\nba_team_net_rating.parquet"
+        if (!(Test-Path $saved)) { throw "Team net rating ingest failed (exit code $code) and there is no earlier download for $Season." }
+        Write-Log "WARN: team net rating ingest failed (exit code $code); using the download from $((Get-Item $saved).LastWriteTime.ToString('yyyy-MM-dd HH:mm'))."
+      }
     }
 
     # The playoffs' opponent adjustment and play-in minutes (docs/playoffs_plan.md)
@@ -260,6 +273,13 @@ try {
     Write-Log "Building season calculations..."
     & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
+
+    # The regular season against the title baseline, with the Ceiling factor (assets/data/season-title)
+    if ($Type -eq "Regular Season") {
+      Write-Log "Building season calculations (title baseline)..."
+      & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $Type --baseline title
+      if ($LASTEXITCODE -ne 0) { throw "build_season (title baseline) failed (exit code $LASTEXITCODE)." }
+    }
   }
 
   foreach ($Type in $BuildTypes) { Invoke-SeasonType $Type }
@@ -272,12 +292,16 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "build_master failed (exit code $LASTEXITCODE)." }
   & $VenvPython scripts/build_master.py --season-dir assets/data/shot-chart --output assets/data/shot-chart-combined.csv --no-name-report
   if ($LASTEXITCODE -ne 0) { throw "build_master (shot chart) failed (exit code $LASTEXITCODE)." }
+  & $VenvPython scripts/build_master.py --season-dir assets/data/season-title --output assets/data/league-table-combined-title.csv --no-name-report
+  if ($LASTEXITCODE -ne 0) { throw "build_master (title baseline) failed (exit code $LASTEXITCODE)." }
   # Files the website loads: rounded copies, split by season, the index and colour scales (the
   # full-precision files stay for tests and analysis)
   & $VenvPython scripts/site/build_site_data.py
   if ($LASTEXITCODE -ne 0) { throw "build_site_data failed (exit code $LASTEXITCODE)." }
   & $VenvPython scripts/site/build_peaks.py
   if ($LASTEXITCODE -ne 0) { throw "build_peaks failed (exit code $LASTEXITCODE)." }
+  & $VenvPython scripts/site/build_peaks.py --input assets/data/league-table-combined-title.csv --output assets/data/all-time-peaks-title.csv
+  if ($LASTEXITCODE -ne 0) { throw "build_peaks (title baseline) failed (exit code $LASTEXITCODE)." }
 
   # The suite writes logs\test_report.txt (every check) and logs\test_failures.txt (failures only, ASCII).
   # On failure, copy the failures into this log; the first line names the first failing check.

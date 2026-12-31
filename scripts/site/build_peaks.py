@@ -1,7 +1,9 @@
 """
 scripts/site/build_peaks.py
 
-Writes assets/data/all-time-peaks.csv for the All-time peaks page: for each season type and each span
+Writes assets/data/all-time-peaks.csv for the All-time peaks page (and, from the title baseline's combined CSV,
+all-time-peaks-title.csv: --input assets/data/league-table-combined-title.csv --output
+assets/data/all-time-peaks-title.csv): for each season type and each span
 the page's Span menu offers, one row per player with his best span of seasons and the League table's
 Overall stats over those seasons. Worked out here from the full-precision combined CSV, so the page
 only shows it.
@@ -345,6 +347,8 @@ def main() -> int:
     shots = pd.read_csv(chart, keep_default_na=False, na_values=[""], low_memory=False,
                         dtype={"Player": str, "Year": str, "Season type": str},
                         usecols=keys + SHOOT_CHART, float_precision="round_trip")
+    # The title baseline's file has the regular season only: the shot chart's rows of the same season types
+    shots = shots[shots["Season type"].isin(set(master["Season type"]))].reset_index(drop=True)
     if len(shots) != len(master) or not (shots[keys].to_numpy() == master[keys].to_numpy()).all():
         print("[ERROR] The shot chart's rows don't match the combined CSV's")
         return 1

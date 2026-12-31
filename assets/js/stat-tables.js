@@ -14,8 +14,11 @@
 //   BucketsTables.loadSeason(season, done, opts)  one season; opts.shotChart adds the shot chart columns,
 //                                                 opts.type the season type
 //   BucketsTables.loadPeaks(done, type)           the All-time peaks file (both season types; scripts/site/build_peaks.py)
-// type is 'regular' (the default) or 'playoffs' (TYPES); each has its own files. Each loader also loads
-// that type's colour scales (colour-ranges.json) before calling done.
+// type is 'regular' (the default), 'playoffs' or 'title' (TYPES); each has its own files. 'title' is the
+// regular season against the title baseline (scripts/calculate/title_baseline.py): its own rPC files and colour
+// scales, the regular season's shooting, index and similar seasons. Each loader also loads that type's colour
+// scales (colour-ranges.json) before calling done.
+//   BucketsTables.typeMenus(type, change, sel)    the Season type and Baseline menus (see typeMenus)
 //   var t = BucketsTables.create({ el, lead, rows, rank, sort, shooting, spans })  shooting: the views of a
 //                                                 context with shots end with its shooting columns (SHOOTING);
 //                                                 the rows need the shot chart's columns. spans: rows are spans
@@ -51,11 +54,13 @@
 	// is also the League table's; snapshotPoss: the Player Snapshot menus' minimum, which is also the
 	// Team and Player Career tables' (scripts/site/build_site_data.py). The playoffs' are lower because
 	// a playoff run is a fraction of a season.
+	// base: the suffix of the files that don't depend on the baseline (shooting, index, similar seasons)
 	var TYPES = {
-		regular:  { sfx: '',          label: 'Regular season', minPoss: 1000, snapshotPoss: 600 },
-		playoffs: { sfx: '-playoffs', label: 'Playoffs',       minPoss: 300,  snapshotPoss: 150 }
+		regular:  { sfx: '',          base: '',          label: 'Regular season', minPoss: 1000, snapshotPoss: 600 },
+		playoffs: { sfx: '-playoffs', base: '-playoffs', label: 'Playoffs',       minPoss: 300,  snapshotPoss: 150 },
+		title:    { sfx: '-title',    base: '',          label: 'Regular season', minPoss: 1000, snapshotPoss: 600 }
 	};
-	function typeOf(t) { return t === 'playoffs' ? 'playoffs' : 'regular'; }
+	function typeOf(t) { return t === 'playoffs' || t === 'title' ? t : 'regular'; }
 
 	var ORANGE = [204, 102, 0], WHITE = [255, 255, 255], GREEN = [0, 102, 34];
 
@@ -93,6 +98,7 @@
 		rpct:  { digits: 1, scale: 'diverging', sign: true, after: '%' },  // cTS, cPassEff: percentage points
 		rtov:  { digits: 1, scale: 'diverging-down', sign: true, after: '%' },  // fewer turnovers (below 0) shade green
 		similar: { digits: 0, scale: 'up', after: '%' },                        // similarity score: white at 0%, full green at 100%
+		cf:    { digits: 0, scale: 'diverging', centre: 100 },                  // Ceiling factor: white at 100
 		gap:   { digits: 2, scale: 'diverging' }                                // a shooting column's gap from average (colour only)
 	};
 
@@ -115,7 +121,10 @@
 		rts:        'Context-relative True Shooting: true shooting % above what is expected for the context and volume',
 		rpass:      "Context-relative Pass Efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
 		rtov:       'Context-relative Turnover Rate: total turnover rate above what is expected for the context and volume (lower is better)',
-		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover'
+		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover',
+		cf:         'Ceiling Factor: how much of the player\'s value holds up next to a title team\'s players, compared ' +
+		            'with players as valuable against the league-wide baseline. 100 is typical; every 10 points is one ' +
+		            'standard deviation (1,000+ possessions)'
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -151,8 +160,9 @@
 	// cPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
 	// rPC by component; and for Overall, Scoring and Playmaking, rPC by context
 	// button: a shorter name for the group's button on a phone (groupSwitch), so a view's buttons fit the screen
-	function valueGroup(label, ctx, title, button) {
-		return { label: label, button: button, title: title, cols: [C.rpc(ctx), C.cusg(ctx), C.rortg(ctx)] };
+	// more: columns after cORTG (Overall: the Ceiling factor)
+	function valueGroup(label, ctx, title, button, more) {
+		return { label: label, button: button, title: title, cols: [C.rpc(ctx), C.cusg(ctx), C.rortg(ctx)].concat(more || []) };
 	}
 	function driverGroup(ctx, ts, pass) {
 		return { label: 'Drivers', title: TIP.drivers, cols: [
@@ -187,7 +197,8 @@
 	// for the default sort.
 	var VIEWS = {
 		overall: [
-			valueGroup('Overall', 'Total'),
+			valueGroup('Overall', 'Total', undefined, undefined,
+			           [col('cf', 'Ceil&shy;ing factor', TIP.cf, 'Ceiling factor', { noSpans: true, ifData: true })]),
 			driverGroup('Total', 'Total', 'Total'),
 			{ label: function (s) { return 'rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball', 'On-ball', TIP.onball),
@@ -274,9 +285,18 @@
 		] });
 		return { label: 'Shooting', parts: parts, cols: [].concat.apply([], parts.map(function (p) { return p.cols; })) };
 	}
-	// The view's column groups, with its shooting columns if the page asks for them
-	function viewGroups(view, shooting) {
-		return shooting && SHOOTING[view] ? VIEWS[view].concat(shootingBlock(SHOOTING[view])) : VIEWS[view];
+	// The view's column groups, with its shooting columns if the page asks for them. Spans of seasons (All-time
+	// peaks) leave out the columns marked noSpans (the Ceiling factor is a single season's), and rows with no
+	// value in a column marked ifData leave it out (the Ceiling factor in the playoffs)
+	function viewGroups(view, shooting, spans, rows) {
+		var groups = shooting && SHOOTING[view] ? VIEWS[view].concat(shootingBlock(SHOOTING[view])) : VIEWS[view];
+		function keep(c) {
+			if (spans && c.noSpans) return false;
+			return !(c.ifData && rows && !rows.some(function (r) { var v = r[c.key]; return v != null && v !== ''; }));
+		}
+		return groups.map(function (g) {
+			return g.parts ? g : $.extend({}, g, { cols: g.cols.filter(keep) });
+		});
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -296,7 +316,9 @@
 	}
 
 	function shade(v, kind, range) {
-		var lo = range.min, hi = range.max, scale = KINDS[kind].scale, W = WHITE;
+		var c0 = KINDS[kind].centre || 0;     // the diverging scales' white point
+		var lo = range.min - c0, hi = range.max - c0, scale = KINDS[kind].scale, W = WHITE;
+		v -= c0;
 		if (scale === 'up')   return mix(W, GREEN,  (v - lo) / (hi - lo));
 		if (scale === 'down') return mix(W, ORANGE, (v - lo) / (hi - lo));
 		// diverging-down: green below zero, white at zero, orange above
@@ -505,7 +527,7 @@
 				});
 			});
 
-			var primary = columns.length, groups = viewGroups(view, opts.shooting);
+			var primary = columns.length, groups = viewGroups(view, opts.shooting, opts.spans, opts.rows && opts.rows());
 			// A group with parts (the shooting columns) is one group on a phone, with a header over each part
 			// that shows there too; any other group's header gives way to its button on a phone
 			groups.forEach(function (g, gi) {
@@ -891,9 +913,9 @@
 	}
 	// shots: also the league's shooting averages (LEAGUE), for the shooting columns' colours
 	function withRanges(p, type, shots) {
-		var sfx = TYPES[typeOf(type)].sfx;
-		return Promise.all([p, fetchJSON('site/colour-ranges' + sfx + '.json'),
-		                    shots ? fetchJSON('site/league-shooting' + sfx + '.json') : null]).then(function (res) {
+		var t = TYPES[typeOf(type)];
+		return Promise.all([p, fetchJSON('site/colour-ranges' + t.sfx + '.json'),
+		                    shots ? fetchJSON('site/league-shooting' + t.base + '.json') : null]).then(function (res) {
 			RANGES = res[1].ranges;
 			if (res[2]) LEAGUE = res[2].seasons;
 			return res[0];
@@ -907,8 +929,8 @@
 	// Every season. opts.shotChart: also the shooting columns' file (site/league-table-shots.csv, same row
 	// order), its columns added to the matching rows
 	function loadCSV(done, type, opts) {
-		var sfx = TYPES[typeOf(type)].sfx, parts = [fetchCSV('league-table-site' + sfx + '.csv')];
-		if (opts && opts.shotChart) parts.push(fetchCSV('site/league-table-shots' + sfx + '.csv'));
+		var t = TYPES[typeOf(type)], parts = [fetchCSV('league-table-site' + t.sfx + '.csv')];
+		if (opts && opts.shotChart) parts.push(fetchCSV('site/league-table-shots' + t.base + '.csv'));
 		withRanges(Promise.all(parts), type, opts && opts.shotChart).then(addShots).then(ready).then(done);
 	}
 
@@ -923,23 +945,23 @@
 			.then(ready).then(done, fail);
 	}
 
-	// Every player's best spans, both season types
+	// Every player's best spans, both season types (the title baseline's: all-time-peaks-title.csv)
 	function loadPeaks(done, type) {
-		withRanges(fetchCSV('all-time-peaks.csv'), type).then(done);
+		withRanges(fetchCSV('all-time-peaks' + (typeOf(type) === 'title' ? '-title' : '') + '.csv'), type).then(done);
 	}
 
 	// {seasons: [...], players: {player: [his seasons with 600+ possessions (playoffs: 150+)]}}
 	function loadIndex(done, type) {
-		withRanges(fetchJSON('site/index' + TYPES[typeOf(type)].sfx + '.json'), type).then(done);
+		withRanges(fetchJSON('site/index' + TYPES[typeOf(type)].base + '.json'), type).then(done);
 	}
 
 	// One season's rows. opts.shotChart: also its shot chart file, with its columns added to the
 	// matching rows (same row order in both files). opts.type: the season type.
 	function loadSeason(season, done, opts) {
 		var type = opts && opts.type;
-		var file = 'site/' + encodeURIComponent(season) + TYPES[typeOf(type)].sfx;
-		var parts = [fetchCSV(file + '.csv')];
-		if (opts && opts.shotChart) parts.push(fetchCSV(file + '-shots.csv'));
+		var t = TYPES[typeOf(type)], file = 'site/' + encodeURIComponent(season);
+		var parts = [fetchCSV(file + t.sfx + '.csv')];
+		if (opts && opts.shotChart) parts.push(fetchCSV(file + t.base + '-shots.csv'));
 		withRanges(Promise.all(parts), type, opts && opts.shotChart).then(addShots).then(ready).then(done);
 	}
 
@@ -1075,7 +1097,7 @@
 		var draw = ++similarDrawn;
 		$(el).empty();
 		if (!row) return;
-		fetchJSON('site/' + encodeURIComponent(row.Year) + TYPES[typeOf(type)].sfx + '-similar.json').then(function (lists) {
+		fetchJSON('site/' + encodeURIComponent(row.Year) + TYPES[typeOf(type)].base + '-similar.json').then(function (lists) {
 			var list = lists[row.Player];
 			if (draw !== similarDrawn || !list) return;     // a later choice has overtaken this one, or no list
 			$(el).html('<h3>Most similar seasons</h3><table class="snapshot-table similar-table"><thead><tr>' +
@@ -1143,13 +1165,38 @@
 		);
 	}
 
-	// The page's season type, from its URL (?type=playoffs)
-	function pageType() { return typeOf(urlParam('type')); }
+	// The page's season type, from its URL (?type=playoffs; the title baseline: ?baseline=title)
+	function pageType() {
+		if (urlParam('type') === 'playoffs') return 'playoffs';
+		return urlParam('baseline') === 'title' ? 'title' : 'regular';
+	}
 
-	// Query parameters with the season type added for the playoffs (the regular season is the default)
+	// Query parameters with the season type added for the playoffs and the baseline for the title baseline
+	// (the regular season and the league-wide baseline are the defaults)
 	function withType(params, type) {
 		if (typeOf(type) === 'playoffs') params.type = 'playoffs';
+		if (typeOf(type) === 'title') params.baseline = 'title';
 		return params;
+	}
+
+	// The Season type and Baseline menus (sel.type, sel.baseline: their selectors, default #typeSelect and
+	// #baselineSelect): set to type, and change(new type) when either changes. The title baseline is for the
+	// regular season only: the Baseline menu is off in the playoffs.
+	function typeMenus(type, change, sel) {
+		var $t = $((sel && sel.type) || '#typeSelect'), $b = $((sel && sel.baseline) || '#baselineSelect');
+		function set(t) {
+			$t.val(t === 'playoffs' ? 'playoffs' : 'regular');
+			$b.val(t === 'title' ? 'title' : 'league').prop('disabled', t === 'playoffs');
+		}
+		set(typeOf(type));
+		$t.add($b).on('change', function () {
+			var t = $(this).is($t) ? $(this).val() : $t.first().val();
+			var b = $(this).is($b) ? $(this).val() : $b.first().val();
+			var next = t === 'playoffs' ? 'playoffs' : (b === 'title' ? 'title' : 'regular');
+			set(next);
+			fitHeads();
+			change(next);
+		});
 	}
 
 	// Player Snapshot page for one player-season
@@ -1386,6 +1433,7 @@
 		typeOf: typeOf,
 		pageType: pageType,
 		withType: withType,
+		typeMenus: typeMenus,
 		loadCSV: loadCSV,
 		loadIndex: loadIndex,
 		loadPlayer: loadPlayer,

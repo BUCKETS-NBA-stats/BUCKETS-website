@@ -4,7 +4,7 @@
 		<title>Peaks | BUCKETS</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f9f1fdaa" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=db1b6c7c" />
 		
 		<!-- jquery-->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
@@ -132,6 +132,10 @@
 										<option value="regular" selected>Regular season</option>
 										<option value="playoffs">Playoffs</option>
 									</select>
+									<select id="baselineSelect" aria-label="Baseline" title="Baseline: what we compare each player with">
+										<option value="league" data-short="League" selected>League-wide baseline</option>
+										<option value="title" data-short="Title teams">Title-team baseline</option>
+									</select>
 								</div>
 							</div>
 
@@ -163,7 +167,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=9645db23"></script>
+			<script src="assets/js/stat-tables.js?v=88607225"></script>
 
 			<script>
 				$(function () {
@@ -244,17 +248,17 @@
 					}
 
 					if ($('#spanSelect option').filter(function () { return this.value === T.urlParam('span'); }).length) span = T.urlParam('span');
-					$('#typeSelect').val(type);
 					$('#spanSelect').val(span);
 					show();
 
-					$('#typeSelect, #spanSelect').on('change', function () {
-						type = $('#typeSelect').val();
+					function changed() {
 						span = $('#spanSelect').val();
 						var q = $.param(T.withType(span === DEFAULT_SPAN ? {} : { span: span }, type));
 						history.replaceState(null, '', q ? '?' + q : location.pathname);
 						show();
-					});
+					}
+					T.typeMenus(type, function (t) { type = t; changed(); });
+					$('#spanSelect').on('change', changed);
 					$('#dataSelect').on('change', function () { table.draw(view(), 'per game'); });
 					$('#tableSearch').on('input', function () { table.search(this.value); });
 				});

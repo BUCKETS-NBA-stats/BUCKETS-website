@@ -17,6 +17,7 @@ import scripts.calculate.receiver_tovs as rtov
 import scripts.calculate.volume_baseline as vb
 import scripts.stage.fill_playtypes as fpt
 import scripts.calculate.onball_volume as ov
+import scripts.calculate.title_baseline as tb
 import scripts.calculate.shot_quality as sq
 import scripts.calculate.passer_shooter_split as pss
 import scripts.calculate.shot_zones as sz
@@ -1198,9 +1199,15 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
     volume credit (transition's split by his scoring and passing plays; rolls and pops by their plays).
     rTS and rPE are blank under MIN_PLAYS_RORTG shots or passes in the context, rTOV under as many plays. Fractions
     (x 100 for the CSV).
+
+    Title baseline (cfg["TITLE_D"], title_baseline.py): each group's baseline also has the title baseline's
+    rise in its average on all his plays, as rPC does (the volume part already has its share), so rTS and
+    rPE compare him with a title winner's players; rTOV stays the league's.
     """
     pen = cfg["TOV_PENALTY"]
     idx = poss.index
+    td = cfg.get("TITLE_D") or {}
+    rise = lambda key: td.get(key, 0.0)
 
     def agg(frame: pd.DataFrame, col: str, how: str = "sum") -> pd.Series:
         if col not in frame.columns:
@@ -1251,7 +1258,7 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
     lg_ob_sc = n_obs.sum() / max((n_obs + n_ob).sum(), 1e-9)
     e_ob = (ob_E * poss.fillna(0.0) / 75).clip(lower=0.0)
     sh_ob = his_share(n_obs + n_ob, e_ob, cfg["OB_VOLUME_SHARE"])
-    add(["Total", "On-ball", "Scoring"], **shots(obf, vol_sc - sq_ob, sh_ob * lg_ob_sc))
+    add(["Total", "On-ball", "Scoring"], **shots(obf, vol_sc - sq_ob - n_obs * rise("onball"), sh_ob * lg_ob_sc))
 
     # Off-ball play types (rolls and pops at Roll/Pop's league average, his volume part and sq_adj split by plays)
     groups = {"spotup": ["Off-ball: Space"], "offscreen": ["Off-ball: Space"], "handoff": ["Off-ball: Space"],
@@ -1261,7 +1268,7 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             continue
         f = pt1b[slug]
         e = agg(f, "expected_plays", "max")
-        d = shots([f], agg(f, "volume_credit") - agg(f, "sq_adj"),
+        d = shots([f], agg(f, "volume_credit") - agg(f, "sq_adj") - agg(f, "scoring_plays") * rise(slug),
                   his_share(agg(f, "scoring_plays"), e, cfg["VOLUME_SHARE"][slug]))
         add(["Total", "Off-ball", "Scoring"] + where, **d, e_s=e)
     if "prrollman" in pt1b and sz.ROLL in pt1b:
@@ -1274,7 +1281,8 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             f = pt1b[part]
             w = (agg(f, "scoring_plays") / n_rp.where(n_rp.abs() > 1e-9)).fillna(
                 lg_w if part == sz.POP else 1 - lg_w)
-            d = shots([f], w * (agg(rp, "volume_credit") - agg(rp, "sq_adj")), w * sh_rp, lg=[rp])
+            d = shots([f], w * (agg(rp, "volume_credit") - agg(rp, "sq_adj"))
+                      - agg(f, "scoring_plays") * rise("prrollman"), w * sh_rp, lg=[rp])
             add(["Total", "Off-ball", "Scoring", where], **d, e_s=w * e_rp)
 
     # Passes: (his plays, bad passes, receiver turnovers, padded points, volume part, his share of plays,
@@ -1288,12 +1296,12 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
             **({"e_p": e} if e is not None else {}))
 
     passes(n_ob, agg(pt3b, "ob_playmaking_tovs"), agg(pt3b, "ob_receiver_tovs"),
-           agg(pt3b, "hc_padded_pppa", "max") * n_ob, vol_pm, sh_ob * (1 - lg_ob_sc),
+           agg(pt3b, "hc_padded_pppa", "max") * n_ob, vol_pm - n_ob * rise("onball"), sh_ob * (1 - lg_ob_sc),
            ["Total", "On-ball", "Playmaking"])
     n_cn = agg(pt3b, "est_cn_pm_plays")
     e_cn = agg(pt3b, "cn_expected_plays", "max")
     passes(n_cn, agg(pt3b, "cn_playmaking_tovs"), agg(pt3b, "cn_receiver_tovs"),
-           agg(pt3b, "cn_padded_pppa", "max") * n_cn, agg(pt3b, "cn_volume_credit"),
+           agg(pt3b, "cn_padded_pppa", "max") * n_cn, agg(pt3b, "cn_volume_credit") - n_cn * rise("connective"),
            his_share(n_cn, e_cn, cfg["VOLUME_SHARE"]["connective"]),
            ["Total", "Off-ball", "Off-ball: Connect", "Playmaking"], e=e_cn)
 
@@ -1306,9 +1314,11 @@ def driver_columns(pt1b: dict[str, pd.DataFrame], pt3b: pd.DataFrame, pt4: pd.Da
     e_tr = agg(pt4, "expected_plays", "max")
     sh_tr = his_share(n_tr, e_tr, cfg["VOLUME_SHARE"]["transition"])
     add(["Total", "Transition", "Scoring"],
-        **shots([pt4], v_tr * sc_share - agg(pt4, "sq_adj"), sh_tr * lg_trs), e_s=e_tr * lg_trs)
+        **shots([pt4], v_tr * sc_share - agg(pt4, "sq_adj") - n_trs * rise("transition"), sh_tr * lg_trs),
+        e_s=e_tr * lg_trs)
     passes(n_trp, agg(pt4, "playmaking_tovs"), agg(pt4, "receiver_tovs"), agg(pt4, "playmaking_pts_padded"),
-           v_tr * (1 - sc_share), sh_tr * (1 - lg_trs), ["Total", "Transition", "Playmaking"],
+           v_tr * (1 - sc_share) - n_trp * rise("transition"), sh_tr * (1 - lg_trs),
+           ["Total", "Transition", "Playmaking"],
            e=e_tr * (1 - lg_trs))
 
     # On-ball expected plays: the equal share, split by the league's on-ball scoring share
@@ -2089,11 +2099,21 @@ def main() -> int:
                         help="Override output CSV path (default: assets/data/season/league-table-20YY.csv)")
     parser.add_argument("--shot-chart-output", default=None,
                         help="Override shot chart CSV path (default: assets/data/shot-chart/shot-chart-20YY.csv)")
+    parser.add_argument("--baseline", choices=["league", "title"], default="league",
+                        help="title: every baseline as for a title winner's players (title_baseline.py; regular "
+                             "season only), written to assets/data/season-title/league-table-20YY.csv with the "
+                             "Ceiling factor. Needs the league baseline's file for the season (--league-input)")
+    parser.add_argument("--league-input", default=None,
+                        help="With --baseline title: the season's league-baseline CSV (default: "
+                             "assets/data/season/league-table-20YY.csv)")
     args = parser.parse_args()
 
     season           = args.season
     season_type      = args.season_type
     season_type_slug = "regular" if season_type == "Regular Season" else "playoffs"
+    title            = args.baseline == "title"
+    if title and season_type_slug != "regular":
+        raise SystemExit("--baseline title is for the regular season only")
 
     staging_path = os.path.join(REPO_ROOT, "assets", "data", "staging",
                                 f"{season}__{season_type_slug}.parquet")
@@ -2199,7 +2219,7 @@ def main() -> int:
         print(f"[OK]   Shot quality estimates for {len(shot_q[0])} passers "
               f"(padding {cfg['XFG_PADDING_VOLUME']} plays toward each passer's estimate)")
     pt3a, agg3a = phase3a_passing(df, pt1a, pt2, cfg, shot_quality=shot_q)
-    if not playoffs:
+    if not playoffs and not title:
         print(f"[OK]   Written: {write_regular_rates(season, df, pt3a, agg3a, tr_agg, shot_q, sq_split)}")
     print(f"[OK]   Phase 3a: {len(pt3a)} players")
     print(f"[OK]   LG_AVG_PPPA            = {agg3a['LG_AVG_PPPA']:.4f}")
@@ -2215,6 +2235,16 @@ def main() -> int:
     print(f"[OK]   Passing plays: {sp_tot.iloc[0]:.0f} on-ball, {sp_tot.iloc[1]:.0f} connective, "
           f"{sp_tot.iloc[2]:.0f} transition; connective passes worth {agg3a['CN_PPP_RATIO']:.3f} on-ball passes")
     ob = onball_averages(pt1a, pt3b, cfg)
+    if title:
+        ob = tb.onball(ob)
+        raw_dir = os.path.join(REPO_ROOT, "assets", "data", "raw", season, "regular")
+        weights = tb.player_weights(df.set_index(df["PLAYER_ID"].astype("int64"))["nba_trad__TEAM_ABBREVIATION"],
+                                    df.set_index(df["PLAYER_ID"].astype("int64"))["pbp__OffPoss"],
+                                    tb.team_net_ratings(raw_dir))
+        tb.onball_config(cfg, weights)
+        cfg["TITLE_D"] = {"onball": tb.T["OB_SHIFT"], **tb.T["D"]}
+        print(f"[INFO] Title baseline: on-ball average {tb.T['OB_SHIFT']:+.4f}, netting weights for "
+              f"{int((weights > 0).sum())} players")
     print(f"[OK]   On-ball average: {ob['OB_AVG_PPP']:.4f} pts/play, TOV rate {ob['OB_TOV_RATE']:.4f}, "
           f"net {ob['OB_NET_PPP']:.4f}")
     pt3b = hc_playmaking_pab(pt3b, ob, cfg)
@@ -2244,7 +2274,11 @@ def main() -> int:
     cn_plays = pt3b.set_index("PLAYER_ID")["est_cn_pm_plays"]
     cn_plays.index = cn_plays.index.astype("int64")
     expected["connective"] = vb.expected_one(df, cn_plays, positions, cfg, "connective")
+    if title:
+        expected = tb.expected(expected)
     pt3b = connective_pab(pt3b, ob, cfg, cfg["VOLUME_SHARE"]["connective"], expected["connective"])
+    if title:
+        pt3b = tb.connective(pt3b, cfg["VOLUME_SHARE"]["connective"])
     print(f"[OK]   Connective passing PAB range [{pt3b['cn_playmaking_pab'].min():.1f}, "
           f"{pt3b['cn_playmaking_pab'].max():.1f}]")
 
@@ -2278,6 +2312,8 @@ def main() -> int:
         if slug in vb.OFFBALL_KEYS:
             pt1b[slug] = phase1b_playtype(rows, ob, cfg, share=cfg["VOLUME_SHARE"][slug],
                                           expected=expected[slug], sq_adj=_adj(slug))
+            if title:
+                pt1b[slug] = tb.playtype(pt1b[slug], slug, cfg["VOLUME_SHARE"][slug])
         else:
             pt1b[slug] = phase1b_playtype(rows, ob, cfg, sq_adj=_adj(slug))
         print(f"[OK]   {pt['name']:14s} ({slug}): PAB range "
@@ -2289,6 +2325,8 @@ def main() -> int:
     pt4 = phase4_transition(pt2, pt3b, ob, cfg,
                             share=cfg["VOLUME_SHARE"]["transition"], expected=expected["transition"],
                             sq_adj=_adj("transition"))
+    if title:
+        pt4 = tb.transition(pt4, cfg["VOLUME_SHARE"]["transition"])
     pc_range = pt4["points_created"]
     checksum = (pt4["scoring_points_created"] + pt4["playmaking_points_created"] - pt4["points_created"]).abs().max()
     print(f"[OK]   Phase 4: {len(pt4)} players  "
@@ -2309,7 +2347,7 @@ def main() -> int:
     else:
         season_year = season.split("-")[1]  # "2024-25" → "25"
         out_filename = f"league-table-20{season_year}{'-playoffs' if playoffs else ''}.csv"
-        out_path = os.path.join(REPO_ROOT, "assets", "data", "season", out_filename)
+        out_path = os.path.join(REPO_ROOT, "assets", "data", "season-title" if title else "season", out_filename)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     # Multiply percentage columns by 100 for website display (e.g. 0.643 → 64.3)
     pct_cols = [
@@ -2330,8 +2368,27 @@ def main() -> int:
     dropped = before - len(out_df)
     if dropped:
         print(f"[INFO] Dropped {dropped} blank-Player row(s) from output")
+    if title:   # Ceiling factor, against the league baseline's file for the season
+        league_path = args.league_input or os.path.join(REPO_ROOT, "assets", "data", "season",
+                                                        f"league-table-20{season.split('-')[1]}.csv")
+        if not os.path.exists(league_path):
+            raise FileNotFoundError(f"Missing league-baseline file: {league_path}. Run build_season.py without "
+                                    f"--baseline title first.")
+        # The same players in the same order (both from the season's staging file): matched row by row, as
+        # two players can share a name
+        lg = pd.read_csv(league_path, usecols=["Player", "Tm", "Total rPC/g"])
+        if len(lg) != len(out_df) or not (lg[["Player", "Tm"]].to_numpy() == out_df[["Player", "Tm"]].to_numpy()).all():
+            raise ValueError(f"The players in {league_path} don't match this run's: rebuild it first")
+        lg_g = pd.Series(lg["Total rPC/g"].to_numpy(), index=out_df.index)
+        out_df["Ceiling factor"] = tb.ceiling_factor(out_df["Total rPC/g"], lg_g, out_df["Possessions"])
+        cf = out_df["Ceiling factor"].dropna()
+        print(f"[OK]   Ceiling factor: {len(cf)} players with {tb.CEILING_FACTOR_LINE['MIN_POSS']:,}+ possessions, "
+              f"{cf.min():.0f} to {cf.max():.0f}" if len(cf) else "[OK]   Ceiling factor: no players with enough possessions yet")
     out_df.to_csv(out_path, index=False)
     print(f"[OK]   Written: {out_path}")
+    if title:   # the shot chart doesn't depend on the baseline
+        print("[OK] Phase 6 complete.")
+        return 0
 
     # Shot chart file: same rows and keys as the season CSV, percentages 0-100 (full precision; the
     # website's rounded copy is made by scripts/site/build_site_csv.py)

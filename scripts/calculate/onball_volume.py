@@ -54,18 +54,26 @@ def onball_volume(ob_plays: pd.Series, poss: pd.Series, eligible: pd.Series, cfg
         ob_plays: on-ball plays (scoring + half-court passing) per player, indexed by PLAYER_ID.
         poss:     offensive possessions per player (NaN or 0 = none).
         eligible: players who get a volume part (appear in a category, with possessions).
-        cfg:      config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE).
+        cfg:      config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE; the title baseline also sets
+                  OB_EQUAL_SHARE_SCALE, a multiple of the equal share, and OB_VOLUME_WEIGHTS, each player's
+                  weight in the netting, by PLAYER_ID).
 
     Returns (frame indexed like ob_plays with n75, vol75, vol_total; info with E, T, centring).
     vol75 and vol_total are 0 for players who don't get a volume part.
     """
     p = poss.fillna(0.0)
     has_poss = p > 0
-    E = 75 * ob_plays[has_poss].sum() / p[has_poss].sum()
+    E = cfg.get("OB_EQUAL_SHARE_SCALE", 1.0) * 75 * ob_plays[has_poss].sum() / p[has_poss].sum()
     ok = eligible & has_poss
     n75 = (75 * ob_plays / p.where(has_poss)).fillna(0.0)
     raw = pd.Series(volume_part_per75(n75, E, cfg["OB_VOLUME_SHARE"], cfg["OB_VOLUME_CURVE"]), index=ob_plays.index)
-    c = centring(raw[ok], p[ok])
+    w = cfg.get("OB_VOLUME_WEIGHTS")
+    if w is None:
+        c = centring(raw[ok], p[ok])
+    else:   # title baseline: each player also counts by his weight (title_baseline.player_weights)
+        wt = w.reindex(pd.Index(ob_plays.index).astype("int64")).fillna(0.0).to_numpy()
+        pw = p.to_numpy() * wt
+        c = centring(raw[ok], pw[ok.to_numpy()])
     vol75 = (raw + c).where(ok, 0.0)
     out = pd.DataFrame({"n75": n75.where(has_poss), "vol75": vol75, "vol_total": vol75 * p / 75})
     return out, {"E": E, "T": 5 * E, "centring": c, "raw_net_per75": -c, "players": int(ok.sum())}
