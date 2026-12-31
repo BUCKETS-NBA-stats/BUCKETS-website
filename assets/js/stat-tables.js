@@ -45,6 +45,10 @@
 	// wash out the rest. Values beyond those get the end
 	// colour. Worked out by scripts/site/build_site_data.py.
 	var DATA = 'assets/data/';
+	// The article that explains the title-team baseline (typeMenus): a small "?" beside each Baseline menu
+	// links to it, and on a phone, where the row has no room for it, a last choice in the menu. Empty: neither
+	// (until the article is published)
+	var BASELINE_ARTICLE = '';
 	var RANGES = null;
 	// The league's shooting averages each season (site/league-shooting.json, scripts/site/league_shooting.py):
 	// {season: {FGA column: attempts per play in its context, FG% column: the league's percentage}}
@@ -122,9 +126,9 @@
 		rpass:      "Context-relative Pass Efficiency: expected true shooting off the player's passes, above what is expected for the context and volume",
 		rtov:       'Context-relative Turnover Rate: total turnover rate above what is expected for the context and volume (lower is better)',
 		plays:      'Plays with a scoring attempt, playmaking attempt, or turnover',
-		cf:         'Ceiling Factor: how much of the player\'s value holds up next to a title team\'s players, compared ' +
-		            'with players as valuable against the league-wide baseline. 100 is typical; every 10 points is one ' +
-		            'standard deviation (1,000+ possessions)'
+		cf:         'Ceiling Factor: how much of the player\'s value per 75 possessions holds up next to a title team\'s ' +
+		            'players, compared with players as valuable against the league-wide baseline. 100 is typical; every ' +
+		            '10 points is one standard deviation (250+ possessions)'
 	};
 
 	// key: the CSV column (see keyOf). value(row, unit suffix) reads it.
@@ -198,7 +202,7 @@
 	var VIEWS = {
 		overall: [
 			valueGroup('Overall', 'Total', undefined, undefined,
-			           [col('cf', 'Ceil&shy;ing factor', TIP.cf, 'Ceiling factor', { noSpans: true, ifData: true })]),
+			           [col('cf', 'Ceiling<br>factor', TIP.cf, 'Ceiling factor', { noSpans: true, ifData: true, width: '46px' })]),
 			driverGroup('Total', 'Total', 'Total'),
 			{ label: function (s) { return 'rPC' + s + ' by context'; }, button: 'By context', cols: [
 				C.rpc('On-ball', 'On-ball', TIP.onball),
@@ -411,6 +415,7 @@
 		return {
 			data: function (row) { return c.value(row, s); },
 			type: 'num',
+			width: c.width,            // the Ceiling factor: narrower than the rest
 			className: cls,
 			orderSequence: ['desc', 'asc'],
 			render: function (v, type) {
@@ -483,18 +488,52 @@
 		return /^\d{4}-\d{2}$/.test(season) ? '<span class="yr-c">' + season.slice(0, 2) + '</span>' + season.slice(2) : season;
 	}
 
-	// On a phone, menu choices with a short name (data-short) show it, so the menus fit side by side; the
-	// Player page's four Season tab menus (.snapshot-row) always do, as they share the card's width
+	// Menu names. A choice with a closed name (data-closed) shows it while the menu is closed, on every
+	// screen, and its full name (its text) in the open list. On a phone, a choice with a short name
+	// (data-short) shows it while closed (and, without a closed name, in the list too), so the menus fit
+	// side by side; the Player page's four Season tab menus (.snapshot-row) always do, as they share the
+	// card's width
 	function shortNames() {
 		var phone = window.matchMedia('(max-width: 480px)');
+		function closed(o) {
+			if (o.dataset.short && (phone.matches || o.closest('.snapshot-row'))) return o.dataset.short;
+			return o.dataset.closed || o.dataset.long;
+		}
 		function fill() {
-			document.querySelectorAll('option[data-short]').forEach(function (o) {
+			document.querySelectorAll('option[data-short], option[data-closed]').forEach(function (o) {
 				if (!o.dataset.long) o.dataset.long = o.textContent;
-				o.textContent = phone.matches || o.closest('.snapshot-row') ? o.dataset.short : o.dataset.long;
+				o.textContent = closed(o);
 			});
 		}
 		fill();
 		phone.addEventListener('change', fill);
+
+		// Opening: the full names, with the menu held at its width so the row doesn't move and its own text
+		// hidden (.menu-open, stat-tables.css) rather than cut off; picking a choice or leaving the menu
+		// puts the closed names back
+		var open = null, openedAt = 0;
+		function shut() {
+			if (!open) return;
+			open.querySelectorAll('option[data-closed]').forEach(function (o) { o.textContent = closed(o); });
+			open.style.width = '';
+			open.classList.remove('menu-open');
+			open = null;
+		}
+		document.addEventListener('pointerdown', function (e) {
+			var sel = e.target.closest && e.target.closest('select');
+			if (sel === open) return;
+			shut();
+			if (!sel || sel.disabled || !sel.querySelector('option[data-closed]')) return;
+			sel.style.width = sel.getBoundingClientRect().width + 'px';
+			sel.classList.add('menu-open');
+			sel.querySelectorAll('option[data-closed]').forEach(function (o) { o.textContent = o.dataset.long; });
+			open = sel;
+			openedAt = Date.now();
+		}, true);
+		document.addEventListener('change', shut, true);
+		document.addEventListener('blur', function (e) { if (e.target === open) shut(); }, true);
+		// The page has the mouse back once the list is closed (Escape, or the same choice picked again)
+		document.addEventListener('pointermove', function () { if (open && Date.now() - openedAt > 400) shut(); });
 	}
 
 	// opts.el     table selector
@@ -1185,12 +1224,34 @@
 	// regular season only: the Baseline menu is off in the playoffs.
 	function typeMenus(type, change, sel) {
 		var $t = $((sel && sel.type) || '#typeSelect'), $b = $((sel && sel.baseline) || '#baselineSelect');
+		var current;
 		function set(t) {
+			current = t;
 			$t.val(t === 'playoffs' ? 'playoffs' : 'regular');
 			$b.val(t === 'title' ? 'title' : 'league').prop('disabled', t === 'playoffs');
 		}
 		set(typeOf(type));
+		if (BASELINE_ARTICLE) {
+			$b.each(function () {
+				if ($(this).next('.baseline-help').length) return;
+				$('<a class="baseline-help" aria-label="What does this mean?" title="What does this mean?">?</a>')
+					.attr('href', BASELINE_ARTICLE).insertAfter(this);
+			});
+			// On a phone the "?" is hidden (stat-tables.css) and the menu's last choice opens the article
+			var phone = window.matchMedia('(max-width: 480px)');
+			var about = function () {
+				$b.find('option.baseline-about').remove();
+				if (phone.matches) $b.append('<option class="baseline-about" value="about">What does this mean?</option>');
+			};
+			about();
+			phone.addEventListener('change', about);
+		}
 		$t.add($b).on('change', function () {
+			if ($(this).val() === 'about') {                 // the article: the menu keeps its choice
+				$(this).val(current === 'title' ? 'title' : 'league');
+				window.location.href = BASELINE_ARTICLE;
+				return;
+			}
 			var t = $(this).is($t) ? $(this).val() : $t.first().val();
 			var b = $(this).is($b) ? $(this).val() : $b.first().val();
 			var next = t === 'playoffs' ? 'playoffs' : (b === 'title' ? 'title' : 'regular');

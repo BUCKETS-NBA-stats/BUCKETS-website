@@ -2376,11 +2376,11 @@ def main() -> int:
                                     f"--baseline title first.")
         # The same players in the same order (both from the season's staging file): matched row by row, as
         # two players can share a name
-        lg = pd.read_csv(league_path, usecols=["Player", "Tm", "Total rPC/g"])
+        lg = pd.read_csv(league_path, usecols=["Player", "Tm", "Total rPC/75"])
         if len(lg) != len(out_df) or not (lg[["Player", "Tm"]].to_numpy() == out_df[["Player", "Tm"]].to_numpy()).all():
             raise ValueError(f"The players in {league_path} don't match this run's: rebuild it first")
-        lg_g = pd.Series(lg["Total rPC/g"].to_numpy(), index=out_df.index)
-        out_df["Ceiling factor"] = tb.ceiling_factor(out_df["Total rPC/g"], lg_g, out_df["Possessions"])
+        lg_75 = pd.Series(lg["Total rPC/75"].to_numpy(), index=out_df.index)
+        out_df["Ceiling factor"] = tb.ceiling_factor(out_df["Total rPC/75"], lg_75, out_df["Possessions"])
         cf = out_df["Ceiling factor"].dropna()
         print(f"[OK]   Ceiling factor: {len(cf)} players with {tb.CEILING_FACTOR_LINE['MIN_POSS']:,}+ possessions, "
               f"{cf.min():.0f} to {cf.max():.0f}" if len(cf) else "[OK]   Ceiling factor: no players with enough possessions yet")

@@ -6,7 +6,7 @@ published_checks.run).
 Per season (C): the file exists, with the league file's rows and columns plus the Ceiling factor; only the
 columns measured against a baseline differ from the league file's (rPC, cORTG, cTS, cPassEff, cPlays); its
 sums and rates hold as the league file's do; players with 1,000+ possessions are worth less against it; and
-the Ceiling factor is the formula of the two files' Total rPC/g, blank under 1,000 possessions.
+the Ceiling factor is the formula of the two files' Total rPC/75, blank under 250 possessions.
 Published (E): the combined file has every season's rows; the site's title files match it (rows and rounded
 values) and the regular season's; the regular season's site files carry its Ceiling factor; the colour scales
 and all-time peaks exist; and the article's numbers (Kawhi Leonard 2018-19, Trae Young 2019-20) still hold.
@@ -26,11 +26,12 @@ from scripts.calculate.title_baseline import ceiling_factor
 from .core import DATA, Season, check, num, season_csv
 
 BASELINE_COLS = re.compile(r" (rPC|rORTG|rTS|rPE|rPlays)(/(g|36|75))?$")
-LOWER_SHARE = 0.99      # players with 1,000+ possessions worth less against the title baseline
+LOWER_SHARE = 0.99      # players with FULL_POSS+ possessions worth less against the title baseline
+FULL_POSS = 1000
 COMBINED = os.path.join(DATA, "league-table-combined-title.csv")
 KEYS = ["Player", "Year", "Season type", "Tm"]
 # The Insights article on teammates: (season, player) -> (title-baseline Total rPC/g, Ceiling factor)
-ARTICLE = {("2018-19", "Kawhi Leonard"): (3.45, 110), ("2019-20", "Trae Young"): (2.62, 73)}
+ARTICLE = {("2018-19", "Kawhi Leonard"): (3.45, 110), ("2019-20", "Trae Young"): (2.62, 69)}
 
 
 def _text(path: str) -> pd.DataFrame:
@@ -58,15 +59,15 @@ def season(s: Season):
     s2 = SimpleNamespace(key=key, season=s.season, playoffs=False)
     sc.sums(s2, t)
     sc.rates(s2, t)
-    big = num(lg, "Possessions") >= CF["MIN_POSS"]
+    big = num(lg, "Possessions") >= FULL_POSS
     lower = (num(t, "Total rPC/g") < num(lg, "Total rPC/g"))[big]
-    check("C", f"{key}: {LOWER_SHARE:.0%}+ of players with {CF['MIN_POSS']:,}+ possessions worth less than against "
+    check("C", f"{key}: {LOWER_SHARE:.0%}+ of players with {FULL_POSS:,}+ possessions worth less than against "
                f"the league", not len(lower) or lower.mean() >= LOWER_SHARE,
           [f"{lower.mean():.1%} of {len(lower)}: " + ", ".join(t.loc[lower[~lower].index, "Player"].head(10))])
-    want = ceiling_factor(num(t, "Total rPC/g"), num(lg, "Total rPC/g"), num(lg, "Possessions"))
+    want = ceiling_factor(num(t, "Total rPC/75"), num(lg, "Total rPC/75"), num(lg, "Possessions"))
     got = num(t, "Ceiling factor").to_numpy()
     bad = ~(np.isclose(got, want, atol=1e-6) | (np.isnan(got) & np.isnan(want)))
-    check("C", f"{key}: Ceiling factor from the two files' Total rPC/g, blank under {CF['MIN_POSS']:,} possessions",
+    check("C", f"{key}: Ceiling factor from the two files' Total rPC/75, blank under {CF['MIN_POSS']:,} possessions",
           not bad.any(), t.loc[bad, "Player"].head(10).tolist())
 
 

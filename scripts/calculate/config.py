@@ -128,12 +128,12 @@ TITLE_BASELINE = {
         (13.0, 0.09002)),
 }
 # Ceiling factor: how much of a player's value holds up next to a title winner's players, against players
-# who were as valuable against the league's baseline. Straight line through every regular season 2005-06 to
-# 2025-26 with 1,000+ possessions: title-baseline Total rPC/g = SLOPE x league-baseline Total rPC/g +
-# INTERCEPT; SD = the standard deviation of the seasons' gaps from it. 100 is on the line, every 10 points
-# one standard deviation. Blank under MIN_POSS possessions: the line is for players with a full season's
-# minutes (a player's gap grows with his minutes, so the line doesn't fit players with few).
-CEILING_FACTOR_LINE = {"SLOPE": 0.848460, "INTERCEPT": -0.652204, "SD": 0.232301, "MIN_POSS": 1000}
+# who were as valuable against the league's baseline, per 75 possessions (so his minutes drop out). Straight
+# line through every regular season 2005-06 to 2025-26 with 1,000+ possessions: title-baseline Total rPC/75 =
+# SLOPE x league-baseline Total rPC/75 + INTERCEPT; SD = the standard deviation of the seasons' gaps from it.
+# 100 is on the line, every 10 points one standard deviation. Blank under MIN_POSS possessions, where it's
+# mostly noise.
+CEILING_FACTOR_LINE = {"SLOPE": 0.921341, "INTERCEPT": -1.001575, "SD": 0.189320, "MIN_POSS": 250}
 
 # Volume credit for off-ball play types, putbacks and transition
 # (docs/2026-12-03_baseline_refinement_plan.md, steps 3 and 5).

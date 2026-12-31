@@ -19,7 +19,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=2cf77be5" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=2f36f60c" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -111,14 +111,14 @@
 											</div>
 											<div class="m-type">
 												<select id="typeSelect" class="type-select" aria-label="Season type">
-													<option value="regular" data-short="Regular" selected>Regular season</option>
+													<option value="regular" data-closed="Regular" selected>Regular season</option>
 													<option value="playoffs">Playoffs</option>
 												</select>
 											</div>
 											<div class="m-baseline">
-												<select id="baselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: what we compare each player with">
-													<option value="league" data-short="League" selected>League-wide</option>
-													<option value="title" data-short="Title teams">Title teams</option>
+												<select id="baselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
+													<option value="league" data-closed="Any team" selected>Value on any team</option>
+													<option value="title" data-closed="Title team">Value on a title team</option>
 												</select>
 											</div>
 											<div class="m-unit">
@@ -168,12 +168,12 @@
 									</div>
 									<div class="filter-row">
 										<select id="careerTypeSelect" class="type-select" aria-label="Season type">
-											<option value="regular" data-short="Regular" selected>Regular season</option>
+											<option value="regular" data-closed="Regular" selected>Regular season</option>
 											<option value="playoffs">Playoffs</option>
 										</select>
-										<select id="careerBaselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: what we compare each player with">
-											<option value="league" data-short="League" selected>League-wide</option>
-											<option value="title" data-short="Title teams">Title teams</option>
+										<select id="careerBaselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
+											<option value="league" data-closed="Any team" selected>Value on any team</option>
+											<option value="title" data-closed="Title team">Value on a title team</option>
 										</select>
 										<select id="careerUnitSelect" class="unit-select" aria-label="Units">
 											<option value="per game" data-short="Per game" selected>per game</option>
@@ -212,7 +212,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=f3df517f"></script>
+			<script src="assets/js/stat-tables.js?v=33a16fef"></script>
 
 			<script>
 				// One page per player, with two tabs:

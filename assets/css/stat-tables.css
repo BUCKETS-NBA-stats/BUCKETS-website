@@ -163,6 +163,51 @@
 	width: auto;
 	min-width: 0;
 }
+select.menu-open {                  /* a menu while its list of full names is open (stat-tables.js, shortNames) */
+	color: transparent;
+}
+/* The "?" beside each Baseline menu: the article that explains the title-team baseline (stat-tables.js,
+   typeMenus) */
+a.baseline-help {
+	flex: none;
+	align-self: center;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.3em;
+	height: 1.3em;
+	border: 1px solid #c8ccce;
+	border-radius: 50%;
+	color: #6b7680;
+	font-size: 0.8em;
+	font-weight: bold;
+	line-height: 1;
+	text-decoration: none;
+}
+a.baseline-help:hover {
+	color: #f56a6a;
+	border-color: #f56a6a;
+}
+option.baseline-about {             /* the same link as the Baseline menu's last choice, on a phone */
+	font-style: italic;
+}
+@media (max-width: 480px) {
+	a.baseline-help {
+		display: none;
+	}
+	.filter-row #baselineSelect,     /* as wide as "Title team", not as the longer last choice */
+	.filter-row #careerBaselineSelect {
+		flex-basis: 6.3em;
+	}
+}
+.snapshot-row .m-baseline {         /* the Season tab: the "?" inside the Baseline menu's share of the row */
+	display: flex;
+	gap: 6px;
+}
+.snapshot-row .m-baseline select {
+	flex: 1 1 0;
+	min-width: 0;
+}
 .filters select:disabled,
 .snapshot-menus select:disabled {    /* the Baseline menu in the playoffs */
 	opacity: 0.55;
@@ -195,7 +240,8 @@
 	.filter-row #dataSelect {          /* room for "Playmaking" */
 		flex-grow: 1.1;
 	}
-	.filter-row #typeSelect,           /* Season type, Baseline and Units: each as wide as its choices */
+	.filter-row #spanSelect,           /* Span, Season type, Baseline and Units: each as wide as its choices */
+	.filter-row #typeSelect,
 	.filter-row #baselineSelect,
 	.filter-row #careerBaselineSelect,
 	.filter-row #careerTypeSelect,
@@ -583,9 +629,9 @@ table.similar-table tr.sim-more a {
 	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-baseline, .snapshot-row .m-unit { flex: 1 1 calc(50% - 4px); }
 	.snapshot-row select,
 	.filters select {
-		padding-left: 0.6em;
-		padding-right: 1.7em;
-		background-position: calc(100% - 0.5em) center;
+		padding-left: 0.5em;
+		padding-right: 1.45em;
+		background-position: calc(100% - 0.4em) center;
 	}
 }
 .snapshot-menus select {

@@ -14,8 +14,8 @@ What changes from the league's calculation, and only that:
     rest of D[key], so the split between the two stays as in the league's calculation.
 His own plays and efficiency, the shares of volume and the padding stay as they are.
 
-Ceiling factor = 100 + 10 x (title-baseline Total rPC/g - typical title-baseline Total rPC/g for his
-league-baseline Total rPC/g) / SD (config.CEILING_FACTOR_LINE), for players with 1,000+ possessions.
+Ceiling factor = 100 + 10 x (title-baseline Total rPC/75 - typical title-baseline Total rPC/75 for his
+league-baseline Total rPC/75) / SD (config.CEILING_FACTOR_LINE), for players with 250+ possessions.
 """
 
 import os
@@ -122,9 +122,9 @@ def transition(pt4: pd.DataFrame, share: float) -> pd.DataFrame:
     return pt4
 
 
-def ceiling_factor(title_rpc_g, league_rpc_g, poss):
-    """Ceiling factor from the two baselines' Total rPC/g; blank under MIN_POSS possessions."""
+def ceiling_factor(title_rpc_75, league_rpc_75, poss):
+    """Ceiling factor from the two baselines' Total rPC/75; blank under MIN_POSS possessions."""
     L = CEILING_FACTOR_LINE
-    typical = L["SLOPE"] * np.asarray(league_rpc_g, float) + L["INTERCEPT"]
-    cf = 100 + 10 * (np.asarray(title_rpc_g, float) - typical) / L["SD"]
+    typical = L["SLOPE"] * np.asarray(league_rpc_75, float) + L["INTERCEPT"]
+    cf = 100 + 10 * (np.asarray(title_rpc_75, float) - typical) / L["SD"]
     return np.where(np.asarray(poss, float) >= L["MIN_POSS"], cf, np.nan)
