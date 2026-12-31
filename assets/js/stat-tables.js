@@ -48,7 +48,7 @@
 	// The article that explains the title-team baseline (typeMenus): a small "?" beside each Baseline menu
 	// links to it, and on a phone, where the row has no room for it, a last choice in the menu. Empty: neither
 	// (until the article is published)
-	var BASELINE_ARTICLE = '';
+	var BASELINE_ARTICLE = 'raising%20the%20ceiling.html';
 	var RANGES = null;
 	// The league's shooting averages each season (site/league-shooting.json, scripts/site/league_shooting.py):
 	// {season: {FGA column: attempts per play in its context, FG% column: the league's percentage}}

@@ -1,0 +1,336 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Raising the Ceiling | BUCKETS</title>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
+		<!-- site-head -->
+		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta name="author" content="Andreas Shepard" />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Raising the Ceiling" />
+		<meta property="og:description" content="Measuring creation in the NBA" />
+		<meta property="og:image" content="https://creatingbuckets.com/images/share/raising-the-ceiling.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Raising the Ceiling" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#16191d" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="manifest" href="site.webmanifest" />
+		<link rel="apple-touch-icon" href="images/app-icon-180.png" />
+		<meta name="apple-mobile-web-app-title" content="BUCKETS" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
+		<link rel="stylesheet" href="assets/css/site.css?v=2b6b9e6c" />
+		<!-- /site-head -->
+	</head>
+	<body class="is-preload" data-section="insights">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="all%20time%20peaks.html">Peaks</a>
+							<a href="leaders.html">All seasons</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
+
+		<!-- Wrapper -->
+			<div id="wrapper">
+
+				<!-- Main -->
+					<div id="main">
+						<div class="inner">
+							<!-- Content -->
+								<section>
+									<header class="main">
+										<h1>Raising the Ceiling</h1>
+									</header>
+									<p><i>By <span class="article-author">Andreas Shepard</span> &middot; December 31, 2026</i></p>
+									<p>In 2018-19, <a href="player.html?player=Kawhi+Leonard">Kawhi Leonard</a> joined a Raptors team that had gone 59-23 the year before. He was great on offense, finishing with +4.6 relative points created (rPC) per game<sup><a href="#footnote-1">1</a></sup> off of a +14.8 context-relative offensive rating (cORTG)<sup><a href="#footnote-2">2</a></sup> on 44.0% creation usage (cUSG)<sup><a href="#footnote-3">3</a></sup>.</p>
+									<p>The following year, <a href="player.html?player=Trae+Young">Trae Young</a> entered his second season on a Hawks team that had just finished 29-53. He had a breakout year on offense, finishing with +4.6 rPC/g off a +9.6 cORTG on 62.7% cUSG.</p>
+									<p>Kawhi and Trae ended up with similar value by rPC, but they got there in very different ways in very different circumstances. Kawhi had higher efficiency on lower volume on an excellent team, while Trae had lower efficiency but higher volume on a bad team.</p>
+									<p>As a reminder, our stats measure efficiency assuming random teammates from across the league. They essentially ask: if this player was randomly dropped on any team in the league, and had this type of offensive creation, how much would they improve that team&rsquo;s offense?</p>
+									<p>But the Raptors were not a random team. They were a very good team that acquired Kawhi to try and win a championship. The question teams like them ask is not &ldquo;how much would this player help a random team improve its offense?&rdquo; but &ldquo;how much can this player elevate the offense of a championship caliber team?&rdquo;</p>
+									<p>This article lays out an approach to measure exactly that question.</p>
+									<h2>What does it take to elevate a championship caliber team?</h2>
+									<p>First, we should define what we mean by a &ldquo;championship caliber team&rdquo;. It&rsquo;s been well-documented that regular season performance does not always translate into postseason success. Nonetheless, being good in the regular season is a pretty good place to start. Here is every team since the 1976 merger, bucketed by net rating, with the share of each of them that won a title:</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Caliber</th><th>Net rating</th><th>Teams</th><th>Won the title</th><th>Share that won</th><th>Incremental odds vs. previous band</th></tr></thead>
+												<tbody>
+													<tr><td>Typical bottom 10 teams</td><td>Below −2</td><td style="white-space: nowrap">437</td><td style="white-space: nowrap">0</td><td style="white-space: nowrap">0.0%</td><td style="white-space: nowrap"></td></tr>
+													<tr><td>Typical play-in teams</td><td style="white-space: nowrap">−2 to +1.5</td><td style="white-space: nowrap">376</td><td style="white-space: nowrap">1</td><td style="white-space: nowrap">0.3%</td><td style="white-space: nowrap">+0.3%</td></tr>
+													<tr><td>Typical 4-6 seeds</td><td style="white-space: nowrap">+1.5 to +3</td><td style="white-space: nowrap">177</td><td style="white-space: nowrap">2</td><td style="white-space: nowrap">1.1%</td><td style="white-space: nowrap">+0.9%</td></tr>
+													<tr><td style="white-space: nowrap"></td><td style="white-space: nowrap">+3 to +5</td><td style="white-space: nowrap">176</td><td style="white-space: nowrap">6</td><td style="white-space: nowrap">3.4%</td><td style="white-space: nowrap">+2.3%</td></tr>
+													<tr><td>Typical top seeds</td><td style="white-space: nowrap">+5 to +8</td><td style="white-space: nowrap">162</td><td style="white-space: nowrap">23</td><td style="white-space: nowrap">14.2%</td><td style="white-space: nowrap">+10.8%</td></tr>
+													<tr><td style="white-space: nowrap"></td><td style="white-space: nowrap">+8 to +11</td><td style="white-space: nowrap">43</td><td style="white-space: nowrap">11</td><td style="white-space: nowrap">25.6%</td><td style="white-space: nowrap">+11.4%</td></tr>
+													<tr><td style="white-space: nowrap"></td><td>+11 or better</td><td style="white-space: nowrap">9</td><td style="white-space: nowrap">7</td><td style="white-space: nowrap">77.8%</td><td style="white-space: nowrap">+52.2%</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 1. Title winners by net rating, 1976-77 to 2025-26</i></figcaption>
+									</figure>
+									<br>
+									<p>We can see that - shockingly - better teams win more often. But what&rsquo;s more interesting is that the better the team already is, the more each additional point of net rating increases their championship odds. Going from the −2 to +1.5 band to the +1.5 to +3 band has minimal impact (+0.9%), but going from the +3 to +5 band to the +5 to +8 band adds 11% title odds, and going from the +8 to +11 band to the +11 or better band adds 52% title odds. The takeaway is that, <strong>the better the team, the more valuable it is to improve it by a given amount</strong>.</p>
+									<p>The flip side is: better teams have better players. <strong>The better the team is, the harder it is to improve it</strong>. To make this concrete for offensive creation, the following table shows average points per play on various play types for different players on different calibers of teams:<sup><a href="#footnote-4">4</a></sup></p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Context</th><th>League average</th><th>Below −2</th><th>−2 to +1.5</th><th>+1.5 to +5</th><th>+5 or better</th></tr></thead>
+												<tbody>
+													<tr><td>On-ball</td><td style="white-space: nowrap">0.929</td><td style="white-space: nowrap">0.897</td><td style="white-space: nowrap">0.931</td><td style="white-space: nowrap">0.950</td><td style="white-space: nowrap">0.979</td></tr>
+													<tr><td>Space</td><td style="white-space: nowrap">1.048</td><td style="white-space: nowrap">1.007</td><td style="white-space: nowrap">1.044</td><td style="white-space: nowrap">1.067</td><td style="white-space: nowrap">1.084</td></tr>
+													<tr><td>Crash</td><td style="white-space: nowrap">1.200</td><td style="white-space: nowrap">1.187</td><td style="white-space: nowrap">1.201</td><td style="white-space: nowrap">1.212</td><td style="white-space: nowrap">1.238</td></tr>
+													<tr><td>Connect</td><td style="white-space: nowrap">1.012</td><td style="white-space: nowrap">0.979</td><td style="white-space: nowrap">1.011</td><td style="white-space: nowrap">1.023</td><td style="white-space: nowrap">1.058</td></tr>
+													<tr><td>Transition</td><td style="white-space: nowrap">1.185</td><td style="white-space: nowrap">1.150</td><td style="white-space: nowrap">1.186</td><td style="white-space: nowrap">1.199</td><td style="white-space: nowrap">1.221</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 2. Average points per play by caliber of team, 2013-14 to 2025-26</i></figcaption>
+									</figure>
+									<br>
+									<p>For example, a player who averages 0.929 points per play on-ball elevates a bottom 10 team, because he crowds out worse options. But on a great team, he may make the team worse by taking plays away from teammates who could do better.</p>
+									<p>If we are trying to judge how much a player elevates the offense of a title team, we need to account for two different forces: 1) we should weigh good teams much more than bad teams, and great teams even more and 2) we need to understand how good the typical teammates are on those great and good teams.</p>
+									<h2>Methodology</h2>
+									<p>All of our <a href="methodology.html">proprietary stats</a> have the principle that we measure each player against what would have happened with a random player in their place. Until now, we&rsquo;ve always defined &ldquo;random player&rdquo; as being drawn from the whole league. To answer our question today, we need to instead draw &ldquo;random players&rdquo; from among the universe of championship teams.</p>
+									<p>To do that, we first need to define that universe. The sample size of actual championship teams is quite small. There&rsquo;s only been 21 in the years we have our stats, 8 of which include Steph Curry or LeBron. It would be misleading to say that any given title team has 8/21 odds of employing one of those two players specifically. So instead, we are going to use regular season net rating - and the odds of winning a title for a given net rating - to construct an expected distribution of title winners.</p>
+									<p>To do this, we looked at every season since 1984-85 (when the distribution of net ratings across the league took its modern shape). From those seasons, we can calculate that on average each additional point of net rating increases a team&rsquo;s title odds by 1.75 times.<sup><a href="#footnote-5">5</a></sup></p>
+									<p>Using that rule, we calculated implied championship odds for each team given its net rating and those of the other teams that season. For example in 2025-26, the expected title odds based on regular season net ratings were Thunder (55%), Spurs (11%), Pistons (10%), Celtics (10%), Knicks (4%), Rockets, Nuggets, and Hornets (2% each), and Cavaliers (1%).</p>
+									<p>We do that for each season, then add up the implied odds by net rating across all 42 seasons. That gives an expected distribution of title winners by net rating, shown in orange in Figure 1 below. I&rsquo;ve also marked the net ratings of the actual title winners, which you can see matches the distribution quite closely. We&rsquo;ll call this set of teams, weighted by their predicted championship odds, &ldquo;title-caliber teams&rdquo;.</p>
+									<figure class="image fit">
+										<img src="images/teammates-figure-1.png" alt="Figure 1. Net ratings of all teams, predicted title teams and actual champions, 1984-85 to 2025-26">
+										<figcaption><i>Figure 1. Net ratings of all teams, predicted title teams and actual champions, 1984-85 to 2025-26</i></figcaption>
+									</figure>
+									<br>
+									<p>Next, we need to calculate the points per play on different play types achieved by players in that universe of expected championship teams. To do that, we first calculate the average points per play for players on different levels of teams by net rating: −8, −7, −6, ... up to +13. To smooth out noise, each time we counted teams near that net rating, weighing closer teams more. That produced curves that show how average efficiency increases with net rating, see Figure 2 below.</p>
+									<figure class="image fit">
+										<img src="images/teammates-figure-2.png" alt="Figure 2. Average points per play by context and team net rating">
+										<figcaption><i>Figure 2. Average points per play by context and team net rating</i></figcaption>
+									</figure>
+									<br>
+									<p>For example, the Space chart shows that players on a −5 team will average 1.015 points per play, while those on a +5 team will average 1.078 points per play.</p>
+									<p>For on-ball we don&rsquo;t just want to know the average on-ball points per play, but also the distribution. Figure 3 shows this.</p>
+									<figure class="image fit">
+										<img src="images/teammates-figure-3.png" alt="Figure 3. The on-ball curve at five net ratings">
+										<figcaption><i>Figure 3. The on-ball curve at five net ratings</i></figcaption>
+									</figure>
+									<br>
+									<p>Once we have the typical performance at each net rating, we can calculate a weighted average using the distribution of expected net ratings from Figure 1. For example, since the universe of title teams includes 3.3 times as many +7 teams as +4 teams, we weight the points per play of the +7 teams 3.3 times as much as the points per play of the +4 teams.</p>
+									<p>Doing this gives a weighted average baseline of performance on title teams, shown in Table 3 and Figure 4 below.</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Context</th><th>League</th><th>Title-caliber teams</th><th>Difference</th></tr></thead>
+												<tbody>
+													<tr><td>On-ball</td><td style="white-space: nowrap">0.929</td><td style="white-space: nowrap">0.980</td><td style="white-space: nowrap">+0.050</td></tr>
+													<tr><td>Space</td><td style="white-space: nowrap">1.048</td><td style="white-space: nowrap">1.088</td><td style="white-space: nowrap">+0.039</td></tr>
+													<tr><td>Crash</td><td style="white-space: nowrap">1.200</td><td style="white-space: nowrap">1.224</td><td style="white-space: nowrap">+0.024</td></tr>
+													<tr><td>Connect</td><td style="white-space: nowrap">1.012</td><td style="white-space: nowrap">1.058</td><td style="white-space: nowrap">+0.045</td></tr>
+													<tr><td>Transition</td><td style="white-space: nowrap">1.185</td><td style="white-space: nowrap">1.223</td><td style="white-space: nowrap">+0.038</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 3. Average points per play by context: league and title-caliber teams<br>For the 2025-26 season.</i></figcaption>
+									</figure>
+									<br>
+									<figure class="image fit">
+										<img src="images/teammates-figure-4.png" alt="Figure 4. The on-ball curve for title-caliber teams against the league">
+										<figcaption><i>Figure 4. The on-ball curve for title-caliber teams against the league</i></figcaption>
+									</figure>
+									<br>
+									<p>Once we have done all this, we can recalculate our stats using these new baselines weighted towards championship caliber teams.</p>
+									<h2>Results</h2>
+									<p>Here are the 25 best seasons of all time using the league-wide and championship team baselines:</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Rank</th><th>League baseline</th><th>rPC/g</th><th>Title baseline</th><th>rPC/g</th></tr></thead>
+												<tbody>
+													<tr><td style="white-space: nowrap">1</td><td><a href="player.html?player=LeBron+James&amp;season=2012-13">LeBron James</a> 2012-13</td><td style="white-space: nowrap">+9.48</td><td><a href="player.html?player=LeBron+James&amp;season=2012-13&amp;baseline=title">LeBron James</a> 2012-13</td><td style="white-space: nowrap">+8.11</td></tr>
+													<tr><td style="white-space: nowrap">2</td><td><a href="player.html?player=LeBron+James&amp;season=2009-10">LeBron James</a> 2009-10</td><td style="white-space: nowrap">+9.17</td><td><a href="player.html?player=LeBron+James&amp;season=2009-10&amp;baseline=title">LeBron James</a> 2009-10</td><td style="white-space: nowrap">+7.32</td></tr>
+													<tr><td style="white-space: nowrap">3</td><td><a href="player.html?player=Steve+Nash&amp;season=2006-07">Steve Nash</a> 2006-07</td><td style="white-space: nowrap">+8.85</td><td><a href="player.html?player=Steve+Nash&amp;season=2006-07&amp;baseline=title">Steve Nash</a> 2006-07</td><td style="white-space: nowrap">+7.29</td></tr>
+													<tr><td style="white-space: nowrap">4</td><td><a href="player.html?player=Shai+Gilgeous-Alexander&amp;season=2025-26">Shai Gilgeous-Alexander</a> 2025-26</td><td style="white-space: nowrap">+8.76</td><td><a href="player.html?player=Shai+Gilgeous-Alexander&amp;season=2025-26&amp;baseline=title">Shai Gilgeous-Alexander</a> 2025-26</td><td style="white-space: nowrap">+7.20</td></tr>
+													<tr><td style="white-space: nowrap">5</td><td><a href="player.html?player=Nikola+Jokic&amp;season=2025-26">Nikola Jokić</a> 2025-26</td><td style="white-space: nowrap">+8.69</td><td><a href="player.html?player=Nikola+Jokic&amp;season=2025-26&amp;baseline=title">Nikola Jokić</a> 2025-26</td><td style="white-space: nowrap">+7.11</td></tr>
+													<tr><td style="white-space: nowrap">6</td><td><a href="player.html?player=Stephen+Curry&amp;season=2015-16">Stephen Curry</a> 2015-16</td><td style="white-space: nowrap">+8.46</td><td><a href="player.html?player=Stephen+Curry&amp;season=2015-16&amp;baseline=title">Stephen Curry</a> 2015-16</td><td style="white-space: nowrap">+6.92</td></tr>
+													<tr><td style="white-space: nowrap">7</td><td><a href="player.html?player=Chris+Paul&amp;season=2007-08">Chris Paul</a> 2007-08</td><td style="white-space: nowrap">+8.35</td><td><a href="player.html?player=Chris+Paul&amp;season=2011-12&amp;baseline=title">Chris Paul</a> 2011-12</td><td style="white-space: nowrap">+6.59</td></tr>
+													<tr><td style="white-space: nowrap">8</td><td><a href="player.html?player=Chris+Paul&amp;season=2011-12">Chris Paul</a> 2011-12</td><td style="white-space: nowrap">+8.04</td><td><a href="player.html?player=Chris+Paul&amp;season=2014-15&amp;baseline=title">Chris Paul</a> 2014-15</td><td style="white-space: nowrap">+6.57</td></tr>
+													<tr><td style="white-space: nowrap">9</td><td><a href="player.html?player=Nikola+Jokic&amp;season=2024-25">Nikola Jokić</a> 2024-25</td><td style="white-space: nowrap">+8.00</td><td><a href="player.html?player=Chris+Paul&amp;season=2007-08&amp;baseline=title">Chris Paul</a> 2007-08</td><td style="white-space: nowrap">+6.54</td></tr>
+													<tr><td style="white-space: nowrap">10</td><td><a href="player.html?player=Chris+Paul&amp;season=2014-15">Chris Paul</a> 2014-15</td><td style="white-space: nowrap">+8.00</td><td><a href="player.html?player=LeBron+James&amp;season=2013-14&amp;baseline=title">LeBron James</a> 2013-14</td><td style="white-space: nowrap">+6.42</td></tr>
+													<tr><td style="white-space: nowrap">11</td><td><a href="player.html?player=James+Harden&amp;season=2017-18">James Harden</a> 2017-18</td><td style="white-space: nowrap">+7.93</td><td><a href="player.html?player=Nikola+Jokic&amp;season=2024-25&amp;baseline=title">Nikola Jokić</a> 2024-25</td><td style="white-space: nowrap">+6.33</td></tr>
+													<tr><td style="white-space: nowrap">12</td><td><a href="player.html?player=LeBron+James&amp;season=2008-09">LeBron James</a> 2008-09</td><td style="white-space: nowrap">+7.85</td><td><a href="player.html?player=Stephen+Curry&amp;season=2014-15&amp;baseline=title">Stephen Curry</a> 2014-15</td><td style="white-space: nowrap">+6.27</td></tr>
+													<tr><td style="white-space: nowrap">13</td><td><a href="player.html?player=LeBron+James&amp;season=2013-14">LeBron James</a> 2013-14</td><td style="white-space: nowrap">+7.79</td><td><a href="player.html?player=LeBron+James&amp;season=2008-09&amp;baseline=title">LeBron James</a> 2008-09</td><td style="white-space: nowrap">+6.15</td></tr>
+													<tr><td style="white-space: nowrap">14</td><td><a href="player.html?player=Stephen+Curry&amp;season=2014-15">Stephen Curry</a> 2014-15</td><td style="white-space: nowrap">+7.60</td><td><a href="player.html?player=James+Harden&amp;season=2017-18&amp;baseline=title">James Harden</a> 2017-18</td><td style="white-space: nowrap">+6.11</td></tr>
+													<tr><td style="white-space: nowrap">15</td><td><a href="player.html?player=Chris+Paul&amp;season=2008-09">Chris Paul</a> 2008-09</td><td style="white-space: nowrap">+7.56</td><td><a href="player.html?player=Kevin+Durant&amp;season=2013-14&amp;baseline=title">Kevin Durant</a> 2013-14</td><td style="white-space: nowrap">+5.96</td></tr>
+													<tr><td style="white-space: nowrap">16</td><td><a href="player.html?player=Kevin+Durant&amp;season=2013-14">Kevin Durant</a> 2013-14</td><td style="white-space: nowrap">+7.45</td><td><a href="player.html?player=Chris+Paul&amp;season=2012-13&amp;baseline=title">Chris Paul</a> 2012-13</td><td style="white-space: nowrap">+5.96</td></tr>
+													<tr><td style="white-space: nowrap">17</td><td><a href="player.html?player=Chris+Paul&amp;season=2012-13">Chris Paul</a> 2012-13</td><td style="white-space: nowrap">+7.33</td><td><a href="player.html?player=Kevin+Durant&amp;season=2012-13&amp;baseline=title">Kevin Durant</a> 2012-13</td><td style="white-space: nowrap">+5.83</td></tr>
+													<tr><td style="white-space: nowrap">18</td><td><a href="player.html?player=Steve+Nash&amp;season=2005-06">Steve Nash</a> 2005-06</td><td style="white-space: nowrap">+7.28</td><td><a href="player.html?player=Steve+Nash&amp;season=2005-06&amp;baseline=title">Steve Nash</a> 2005-06</td><td style="white-space: nowrap">+5.72</td></tr>
+													<tr><td style="white-space: nowrap">19</td><td><a href="player.html?player=Shai+Gilgeous-Alexander&amp;season=2024-25">Shai Gilgeous-Alexander</a> 2024-25</td><td style="white-space: nowrap">+7.28</td><td><a href="player.html?player=Chris+Paul&amp;season=2008-09&amp;baseline=title">Chris Paul</a> 2008-09</td><td style="white-space: nowrap">+5.69</td></tr>
+													<tr><td style="white-space: nowrap">20</td><td><a href="player.html?player=Chris+Paul&amp;season=2013-14">Chris Paul</a> 2013-14</td><td style="white-space: nowrap">+7.18</td><td><a href="player.html?player=Chris+Paul&amp;season=2013-14&amp;baseline=title">Chris Paul</a> 2013-14</td><td style="white-space: nowrap">+5.68</td></tr>
+													<tr><td style="white-space: nowrap">21</td><td><a href="player.html?player=LeBron+James&amp;season=2016-17">LeBron James</a> 2016-17</td><td style="white-space: nowrap">+7.16</td><td><a href="player.html?player=Isaiah+Thomas&amp;season=2016-17&amp;baseline=title">Isaiah Thomas</a> 2016-17</td><td style="white-space: nowrap">+5.65</td></tr>
+													<tr><td style="white-space: nowrap">22</td><td><a href="player.html?player=Damian+Lillard&amp;season=2019-20">Damian Lillard</a> 2019-20</td><td style="white-space: nowrap">+7.16</td><td><a href="player.html?player=Shai+Gilgeous-Alexander&amp;season=2024-25&amp;baseline=title">Shai Gilgeous-Alexander</a> 2024-25</td><td style="white-space: nowrap">+5.62</td></tr>
+													<tr><td style="white-space: nowrap">23</td><td><a href="player.html?player=Kevin+Durant&amp;season=2012-13">Kevin Durant</a> 2012-13</td><td style="white-space: nowrap">+7.11</td><td><a href="player.html?player=LeBron+James&amp;season=2016-17&amp;baseline=title">LeBron James</a> 2016-17</td><td style="white-space: nowrap">+5.58</td></tr>
+													<tr><td style="white-space: nowrap">24</td><td><a href="player.html?player=LeBron+James&amp;season=2005-06">LeBron James</a> 2005-06</td><td style="white-space: nowrap">+7.10</td><td><a href="player.html?player=Chris+Paul&amp;season=2017-18&amp;baseline=title">Chris Paul</a> 2017-18</td><td style="white-space: nowrap">+5.56</td></tr>
+													<tr><td style="white-space: nowrap">25</td><td><a href="player.html?player=Steve+Nash&amp;season=2007-08">Steve Nash</a> 2007-08</td><td style="white-space: nowrap">+7.08</td><td><a href="player.html?player=Steve+Nash&amp;season=2007-08&amp;baseline=title">Steve Nash</a> 2007-08</td><td style="white-space: nowrap">+5.55</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 4. Top 25 player-seasons: league baseline and title baseline (Total rPC/g, 1,000+ possessions)</i></figcaption>
+									</figure>
+									<br>
+									<p>Two things stand out from this. One, the best players are still the best players regardless of baseline. And two, rPC is lower across the board, because the bar to beat is higher.</p>
+									<p>In general the same seasons come out looking the very best either way, but not exactly. Here is every season, measured against each baseline:</p>
+									<figure class="image fit">
+										<img src="images/teammates-figure-5.png" alt="Figure 5. Every player-season&#x27;s rPC per 75 possessions against the league baseline and the title baseline (1,000+ possessions)">
+										<figcaption><i>Figure 5. Every player-season&rsquo;s rPC per 75 possessions against the league baseline and the title baseline (1,000+ possessions)</i></figcaption>
+									</figure>
+									<br>
+									<p>The orange line essentially gives a prediction: for a given rPC per 75 possessions measured against the league-wide baseline, how much value do we expect that player to retain on a championship-level team? For example, a player with 0 rPC/75 against the league baseline is expected to have −1.00 rPC/75 against the higher title baseline.</p>
+									<p>Some players retain more value, and some less. We can define a &ldquo;ceiling factor&rdquo; to measure this. A player exactly on the line gets a score of 100. A player who is 1 standard deviation above the line (retaining relatively more value with better teammates) gets a score of 110. A player who is 1 standard deviation below the line (retaining less value) gets a score of 90.</p>
+									<p>As a rule of thumb, the difference between players with high and low ceiling factors is about 0.5 rPC/g on a title team. That&rsquo;s a meaningful amount - for a typical star that swing would represent about a fifth of their value - but not an overwhelming one. If you are building a title team, you would be better off with a great player with a low ceiling factor than a mediocre player with a good one.</p>
+									<p>Nonetheless, we can learn from the patterns of who had high and low ceiling factors. Here are the players with the highest ceiling factors among seasons with at least 3 rPC per game and 50 games:</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Rk</th><th>Player</th><th>Season</th><th>Tm</th><th>rPC/g, league baseline</th><th>rPC/g, title baseline</th><th>Ceiling factor</th><th>cUSG</th><th>cORTG, league baseline</th></tr></thead>
+												<tbody>
+													<tr><td style="white-space: nowrap">1</td><td><a href="player.html?player=Chris+Bosh&amp;season=2005-06">Chris Bosh</a></td><td style="white-space: nowrap">2005-06</td><td style="white-space: nowrap">TOR</td><td style="white-space: nowrap">+3.26</td><td style="white-space: nowrap">+2.37</td><td style="white-space: nowrap">119</td><td style="white-space: nowrap">35.4%</td><td style="white-space: nowrap">+12.3</td></tr>
+													<tr><td style="white-space: nowrap">2</td><td><a href="player.html?player=LeBron+James&amp;season=2012-13">LeBron James</a></td><td style="white-space: nowrap">2012-13</td><td style="white-space: nowrap">MIA</td><td style="white-space: nowrap">+9.48</td><td style="white-space: nowrap">+8.11</td><td style="white-space: nowrap">118</td><td style="white-space: nowrap">51.8%</td><td style="white-space: nowrap">+25.4</td></tr>
+													<tr><td style="white-space: nowrap">3</td><td><a href="player.html?player=James+Harden&amp;season=2011-12">James Harden</a></td><td style="white-space: nowrap">2011-12</td><td style="white-space: nowrap">OKC</td><td style="white-space: nowrap">+4.51</td><td style="white-space: nowrap">+3.63</td><td style="white-space: nowrap">118</td><td style="white-space: nowrap">37.4%</td><td style="white-space: nowrap">+19.9</td></tr>
+													<tr><td style="white-space: nowrap">4</td><td><a href="player.html?player=Danilo+Gallinari&amp;season=2018-19">Danilo Gallinari</a></td><td style="white-space: nowrap">2018-19</td><td style="white-space: nowrap">LAC</td><td style="white-space: nowrap">+3.12</td><td style="white-space: nowrap">+2.30</td><td style="white-space: nowrap">117</td><td style="white-space: nowrap">34.8%</td><td style="white-space: nowrap">+14.2</td></tr>
+													<tr><td style="white-space: nowrap">5</td><td><a href="player.html?player=Dirk+Nowitzki&amp;season=2013-14">Dirk Nowitzki</a></td><td style="white-space: nowrap">2013-14</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+3.93</td><td style="white-space: nowrap">+3.02</td><td style="white-space: nowrap">116</td><td style="white-space: nowrap">38.2%</td><td style="white-space: nowrap">+15.9</td></tr>
+													<tr><td style="white-space: nowrap">6</td><td><a href="player.html?player=Dirk+Nowitzki&amp;season=2010-11">Dirk Nowitzki</a></td><td style="white-space: nowrap">2010-11</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+4.05</td><td style="white-space: nowrap">+3.12</td><td style="white-space: nowrap">116</td><td style="white-space: nowrap">38.7%</td><td style="white-space: nowrap">+15.9</td></tr>
+													<tr><td style="white-space: nowrap">7</td><td><a href="player.html?player=Anthony+Davis&amp;season=2014-15">Anthony Davis</a></td><td style="white-space: nowrap">2014-15</td><td style="white-space: nowrap">NOP</td><td style="white-space: nowrap">+3.59</td><td style="white-space: nowrap">+2.66</td><td style="white-space: nowrap">116</td><td style="white-space: nowrap">37.2%</td><td style="white-space: nowrap">+14.0</td></tr>
+													<tr><td style="white-space: nowrap">8</td><td><a href="player.html?player=Kawhi+Leonard&amp;season=2015-16">Kawhi Leonard</a></td><td style="white-space: nowrap">2015-16</td><td style="white-space: nowrap">SAS</td><td style="white-space: nowrap">+4.01</td><td style="white-space: nowrap">+3.08</td><td style="white-space: nowrap">115</td><td style="white-space: nowrap">36.1%</td><td style="white-space: nowrap">+17.2</td></tr>
+													<tr><td style="white-space: nowrap">9</td><td><a href="player.html?player=Kevin+Durant&amp;season=2012-13">Kevin Durant</a></td><td style="white-space: nowrap">2012-13</td><td style="white-space: nowrap">OKC</td><td style="white-space: nowrap">+7.11</td><td style="white-space: nowrap">+5.83</td><td style="white-space: nowrap">115</td><td style="white-space: nowrap">45.2%</td><td style="white-space: nowrap">+20.9</td></tr>
+													<tr><td style="white-space: nowrap">10</td><td><a href="player.html?player=Jimmy+Butler+III&amp;season=2014-15">Jimmy Butler III</a></td><td style="white-space: nowrap">2014-15</td><td style="white-space: nowrap">CHI</td><td style="white-space: nowrap">+3.14</td><td style="white-space: nowrap">+2.18</td><td style="white-space: nowrap">115</td><td style="white-space: nowrap">33.4%</td><td style="white-space: nowrap">+12.6</td></tr>
+													<tr><td style="white-space: nowrap">11</td><td><a href="player.html?player=LaMarcus+Aldridge&amp;season=2011-12">LaMarcus Aldridge</a></td><td style="white-space: nowrap">2011-12</td><td style="white-space: nowrap">POR</td><td style="white-space: nowrap">+3.02</td><td style="white-space: nowrap">+2.12</td><td style="white-space: nowrap">115</td><td style="white-space: nowrap">39.0%</td><td style="white-space: nowrap">+11.3</td></tr>
+													<tr><td style="white-space: nowrap">12</td><td><a href="player.html?player=Anthony+Davis&amp;season=2017-18">Anthony Davis</a></td><td style="white-space: nowrap">2017-18</td><td style="white-space: nowrap">NOP</td><td style="white-space: nowrap">+3.40</td><td style="white-space: nowrap">+2.40</td><td style="white-space: nowrap">115</td><td style="white-space: nowrap">38.3%</td><td style="white-space: nowrap">+11.6</td></tr>
+													<tr><td style="white-space: nowrap">13</td><td><a href="player.html?player=Rashard+Lewis&amp;season=2006-07">Rashard Lewis</a></td><td style="white-space: nowrap">2006-07</td><td style="white-space: nowrap">SEA</td><td style="white-space: nowrap">+3.29</td><td style="white-space: nowrap">+2.29</td><td style="white-space: nowrap">114</td><td style="white-space: nowrap">34.7%</td><td style="white-space: nowrap">+12.6</td></tr>
+													<tr><td style="white-space: nowrap">14</td><td><a href="player.html?player=Kevin+Durant&amp;season=2016-17">Kevin Durant</a></td><td style="white-space: nowrap">2016-17</td><td style="white-space: nowrap">GSW</td><td style="white-space: nowrap">+5.56</td><td style="white-space: nowrap">+4.42</td><td style="white-space: nowrap">113</td><td style="white-space: nowrap">42.0%</td><td style="white-space: nowrap">+18.8</td></tr>
+													<tr><td style="white-space: nowrap">15</td><td><a href="player.html?player=Dirk+Nowitzki&amp;season=2006-07">Dirk Nowitzki</a></td><td style="white-space: nowrap">2006-07</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+4.69</td><td style="white-space: nowrap">+3.65</td><td style="white-space: nowrap">113</td><td style="white-space: nowrap">42.8%</td><td style="white-space: nowrap">+16.3</td></tr>
+													<tr><td style="white-space: nowrap">16</td><td><a href="player.html?player=Kawhi+Leonard&amp;season=2022-23">Kawhi Leonard</a></td><td style="white-space: nowrap">2022-23</td><td style="white-space: nowrap">LAC</td><td style="white-space: nowrap">+4.66</td><td style="white-space: nowrap">+3.60</td><td style="white-space: nowrap">113</td><td style="white-space: nowrap">41.9%</td><td style="white-space: nowrap">+16.3</td></tr>
+													<tr><td style="white-space: nowrap">17</td><td><a href="player.html?player=Paul+Pierce&amp;season=2010-11">Paul Pierce</a></td><td style="white-space: nowrap">2010-11</td><td style="white-space: nowrap">BOS</td><td style="white-space: nowrap">+3.15</td><td style="white-space: nowrap">+2.24</td><td style="white-space: nowrap">113</td><td style="white-space: nowrap">36.8%</td><td style="white-space: nowrap">+13.1</td></tr>
+													<tr><td style="white-space: nowrap">18</td><td><a href="player.html?player=Amar%27e+Stoudemire&amp;season=2007-08">Amar&rsquo;e Stoudemire</a></td><td style="white-space: nowrap">2007-08</td><td style="white-space: nowrap">PHX</td><td style="white-space: nowrap">+3.87</td><td style="white-space: nowrap">+2.87</td><td style="white-space: nowrap">113</td><td style="white-space: nowrap">35.3%</td><td style="white-space: nowrap">+16.1</td></tr>
+													<tr><td style="white-space: nowrap">19</td><td><a href="player.html?player=Jimmy+Butler+III&amp;season=2017-18">Jimmy Butler III</a></td><td style="white-space: nowrap">2017-18</td><td style="white-space: nowrap">MIN</td><td style="white-space: nowrap">+3.92</td><td style="white-space: nowrap">+2.88</td><td style="white-space: nowrap">112</td><td style="white-space: nowrap">41.8%</td><td style="white-space: nowrap">+13.0</td></tr>
+													<tr><td style="white-space: nowrap">20</td><td><a href="player.html?player=Kawhi+Leonard&amp;season=2023-24">Kawhi Leonard</a></td><td style="white-space: nowrap">2023-24</td><td style="white-space: nowrap">LAC</td><td style="white-space: nowrap">+3.80</td><td style="white-space: nowrap">+2.79</td><td style="white-space: nowrap">112</td><td style="white-space: nowrap">38.8%</td><td style="white-space: nowrap">+14.2</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 5. Highest Ceiling factors, seasons at +3 rPC/g or better (50+ games)</i></figcaption>
+									</figure>
+									<br>
+									<p>This list is primarily what we might call hybrid offensive stars like <a href="player.html?player=Dirk+Nowitzki">Dirk</a>, Kawhi, and <a href="player.html?player=Anthony+Davis">Anthony Davis</a>. They generally pair a moderate volume of efficient on-ball plays with a similar volume of efficient off-ball plays. On a great team, that means they can pick their spots to create themselves, while still adding value when their teammates have the ball.</p>
+									<p>By contrast, here is the corresponding set of seasons with the lowest ceiling factor:</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th>Rk</th><th>Player</th><th>Season</th><th>Tm</th><th>rPC/g, league baseline</th><th>rPC/g, title baseline</th><th>Ceiling factor</th><th>cUSG</th><th>cORTG, league baseline</th></tr></thead>
+												<tbody>
+													<tr><td style="white-space: nowrap">1</td><td><a href="player.html?player=Russell+Westbrook&amp;season=2016-17">Russell Westbrook</a></td><td style="white-space: nowrap">2016-17</td><td style="white-space: nowrap">OKC</td><td style="white-space: nowrap">+3.59</td><td style="white-space: nowrap">+1.35</td><td style="white-space: nowrap">45</td><td style="white-space: nowrap">75.6%</td><td style="white-space: nowrap">+6.6</td></tr>
+													<tr><td style="white-space: nowrap">2</td><td><a href="player.html?player=Luka+Doncic&amp;season=2021-22">Luka Dončić</a></td><td style="white-space: nowrap">2021-22</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+3.68</td><td style="white-space: nowrap">+1.69</td><td style="white-space: nowrap">56</td><td style="white-space: nowrap">67.6%</td><td style="white-space: nowrap">+7.8</td></tr>
+													<tr><td style="white-space: nowrap">3</td><td><a href="player.html?player=Luka+Doncic&amp;season=2020-21">Luka Dončić</a></td><td style="white-space: nowrap">2020-21</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+3.75</td><td style="white-space: nowrap">+1.87</td><td style="white-space: nowrap">63</td><td style="white-space: nowrap">64.5%</td><td style="white-space: nowrap">+8.3</td></tr>
+													<tr><td style="white-space: nowrap">4</td><td><a href="player.html?player=Luka+Doncic&amp;season=2019-20">Luka Dončić</a></td><td style="white-space: nowrap">2019-20</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+5.19</td><td style="white-space: nowrap">+3.28</td><td style="white-space: nowrap">68</td><td style="white-space: nowrap">65.5%</td><td style="white-space: nowrap">+11.4</td></tr>
+													<tr><td style="white-space: nowrap">5</td><td><a href="player.html?player=Trae+Young&amp;season=2020-21">Trae Young</a></td><td style="white-space: nowrap">2020-21</td><td style="white-space: nowrap">ATL</td><td style="white-space: nowrap">+4.27</td><td style="white-space: nowrap">+2.45</td><td style="white-space: nowrap">68</td><td style="white-space: nowrap">63.3%</td><td style="white-space: nowrap">+9.7</td></tr>
+													<tr><td style="white-space: nowrap">6</td><td><a href="player.html?player=Russell+Westbrook&amp;season=2014-15">Russell Westbrook</a></td><td style="white-space: nowrap">2014-15</td><td style="white-space: nowrap">OKC</td><td style="white-space: nowrap">+4.28</td><td style="white-space: nowrap">+2.44</td><td style="white-space: nowrap">68</td><td style="white-space: nowrap">66.3%</td><td style="white-space: nowrap">+9.2</td></tr>
+													<tr><td style="white-space: nowrap">7</td><td><a href="player.html?player=Trae+Young&amp;season=2019-20">Trae Young</a></td><td style="white-space: nowrap">2019-20</td><td style="white-space: nowrap">ATL</td><td style="white-space: nowrap">+4.60</td><td style="white-space: nowrap">+2.62</td><td style="white-space: nowrap">69</td><td style="white-space: nowrap">62.7%</td><td style="white-space: nowrap">+9.6</td></tr>
+													<tr><td style="white-space: nowrap">8</td><td><a href="player.html?player=LeBron+James&amp;season=2019-20">LeBron James</a></td><td style="white-space: nowrap">2019-20</td><td style="white-space: nowrap">LAL</td><td style="white-space: nowrap">+4.70</td><td style="white-space: nowrap">+2.84</td><td style="white-space: nowrap">70</td><td style="white-space: nowrap">63.4%</td><td style="white-space: nowrap">+10.4</td></tr>
+													<tr><td style="white-space: nowrap">9</td><td><a href="player.html?player=Trae+Young&amp;season=2022-23">Trae Young</a></td><td style="white-space: nowrap">2022-23</td><td style="white-space: nowrap">ATL</td><td style="white-space: nowrap">+3.41</td><td style="white-space: nowrap">+1.60</td><td style="white-space: nowrap">71</td><td style="white-space: nowrap">60.3%</td><td style="white-space: nowrap">+7.6</td></tr>
+													<tr><td style="white-space: nowrap">10</td><td><a href="player.html?player=Deron+Williams&amp;season=2011-12">Deron Williams</a></td><td style="white-space: nowrap">2011-12</td><td style="white-space: nowrap">NJN</td><td style="white-space: nowrap">+3.72</td><td style="white-space: nowrap">+2.00</td><td style="white-space: nowrap">71</td><td style="white-space: nowrap">61.9%</td><td style="white-space: nowrap">+8.8</td></tr>
+													<tr><td style="white-space: nowrap">11</td><td><a href="player.html?player=Russell+Westbrook&amp;season=2015-16">Russell Westbrook</a></td><td style="white-space: nowrap">2015-16</td><td style="white-space: nowrap">OKC</td><td style="white-space: nowrap">+4.84</td><td style="white-space: nowrap">+3.03</td><td style="white-space: nowrap">72</td><td style="white-space: nowrap">63.5%</td><td style="white-space: nowrap">+10.9</td></tr>
+													<tr><td style="white-space: nowrap">12</td><td><a href="player.html?player=Trae+Young&amp;season=2023-24">Trae Young</a></td><td style="white-space: nowrap">2023-24</td><td style="white-space: nowrap">ATL</td><td style="white-space: nowrap">+3.61</td><td style="white-space: nowrap">+1.77</td><td style="white-space: nowrap">72</td><td style="white-space: nowrap">59.0%</td><td style="white-space: nowrap">+8.0</td></tr>
+													<tr><td style="white-space: nowrap">13</td><td><a href="player.html?player=John+Wall&amp;season=2015-16">John Wall</a></td><td style="white-space: nowrap">2015-16</td><td style="white-space: nowrap">WAS</td><td style="white-space: nowrap">+3.19</td><td style="white-space: nowrap">+1.43</td><td style="white-space: nowrap">73</td><td style="white-space: nowrap">59.0%</td><td style="white-space: nowrap">+7.3</td></tr>
+													<tr><td style="white-space: nowrap">14</td><td><a href="player.html?player=Cade+Cunningham&amp;season=2025-26">Cade Cunningham</a></td><td style="white-space: nowrap">2025-26</td><td style="white-space: nowrap">DET</td><td style="white-space: nowrap">+3.65</td><td style="white-space: nowrap">+1.94</td><td style="white-space: nowrap">73</td><td style="white-space: nowrap">59.9%</td><td style="white-space: nowrap">+8.7</td></tr>
+													<tr><td style="white-space: nowrap">15</td><td><a href="player.html?player=John+Wall&amp;season=2016-17">John Wall</a></td><td style="white-space: nowrap">2016-17</td><td style="white-space: nowrap">WAS</td><td style="white-space: nowrap">+3.47</td><td style="white-space: nowrap">+1.70</td><td style="white-space: nowrap">74</td><td style="white-space: nowrap">60.4%</td><td style="white-space: nowrap">+7.7</td></tr>
+													<tr><td style="white-space: nowrap">16</td><td><a href="player.html?player=James+Harden&amp;season=2016-17">James Harden</a></td><td style="white-space: nowrap">2016-17</td><td style="white-space: nowrap">HOU</td><td style="white-space: nowrap">+6.92</td><td style="white-space: nowrap">+4.87</td><td style="white-space: nowrap">74</td><td style="white-space: nowrap">67.1%</td><td style="white-space: nowrap">+13.6</td></tr>
+													<tr><td style="white-space: nowrap">17</td><td><a href="player.html?player=James+Harden&amp;season=2018-19">James Harden</a></td><td style="white-space: nowrap">2018-19</td><td style="white-space: nowrap">HOU</td><td style="white-space: nowrap">+6.76</td><td style="white-space: nowrap">+4.78</td><td style="white-space: nowrap">75</td><td style="white-space: nowrap">65.6%</td><td style="white-space: nowrap">+13.9</td></tr>
+													<tr><td style="white-space: nowrap">18</td><td><a href="player.html?player=Trae+Young&amp;season=2021-22">Trae Young</a></td><td style="white-space: nowrap">2021-22</td><td style="white-space: nowrap">ATL</td><td style="white-space: nowrap">+6.33</td><td style="white-space: nowrap">+4.44</td><td style="white-space: nowrap">76</td><td style="white-space: nowrap">63.3%</td><td style="white-space: nowrap">+13.9</td></tr>
+													<tr><td style="white-space: nowrap">19</td><td><a href="player.html?player=Giannis+Antetokounmpo&amp;season=2019-20">Giannis Antetokounmpo</a></td><td style="white-space: nowrap">2019-20</td><td style="white-space: nowrap">MIL</td><td style="white-space: nowrap">+3.61</td><td style="white-space: nowrap">+2.03</td><td style="white-space: nowrap">76</td><td style="white-space: nowrap">59.3%</td><td style="white-space: nowrap">+9.1</td></tr>
+													<tr><td style="white-space: nowrap">20</td><td><a href="player.html?player=Luka+Doncic&amp;season=2023-24">Luka Dončić</a></td><td style="white-space: nowrap">2023-24</td><td style="white-space: nowrap">DAL</td><td style="white-space: nowrap">+6.76</td><td style="white-space: nowrap">+4.74</td><td style="white-space: nowrap">77</td><td style="white-space: nowrap">62.6%</td><td style="white-space: nowrap">+13.9</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 6. Lowest Ceiling factors, seasons at +3 rPC/g or better (50+ games)</i></figcaption>
+									</figure>
+									<br>
+									<p>You can see that these are largely seasons we think of as floor raising. They have huge volume and less amazing efficiency, with <a href="player.html?player=Russell+Westbrook">Westbrook&rsquo;s</a> MVP season as the ultimate example. These seasons would be an awkward fit next to other good teammates that also need the ball. On the flip side, next to bad teammates, these seasons would do a disproportionately good job raising the team&rsquo;s performance to respectability.</p>
+									<h2>Conclusion</h2>
+									<p>Good players are good players. Whether you are vying for a championship or just trying to achieve respectability, you should be trying to add good players to your team.</p>
+									<p>But if you are choosing between players who are similar levels of &ldquo;good&rdquo; in a vacuum - or how much to pay a &ldquo;good&rdquo; player - consider how they retain their value with better teammates. If they get their value from absorbing lots of possessions at decent efficiency, they will lose a lot of their impact when their teammates are better than decent. But if they get their value more from efficiency than volume, they will still fit in well alongside other top talent.</p>
+									<p>To make these comparisons easier, as of today we are adding ceiling factors to all our stats pages, alongside the ability to toggle the baseline from league-wide to championship-caliber.</p>
+									<p>What about our original question about Kawhi and Trae? You can probably guess from seeing their names in the tables above (or from what happened in their careers):</p>
+									<figure>
+										<div class="table-wrapper">
+											<table>
+												<thead><tr><th></th><th><a href="player.html?player=Trae+Young&amp;season=2019-20">Trae Young</a> 2019-20</th><th><a href="player.html?player=Kawhi+Leonard&amp;season=2018-19">Kawhi Leonard</a> 2018-19</th></tr></thead>
+												<tbody>
+													<tr><td>rPC/g, league baseline</td><td style="white-space: nowrap">+4.60</td><td style="white-space: nowrap">+4.57</td></tr>
+													<tr><td>rPC/g, title baseline</td><td style="white-space: nowrap">+2.62</td><td style="white-space: nowrap">+3.45</td></tr>
+													<tr><td>Ceiling factor</td><td style="white-space: nowrap">69</td><td style="white-space: nowrap">110</td></tr>
+												</tbody>
+											</table>
+										</div>
+										<figcaption><i>Table 7. Trae Young 2019-20 and Kawhi Leonard 2018-19 against each baseline</i></figcaption>
+									</figure>
+									<br>
+									<p>If you were behind the veil of ignorance and just wanted to improve your team&rsquo;s offense in a given season, you&rsquo;d be close to equally happy to add Kawhi&rsquo;s or Trae&rsquo;s season to your team. But if your eyes were on building a championship caliber roster, you&rsquo;d rather have Kawhi&rsquo;s type of value than Trae&rsquo;s.</p>
+									<hr>
+									<p id="footnote-1"><small>1. Relative Points Created per game (rPC/g): points a player scores or sets up, minus what a random player would have produced on the same plays. We sometimes call it value for short.</small></p>
+									<p id="footnote-2"><small>2. Context-relative Offensive Rating (cORTG): rPC per 100 plays. &ldquo;Efficiency&rdquo; for short.</small></p>
+									<p id="footnote-3"><small>3. Creation Usage (cUSG): scoring and playmaking plays, turnovers included, per 100 possessions. &ldquo;Usage&rdquo; or &ldquo;volume&rdquo; for short.</small></p>
+									<p id="footnote-4"><small>4. We actually use more granular play types (spot up, off screen, cuts, etc.) to calculate baselines and measure each player&rsquo;s efficiency. For display purposes, we are summarizing into the 5 contexts we use in our stats pages: On-ball, Space, Crash, Connect, and Transition.</small></p>
+									<p id="footnote-5"><small>5. To conceptualize what this 1.75 means, imagine that the championship is drawn by raffle and each team gets a certain number of tickets. Each additional point of net rating gives a team 1.75 times as many tickets. Because there can only be one winner, a team&rsquo;s actual chance of winning will depend on how many other &ldquo;raffle tickets&rdquo; each other team has (i.e. what their net ratings are).</small></p>
+								</section>
+
+						</div>
+					</div>
+
+			</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:contact@creatingbuckets.com">contact@creatingbuckets.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=56f0612a"></script>
+		<!-- /site-footer -->
+		<!-- Scripts -->
+		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
+
+	</body>
+</html>
