@@ -35,7 +35,7 @@ means the scoring and the playmaking part of Total, On-ball and Transition. Colu
 | Ast (*per unit*) | `On-ball Assists/g`, `Transition Assists/g` | Same |
 | TS% | `{context} TS%` | Snapshot On-ball, Off-ball and Transition tables (in the Box score group) |
 | Shot chart eFG%, for each context other than Total: over all shots, and by distance | `{context} eFG%`, `{context} {distance} eFG%` | Snapshot shot chart |
-| G, possessions, team, season | `Games`, `Possessions`, `Tm`, `Year` | Lead columns; Snapshot header |
+| G, possessions, team, season | `Games`, `Possessions`, `Tm`, `Teams`, `Year` | Lead columns; Snapshot header |
 
 ## Shot chart file (`shot-chart-combined.csv`)
 

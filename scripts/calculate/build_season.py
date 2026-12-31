@@ -58,15 +58,26 @@ MIN_SHOTS = 5.0
 # one dribble, his padded PPPA, his shot-quality estimate and his passer and shooter parts of shot
 # quality, plus the season's LG_AVG_PPPA, TR_PPP_RATIO and league shot quality.
 
-def team_played_for(raw_dir: str) -> pd.Series:
+def teams_played_for(raw_dir: str) -> pd.Series:
     """
-    The team each player played for, by PLAYER_ID: his latest team (the one he joined last) in NBA.com's
-    game log (nba_player_team_games.parquet). NBA.com's season totals can give a team he joined after
-    the season (Desmond Bane, 2024-25: Orlando, though he played every game for Memphis).
+    The teams each player played for, by PLAYER_ID, in the order of his last game with each and joined
+    by a slash ("CHI/SAC"; one team: "LAL"), from NBA.com's game log. The last is his latest team, the
+    one shown for him: NBA.com's season totals can give a team he joined after the season (Desmond Bane,
+    2024-25: Orlando, though he played every game for Memphis). The last game, not the first, because
+    a player can go back to an earlier team (Elfrid Payton, 2024-25: New Orleans, Charlotte, New Orleans).
     """
     g = pd.read_parquet(os.path.join(raw_dir, "nba_player_team_games.parquet"))
-    g = g[g["GP"] > 0].sort_values(["PLAYER_ID", "FIRST_GAME_DATE", "GP"])
-    return g.drop_duplicates("PLAYER_ID", keep="last").set_index("PLAYER_ID")["TEAM_ABBREVIATION"]
+    g = g[g["GP"] > 0]
+    log = pd.read_parquet(os.path.join(raw_dir, "nba_player_game_log.parquet"),
+                          columns=["GAME_ID", "TEAM_ID", "PLAYER_ID"])
+    games = pd.read_parquet(os.path.join(raw_dir, "nba_games.parquet"), columns=["game_id", "game_date"])
+    dates = games.set_index(games["game_id"].astype(str).str.zfill(10))["game_date"].astype(str)
+    log["date"] = log["GAME_ID"].astype(str).str.zfill(10).map(dates)
+    last = log.groupby(["PLAYER_ID", "TEAM_ID"], as_index=False)["date"].max()
+    g = g.merge(last, on=["PLAYER_ID", "TEAM_ID"], how="left")
+    g["date"] = g["date"].fillna(g["FIRST_GAME_DATE"].astype(str))
+    g = g.sort_values(["PLAYER_ID", "date", "FIRST_GAME_DATE", "GP"])
+    return g.groupby("PLAYER_ID")["TEAM_ABBREVIATION"].agg("/".join)
 
 
 def rates_path(season: str) -> str:
@@ -1697,7 +1708,7 @@ def phase6_assemble(
         pt4:         Phase 4 DataFrame (scoring_points_created, transition_prf,
                      total_plays, playmaking_points_created, scoring_plays).
         df_stg:      Staging DataFrame (Player, PLAYER_ID, nba_trad__GP,
-                     nba_trad__MIN, pbp__OffPoss, nba_trad__TEAM_ABBREVIATION,
+                     nba_trad__MIN, pbp__OffPoss, nba_trad__TEAM_ABBREVIATION, teams,
                      nba_trad__FGA/FTA/TOV, nba_pt_*__POSS).
         season:      Season string, e.g. "2024-25".
         cfg:         Config dict (OB_VOLUME_CURVE, OB_VOLUME_SHARE).
@@ -1712,7 +1723,7 @@ def phase6_assemble(
     base = (
         df_stg[["PLAYER_ID", "Player",
                 "nba_trad__GP", "nba_trad__MIN", "pbp__OffPoss",
-                "nba_trad__TEAM_ABBREVIATION"]]
+                "nba_trad__TEAM_ABBREVIATION", "teams"]]
         .dropna(subset=["PLAYER_ID"])
         .drop_duplicates(subset=["PLAYER_ID"])
         .set_index("PLAYER_ID")
@@ -1926,7 +1937,8 @@ def phase6_assemble(
     cols["Player"]       = base["Player"]
     cols["Year"]         = season
     cols["Season type"]  = season_type
-    cols["Tm"]           = base["team"]
+    cols["Tm"]           = base["team"]      # his latest team
+    cols["Teams"]        = base["teams"]     # every team he played for, in order ("CHI/SAC")
     cols["Games"]        = gp
     cols["Minutes"]      = mins
     cols["Possessions"]  = poss
@@ -2110,10 +2122,12 @@ def main() -> int:
     print(f"[INFO] Loading staging: {staging_path}")
     df = pd.read_parquet(staging_path)
     print(f"[INFO] Staging shape: {df.shape[0]} rows × {df.shape[1]} cols")
-    team = team_played_for(os.path.join(REPO_ROOT, "assets", "data", "raw", season, season_type_slug))
+    teams = teams_played_for(os.path.join(REPO_ROOT, "assets", "data", "raw", season, season_type_slug))
+    team = teams.str.split("/").str[-1]
     pid = df["PLAYER_ID"].astype("Int64")
     moved = pid.map(team).notna() & (pid.map(team) != df["nba_trad__TEAM_ABBREVIATION"])
     df["nba_trad__TEAM_ABBREVIATION"] = pid.map(team).fillna(df["nba_trad__TEAM_ABBREVIATION"])
+    df["teams"] = pid.map(teams).fillna(df["nba_trad__TEAM_ABBREVIATION"])
     if moved.any():
         print(f"[INFO] Team from the game log for {int(moved.sum())} players whose season totals give another team")
 

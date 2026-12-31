@@ -19,7 +19,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5f787a06" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f9f1fdaa" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -202,7 +202,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=a12e0226"></script>
+			<script src="assets/js/stat-tables.js?v=9645db23"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -333,8 +333,7 @@
 								  return '<a href="' + T.snapshotURL(r.Player, d, type) + '">' + T.seasonText(d) + '</a>' +
 									  BucketsEst.mark(r.Player, r.Year);
 							  } },
-							{ label: 'Tm', data: function (r) { return r.Tm; }, width: '3.5em',
-							  render: function (d, how, r) { return how === 'display' ? T.teamLink(d, r.Year.trim(), type) : d; } },
+							T.teamColumn(function () { return type; }, '3.5em'),
 							{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 						],
 						rows: function () {

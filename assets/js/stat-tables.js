@@ -1028,7 +1028,7 @@
 			// The season links to the League page, the team to the Team page
 			var h = '<div class="ov-head"><div><div class="ov-name">' + row.Player + '</div><div class="ov-sub">' +
 				'<a href="league.html?' + $.param(withType({ season: row.Year }, type)) + '">' + row.Year +
-				(typeOf(type) === 'playoffs' ? ' Playoffs' : '') + '</a> &middot; ' + teamLink(row.Tm, row.Year, type) +
+				(typeOf(type) === 'playoffs' ? ' Playoffs' : '') + '</a> &middot; ' + teamsOf(row).map(function (t) { return teamLink(t, row.Year, type); }).join(' / ') +
 				' &middot; ' + games + (games === 1 ? ' game' : ' games') + '</div></div>' +
 				'<div class="ov-title">Offensive creation</div></div>' +
 				'<div class="ov-row ov-colhead"><div></div><div>Volume</div><div>Value</div><div></div></div>';
@@ -1172,6 +1172,110 @@
 		return '<a href="team.html?' + $.param(withType({ team: team, season: season }, type)) + '">' + team + '</a>';
 	}
 
+	// Every team he played for that season, in order (the CSVs' Teams: "CHI/SAC"). Tm is the last one
+	function teamsOf(row) {
+		return String(row.Teams || row.Tm || '').trim().split('/');
+	}
+
+	// "2TM" for a player with two teams in the season, opening a pop-up with a link to each
+	function teamsButton(row, type, note) {
+		var teams = teamsOf(row);
+		return '<button type="button" class="teams-btn" aria-expanded="false" aria-label="' + teams.length + ' teams: ' +
+			teams.join(', ') + '" data-teams="' + teams.join('/') + '" data-season="' + String(row.Year).trim() +
+			'" data-type="' + typeOf(type) + '"' + (note ? ' data-note="' + note + '"' : '') + '>' + teams.length + 'TM</button>';
+	}
+
+	// The Tm column of the League, All seasons and Player Career tables. Sorts by what it shows; a search
+	// finds a player by any of his teams. type: function returning the season type shown
+	function teamColumn(type, width) {
+		return {
+			label: 'Tm', width: width,
+			data: function (r) { var n = teamsOf(r).length; return n > 1 ? n + 'TM' : teamsOf(r)[0]; },
+			render: function (d, how, r) {
+				var teams = teamsOf(r);
+				if (how === 'filter') return teams.length > 1 ? d + ' ' + teams.join(' ') : d;
+				if (how !== 'display') return d;
+				return teams.length > 1 ? teamsButton(r, type()) : teamLink(d, String(r.Year).trim(), type());
+			}
+		};
+	}
+
+	// The pop-up of a 2TM cell: shown on hover, or opened with a tap, a click or the keyboard, and then
+	// open until a tap elsewhere or Escape. The same box as the footnotes' (site.js, site.css)
+	(function () {
+		var $tip = null, current = null, pinned = false, timer = null;
+
+		function show(btn) {
+			clearTimeout(timer);
+			if (current === btn) return;
+			hide();
+			if (!$tip) {
+				$tip = $('<div class="note-tip teams-tip" id="teams-tip" role="group" aria-label="Teams">').appendTo(document.body)
+					.on('mouseenter', function () { clearTimeout(timer); })
+					.on('mouseleave', hideSoon)
+					.on('keydown', leave);
+			}
+			var d = btn.dataset;
+			$tip.html(d.teams.split('/').map(function (t) { return teamLink(t, d.season, d.type); }).join(' ') +
+				(d.note ? '<p>' + d.note + '</p>' : '')).prop('hidden', false);
+			var tip = $tip[0], r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+			var vw = document.documentElement.clientWidth;
+			var top = r.bottom + 6;
+			if (top + h > window.innerHeight - 8 && r.top - h - 6 > 60) top = r.top - h - 6;
+			tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8)) + window.scrollX + 'px';
+			tip.style.top = top + window.scrollY + 'px';
+			current = btn;
+			btn.setAttribute('aria-expanded', 'true');
+			btn.setAttribute('aria-controls', 'teams-tip');
+		}
+		function hide() {
+			clearTimeout(timer);
+			pinned = false;
+			if (!current) return;
+			$tip.prop('hidden', true);
+			current.setAttribute('aria-expanded', 'false');
+			current = null;
+		}
+		function hideSoon() {
+			clearTimeout(timer);
+			if (!pinned) timer = setTimeout(hide, 200);
+		}
+		// Tab past the last team (or back past the first) goes on from the cell, not from the end of the page
+		function leave(e) {
+			var links = $tip.find('a').get();
+			if (e.key !== 'Tab' || document.activeElement !== links[e.shiftKey ? 0 : links.length - 1]) return;
+			var btn = current;
+			hide();
+			btn.focus();
+			if (e.shiftKey) e.preventDefault();
+		}
+
+		$(document)
+			.on('mouseenter', '.teams-btn', function () { if (!pinned) show(this); })
+			.on('mouseleave', '.teams-btn', hideSoon)
+			.on('click', '.teams-btn', function (e) {
+				if (current === this && pinned) { hide(); return; }
+				show(this);
+				pinned = true;
+				if (e.detail === 0) $tip.find('a').first().trigger('focus');      // from the keyboard
+			})
+			.on('click', function (e) {
+				if (current && !current.contains(e.target) && !$tip[0].contains(e.target)) hide();
+			})
+			.on('keydown', function (e) {
+				if (e.key !== 'Escape' || !current) return;
+				var btn = current, inside = $tip[0].contains(document.activeElement);
+				hide();
+				if (inside) btn.focus();
+			});
+		$(window).on('resize', hide);
+		// The table scrolling sideways, or redrawn (its cells replaced), leaves the pop-up behind
+		document.addEventListener('scroll', function (e) {
+			if (current && e.target !== document && e.target.contains(current)) hide();
+		}, true);
+		$(document).on('draw.dt', hide);
+	})();
+
 	// A menu in a page heading (select.head-select, stat-tables.css) reads as the heading's text: it is
 	// as wide as its current choice, not its longest one
 	var measure = null;
@@ -1292,6 +1396,9 @@
 		snapshotURL: snapshotURL,
 		careerURL: careerURL,
 		teamLink: teamLink,
+		teamsOf: teamsOf,
+		teamsButton: teamsButton,
+		teamColumn: teamColumn,
 		snapshot: snapshot,
 		overview: overview,
 		similar: similar,

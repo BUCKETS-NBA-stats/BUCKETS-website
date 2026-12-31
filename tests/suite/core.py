@@ -31,7 +31,7 @@ CHART_CSV = os.path.join(DATA, "shot-chart-combined.csv")
 LOG_DIR = os.path.join(REPO_ROOT, "logs")
 
 POSS_MIN = 600          # possessions for the rate and range checks (the League table's minimum)
-N_COLS = 363            # season CSV columns
+N_COLS = 364            # season CSV columns
 N_CHART_COLS = 237      # shot chart columns
 SHOW = 10               # lines of detail shown per failed check
 

@@ -525,7 +525,8 @@ Joins all phase outputs into the season CSV. Everything becomes DataFrame joins 
 | Player | Master player list |
 | Year | Season string (e.g., "2025-26") |
 | Season type | "RS" |
-| Tm | Per Game general → Team |
+| Tm | His latest team (the team of his last game), from NBA.com's game log |
+| Teams | Every team he played for, in the order of his last game with each, joined by a slash ("CHI/SAC"; one team: "LAL"), from NBA.com's game log. The tables show 2TM or 3TM with a pop-up of the teams, and the Team page lists him on each |
 | Games | Per Game general → GP |
 | Minutes | Per Game general → Min |
 | Possessions | General PBP → OffPoss |

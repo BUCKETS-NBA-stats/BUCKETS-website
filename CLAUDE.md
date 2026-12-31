@@ -141,4 +141,4 @@ Staging parquet: 350 columns covering all raw source data.
 - Raw data (assets/data/raw/) isn't committed: a fresh clone needs it fetched (the test suite's --method rebuild needs every season's raw files)
 - GitHub Actions "canceled" runs: normal when multiple commits push quickly
 - Player name diacritics: handled by ASCII canonicalization in alias pipeline
-- Multi-team players: aggregated by PLAYER_ID during staging
+- Multi-team players: aggregated by PLAYER_ID during staging. The season CSV's Tm is the latest team and Teams lists them all ("CHI/SAC"); the tables show 2TM with a pop-up of the teams, and the Team page lists the player on each, with whole-season numbers

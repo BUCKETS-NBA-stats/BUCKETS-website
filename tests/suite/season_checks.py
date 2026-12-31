@@ -96,6 +96,13 @@ def shape(s, df):
     bad = sorted(set(df["Year"]) - {s.season}) + sorted(set(df["Season type"]) - {s.type})
     check(P, f"{s.key}: Year = {s.season} and Season type = {s.type} in every row", not bad,
           [f"found {v!r}" for v in bad])
+    # Teams: every team he played for, in order ("CHI/SAC"), the last being Tm; one team in a playoffs
+    teams = df["Teams"].str.split("/") if "Teams" in df.columns else pd.Series([[]] * len(df), index=df.index)
+    known = set(df["Tm"])
+    odd = [not t or t[-1] != tm or len(set(t)) != len(t) or not set(t) <= known or (s.playoffs and len(t) > 1)
+           for t, tm in zip(teams, df["Tm"])]
+    check(P, f"{s.key}: Teams lists each player's teams, ending with Tm" + ("; one team each" if s.playoffs else ""),
+          not any(odd), [f"{p}: Tm {tm}, Teams {'/'.join(t)!r}" for p, tm, t, o in zip(df["Player"], df["Tm"], teams, odd) if o])
     lines = []
     for col in ("Games", "Minutes"):
         v = num(df, col)

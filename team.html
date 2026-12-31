@@ -15,7 +15,7 @@
 		<!-- Papa Parse CSV parser -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=5f787a06" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f9f1fdaa" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -137,7 +137,7 @@
 		<!-- Scripts -->
 		<script src="assets/js/estimated.js?v=c17f0e01"></script>
 		<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-		<script src="assets/js/stat-tables.js?v=a12e0226"></script>
+		<script src="assets/js/stat-tables.js?v=9645db23"></script>
 
 		<script>
 			$(function () {
@@ -151,14 +151,18 @@
 					el: '#playerTable',
 					shooting: true,
 					lead: [
-						{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '200px', className: 'name-col',
-						  render: function (d, how, r) { return how === 'display' ? T.playerLink(d, r.Year, type) : d; } },
+						{ label: 'Player', data: function (r) { return r.Player; }, stick: true, width: '240px', className: 'name-col',
+						  render: function (d, how, r) {
+							  if (how !== 'display') return d;
+							  return T.playerLink(d, r.Year, type) + (T.teamsOf(r).length > 1 ?
+								  ' ' + T.teamsButton(r, type, 'Numbers cover the whole season, not just this team.') : '');
+						  } },
 						{ label: 'G', data: function (r) { return parseInt(r.Games, 10); }, type: 'num', width: '35px' }
 					],
 					rows: function () {
 						return allRows.filter(function (r) {
 							return parseFloat(r.Possessions) >= T.types[type].snapshotPoss && r.Year.trim() === season &&
-								r.Tm.trim() === team;
+								T.teamsOf(r).includes(team);      // a traded player is on each of his teams' pages
 						});
 					}
 				});
@@ -193,7 +197,7 @@
 					T.loadSeason(want, function (rows) {
 						if (want !== season || wantType !== type) return;
 						allRows = rows;
-						var teams = [...new Set(rows.map(function (r) { return r.Tm.trim(); }))].sort(function (a, b) {
+						var teams = [...new Set(rows.flatMap(T.teamsOf))].sort(function (a, b) {
 							return teamName(a) < teamName(b) ? -1 : 1;
 						});
 						team = fill('#teamSelect', teams, team, teamName);

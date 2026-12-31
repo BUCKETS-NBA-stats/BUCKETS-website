@@ -64,6 +64,61 @@
 	white-space: nowrap;
 }
 
+/* A player with more than one team in the season: "2TM", which opens his teams' links (stat-tables.js) */
+#playerTable .teams-btn {
+	background: none;
+	border: 0;
+	border-radius: 2px;
+	box-shadow: none;
+	color: var(--link) !important;
+	cursor: pointer;
+	font: inherit;
+	height: auto;
+	letter-spacing: inherit;
+	line-height: inherit;
+	min-width: 0;
+	padding: 0;
+	text-decoration: underline dotted 1px;
+	text-underline-offset: 0.2em;
+	width: auto;
+}
+#playerTable .name-col .teams-btn {      /* after the name, on the Team page */
+	font-size: 0.8em;
+	margin-left: 0.25em;
+}
+.note-tip.teams-tip {
+	max-width: calc(100vw - 16px);
+	padding: 0.35em 0.5em;
+}
+.teams-tip a {
+	display: inline-block;
+	font-weight: 600;
+	padding: 0.3em 0.45em;
+	text-decoration: none;
+}
+.teams-tip a:hover {
+	text-decoration: underline;
+}
+.teams-tip p {
+	color: #4a5560;
+	font-size: 0.9em;
+	margin: 0;
+	padding: 0 0.5em 0.3em;
+}
+@media (pointer: coarse) {               /* room for a finger */
+	.teams-tip a {
+		padding: 0.6em 0.8em;
+	}
+	#playerTable .teams-btn {
+		position: relative;
+	}
+	#playerTable .teams-btn::after {
+		content: '';
+		inset: -0.6em -0.5em;
+		position: absolute;
+	}
+}
+
 /* Seasons: always one line */
 #playerTable .nowrap {
 	white-space: nowrap;
