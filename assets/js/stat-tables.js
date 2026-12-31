@@ -921,15 +921,18 @@
 		return new URLSearchParams(window.location.search).get(name) || '';
 	}
 
-	function parseCSV(url, done, fail) {
-		Papa.parse(url, {
-			download: true,
-			header: true,
-			encoding: 'UTF-8',
-			skipEmptyLines: true,
-			complete: function (results) { done(results.data); },
-			error: function (err) { console.error('Error loading ' + url + ':', err); fail(err); }
+	// Data files are fetched with cache 'no-cache': the browser asks the server each time whether its saved
+	// copy is still current (a short "not changed" reply if so), so a new day's data shows at once
+	function getFile(url) {
+		return fetch(url, { cache: 'no-cache' }).then(function (r) {
+			if (!r.ok) throw new Error(r.status + ' ' + url);
+			return r;
 		});
+	}
+	function parseCSV(url, done, fail) {
+		getFile(url).then(function (r) { return r.text(); }).then(function (text) {
+			return Papa.parse(text, { header: true, skipEmptyLines: true }).data;
+		}).then(done, function (err) { console.error('Error loading ' + url + ':', err); fail(err); });
 	}
 
 	// Loads each file once. A file that fails to load is forgotten, so picking it again tries again.
@@ -947,7 +950,7 @@
 		});
 	}
 	function fetchJSON(file) {
-		return once(file, function () { return Promise.resolve($.getJSON(DATA + file)); });
+		return once(file, function () { return getFile(DATA + file).then(function (r) { return r.json(); }); });
 	}
 	// shots: also the league's shooting averages (LEAGUE), for the shooting columns' colours
 	function withRanges(p, type, shots) {

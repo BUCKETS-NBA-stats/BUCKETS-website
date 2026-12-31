@@ -97,7 +97,7 @@
 
 		function load() {
 			if (!loading) {
-				loading = fetch(INDEX).then(function (r) { return r.json(); }).then(function (index) {
+				loading = fetch(INDEX, { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (index) {
 					players = Object.keys(index.players).map(function (name) {
 						var seasons = index.players[name];
 						return { name: name, key: plain(name), last: seasons[seasons.length - 1] };
