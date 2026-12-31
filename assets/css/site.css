@@ -510,3 +510,13 @@ sup a[href^="#footnote-"] {
 		margin-top: 0.75em;
 	}
 }
+
+/* Article tables: on a phone each row stays on one line and the table scrolls sideways, with the
+   right edge faded while there is more to see (site.js marks it) */
+@media screen and (max-width: 736px) {
+	body[data-section="insights"] .table-wrapper td { white-space: nowrap; }
+}
+body[data-section="insights"] .table-wrapper.more-right {
+	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3em), transparent);
+	mask-image: linear-gradient(to right, #000 calc(100% - 3em), transparent);
+}

@@ -289,6 +289,20 @@
 		}
 	}
 
+	// Article tables wider than the page: fade the right edge while there is more to scroll to
+	function tableFade() {
+		if (document.body.getAttribute('data-section') !== 'insights') return;
+		var wraps = document.querySelectorAll('.table-wrapper');
+		function mark() {
+			wraps.forEach(function (w) {
+				w.classList.toggle('more-right', w.scrollLeft + w.clientWidth < w.scrollWidth - 6);
+			});
+		}
+		wraps.forEach(function (w) { w.addEventListener('scroll', mark, { passive: true }); });
+		window.addEventListener('resize', mark);
+		mark();
+	}
+
 	function start() {
 		barHeight();
 		window.addEventListener('resize', barHeight);
@@ -297,6 +311,7 @@
 		search();
 		charts();
 		footnotes();
+		tableFade();
 	}
 
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
