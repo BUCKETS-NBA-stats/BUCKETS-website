@@ -14,8 +14,9 @@ data (a [WARN] names it).
 How we find them (a few requests), from each team's games in NBA.com's game log and its games in the
 passing data. The newest night: a team's newest game is in the season passing totals if its games
 there are more than its games through the night before. Older games: for a team whose games before the
-newest night are more than its passing games through the night before, we look back over its last
-LOOKBACK_GAMES games, a date at a time, for the dates the passing data doesn't have the team. A game is
+newest night are more than its passing games through the night before, we look back over its games
+in the past LOOKBACK_DAYS days, a date at a time, for the dates the passing data doesn't have the team
+(older games count anyway, so we don't look further). A game is
 left out if either team's passing is missing for it.
 
 Output:
@@ -53,8 +54,9 @@ if REPO_ROOT not in sys.path:
 from scripts.ingest.nba_playtypes import ensure_dir, with_retries  # noqa: E402
 
 TRACKING_FIRST_SEASON = "2013-14"   # NBA.com's camera tracking starts here
-LOOKBACK_GAMES = 10                 # how far back we look for a team's missing games
 MAX_HOLD_DAYS = 7                   # a game left out longer than this counts without its tracking data
+LOOKBACK_DAYS = MAX_HOLD_DAYS + 1   # how far back we look for a team's missing games: one day past the
+                                    # hold, so the [WARN] names a game the first day it counts anyway
 STALE_HOURS = 24                    # a list checked longer ago than this is ignored (an old season's file)
 RECHECK_WAIT = 180                  # seconds before checking again (see main)
 NOT_YET = 3                         # exit code with --need-newest-night: the newest night isn't all posted
@@ -108,15 +110,15 @@ def fetch_team_passing(season: str, season_type: str, day: str | None = None,
 def find_missing(season: str, season_type: str) -> dict:
     """The games whose tracking data NBA.com hasn't posted: held (left out), counted_anyway (older than
     MAX_HOLD_DAYS), plus each team's games short in the season passing totals (short), the older
-    shortfall we didn't find in its last LOOKBACK_GAMES games (unexplained), the dates looked at, the
+    shortfall we didn't find in the past LOOKBACK_DAYS days (unexplained), the dates looked at, the
     newest night's date and teams, and the teams whose newest-night passing is posted but not yet in
     the season totals (behind).
 
     The newest night, team by team: the season passing totals have a team's newest game if its games
     there are more than its games through the night before. Older games: a team's games before the
     newest night against its passing games through the night before; for a team short of games we
-    look back over its last LOOKBACK_GAMES games before the newest night, a date at a time, for the
-    dates the passing data doesn't have the team."""
+    look back over its games in the past LOOKBACK_DAYS days, a date at a time, for the dates the
+    passing data doesn't have the team."""
     r = {"held": [], "counted_anyway": [], "unexplained": {}, "short": {}, "dates_checked": [],
          "newest_night": None, "newest_teams": set(), "newest_games": {}, "behind": []}
     if season < TRACKING_FIRST_SEASON:
@@ -165,10 +167,11 @@ def find_missing(season: str, season_type: str) -> dict:
 
     # Older games
     old_gap = gp_before - through_gp
+    earliest = (date.today() - timedelta(days=LOOKBACK_DAYS)).isoformat()
     for team, n in old_gap[old_gap > 0].items():
         found = 0
-        recent = before[before["TEAM_ID"] == team].sort_values("GAME_DATE", ascending=False)
-        for g in recent.head(LOOKBACK_GAMES).itertuples(index=False):
+        recent = before[(before["TEAM_ID"] == team) & (before["GAME_DATE"] >= earliest)]
+        for g in recent.sort_values("GAME_DATE", ascending=False).itertuples(index=False):
             if team not in posted_on(g.GAME_DATE):
                 missing.setdefault(g.GAME_ID, set()).add(int(team))
                 found += 1
@@ -226,7 +229,7 @@ def main() -> int:
         print(f"[WARN] Game {g['game_id']} ({g['game_date']}, {' v '.join(g['teams'])}): still no tracking data "
               f"after {MAX_HOLD_DAYS} days; counted without it")
     for t, n in unexplained.items():
-        print(f"[INFO] {t}: passing data short {n} games we didn't find in its last {LOOKBACK_GAMES}; counted as they are")
+        print(f"[INFO] {t}: passing data short {n} games we didn't find in the past {LOOKBACK_DAYS} days; counted as they are")
 
     out = {"checked_at_utc": datetime.now(timezone.utc).isoformat(), "season": season,
            "season_type": season_type, "games": held, "teams_short_not_found": unexplained}

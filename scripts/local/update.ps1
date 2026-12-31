@@ -49,7 +49,10 @@ $RunStarted = $false
 
 function Write-Log($msg) {
   $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-  "$ts  $msg" | Tee-Object -FilePath $LogFile -Append
+  $line = "$ts  $msg"
+  # UTF-8, like logs\run_output.txt (Tee-Object in Windows PowerShell 5.1 writes UTF-16)
+  Add-Content -Path $LogFile -Value $line -Encoding UTF8
+  $line
 }
 
 # Runs one Python script: shows its output, adds it to logs\run_output.txt and, if the script fails,
