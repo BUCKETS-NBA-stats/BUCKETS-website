@@ -24,6 +24,8 @@ $LockDir = Join-Path $RepoRoot "scripts\local\.lock"
 $LockFile = Join-Path $LockDir "update.lock"
 $LogDir  = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "update.log"
+# Everything the Python scripts print, this run only (update.log gets the last lines of a script that fails)
+$RunOutput = Join-Path $LogDir "run_output.txt"
 $DoneFile = Join-Path $LogDir "last_refresh_date.txt"
 # The tries run from $FirstTryHour to $LastTryHour. The last one, and a run at any other hour (one
 # started by hand, or the task before it has these triggers), refreshes even if some of the newest
@@ -48,6 +50,33 @@ $RunStarted = $false
 function Write-Log($msg) {
   $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
   "$ts  $msg" | Tee-Object -FilePath $LogFile -Append
+}
+
+# Runs one Python script: shows its output, adds it to logs\run_output.txt and, if the script fails,
+# copies its last lines into this log. Sets $LASTEXITCODE to the script's exit code.
+function Invoke-Py {
+  $pyArgs = @($args)
+  $lines = New-Object System.Collections.Generic.List[string]
+  # Lines the scripts print to stderr come through as errors; with "Stop" the first one would end the run
+  $saved = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $VenvPython @pyArgs 2>&1 | ForEach-Object { $line = "$_"; $lines.Add($line); Write-Host $line }
+    $code = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $saved
+  }
+  $head = "----- $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $($pyArgs -join ' ')  (exit code $code)"
+  try {
+    Add-Content -Path $RunOutput -Value (@($head) + $lines) -Encoding UTF8
+  } catch {
+    Write-Log "WARN: could not write logs\run_output.txt: $($_.Exception.Message)"
+  }
+  if ($code -ne 0) {
+    Write-Log "Last lines from $($pyArgs[0]) (all of them in logs\run_output.txt):"
+    $lines | Select-Object -Last 25 | ForEach-Object { Write-Log "  $_" }
+  }
+  $global:LASTEXITCODE = $code
 }
 
 function Send-Ntfy($body) {
@@ -113,6 +142,12 @@ try {
   $LastTry = $Force -or ($Hour -ge $LastTryHour) -or ($Hour -lt $FirstTryHour)
 
   Write-Log "=== Starting update ==="
+  # The scripts' output comes through a pipe: UTF-8 so a name like Jokic with its accents can't stop
+  # a script, unbuffered so their lines arrive in order
+  $env:PYTHONIOENCODING = "utf-8"
+  $env:PYTHONUNBUFFERED = "1"
+  try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+  Set-Content -Path $RunOutput -Value "Python output, run started $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -Encoding UTF8
   Write-Log "RepoRoot: $RepoRoot"
   Write-Log "Season: $Season | SeasonType: $SeasonType"
 
@@ -154,7 +189,7 @@ try {
   $NotYet = $false
   foreach ($Type in $BuildTypes) {
     Write-Log "Checking which $Type games have tracking data posted..."
-    & $VenvPython scripts/ingest/nba_tracking_posted.py --season $Season --season-type $Type --need-newest-night
+    Invoke-Py scripts/ingest/nba_tracking_posted.py --season $Season --season-type $Type --need-newest-night
     $code = $LASTEXITCODE
     if ($code -eq 3) {
       if (-not $LastTry) { $NotYet = $true }
@@ -174,22 +209,22 @@ try {
   function Invoke-SeasonType($Type) {
     Write-Log "--- $Season $Type ---"
     Write-Log "Running ingest..."
-    & $VenvPython scripts/ingest/run_ingest.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/run_ingest.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Ingest failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Running play-type ingest..."
-    & $VenvPython scripts/ingest/nba_playtypes.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_playtypes.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-type ingest failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Running tracking shots ingest..."
-    & $VenvPython scripts/ingest/nba_tracking_shots.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_tracking_shots.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Tracking shots ingest failed (exit code $LASTEXITCODE)." }
 
     # Positions barely change within a season, so if the download fails, staging uses the last good
     # one (the script saves its file only after every check passes). Fatal only if there is none
     # for this season or it is more than a week old.
     Write-Log "Running Basketball-Reference positions ingest..."
-    & $VenvPython scripts/ingest/bbref_positions.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/bbref_positions.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) {
       $code = $LASTEXITCODE
       $slug = if ($Type -eq "Playoffs") { "playoffs" } else { "regular" }
@@ -209,37 +244,37 @@ try {
     # game's home team, for the play-type fill, shot zones and passers' shares within one dribble.
     # Not fatal: staging then uses the play-by-play saved on earlier days.
     Write-Log "Running play-by-play shots ingest..."
-    & $VenvPython scripts/ingest/nba_pbp_shots.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_pbp_shots.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { Write-Log "WARN: play-by-play shots ingest failed (exit code $LASTEXITCODE); using saved play-by-play." }
 
     # Possessions and turnovers for every player, counted from the saved play-by-play (no downloads
     # but the player game log). Fatal: staging needs them.
     Write-Log "Running play-by-play possessions..."
-    & $VenvPython scripts/ingest/nba_pbp_possessions.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_pbp_possessions.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-by-play possessions failed (exit code $LASTEXITCODE)." }
 
     # The league's half-court points per play, offensive rebound rate and putback points per play,
     # counted from the saved play-by-play: the turnover charge and the worth of a transition pass.
     # Fatal: the calculation needs them.
     Write-Log "Running play-by-play league averages..."
-    & $VenvPython scripts/ingest/nba_pbp_league_averages.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_pbp_league_averages.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Play-by-play league averages failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Running shot quality (xFG) ingest..."
-    & $VenvPython scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type
+    Invoke-Py scripts/ingest/nba_shot_quality.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Shot quality ingest failed (exit code $LASTEXITCODE)." }
 
     # Touches, dribbles and passes: inputs to the passing split (on-ball, connective, transition) in seasons
     # without Synergy counts. The playoffs use each player's regular-season split.
     if ($Type -eq "Regular Season") {
       Write-Log "Running touches ingest..."
-      & $VenvPython scripts/ingest/nba_touches.py --season $Season --season-type $Type
+      Invoke-Py scripts/ingest/nba_touches.py --season $Season --season-type $Type
       if ($LASTEXITCODE -ne 0) { throw "Touches ingest failed (exit code $LASTEXITCODE)." }
 
       # Team net ratings for the title baseline (scripts/calculate/title_baseline.py). They barely move in
       # a day, so if the download fails the title baseline uses the last one; fatal only if there is none.
       Write-Log "Running team net rating ingest..."
-      & $VenvPython scripts/ingest/nba_team_net_rating.py --season $Season --season-type $Type
+      Invoke-Py scripts/ingest/nba_team_net_rating.py --season $Season --season-type $Type
       if ($LASTEXITCODE -ne 0) {
         $code = $LASTEXITCODE
         $saved = Join-Path $RepoRoot "assets\data\raw\$Season\regular\nba_team_net_rating.parquet"
@@ -251,33 +286,33 @@ try {
     # The playoffs' opponent adjustment and play-in minutes (docs/playoffs_plan.md)
     if ($Type -eq "Playoffs") {
       Write-Log "Running playoff opponents ingest..."
-      & $VenvPython scripts/ingest/nba_opponents.py --season $Season --season-type $Type
+      Invoke-Py scripts/ingest/nba_opponents.py --season $Season --season-type $Type
       if ($LASTEXITCODE -ne 0) { throw "Playoff opponents ingest failed (exit code $LASTEXITCODE)." }
     }
 
     Write-Log "Building staging..."
-    & $VenvPython scripts/stage/build_stage_season.py --season $Season --season-type $Type
+    Invoke-Py scripts/stage/build_stage_season.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Stage build failed (exit code $LASTEXITCODE)." }
 
     Write-Log "Validating staging..."
-    & $VenvPython scripts/qa/validate_stage_season.py --season $Season --season-type $Type
+    Invoke-Py scripts/qa/validate_stage_season.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "Stage validation failed (exit code $LASTEXITCODE)." }
 
     # The playoffs use the regular season's share of assisted points within one dribble
     if ($Type -ne "Playoffs") {
       Write-Log "Computing PCT_AST_PTS_IN_PA..."
-      & $VenvPython scripts/calculate/compute_pct_ast_pts.py --season $Season --season-type $Type
+      Invoke-Py scripts/calculate/compute_pct_ast_pts.py --season $Season --season-type $Type
       if ($LASTEXITCODE -ne 0) { throw "PCT_AST_PTS_IN_PA computation failed (exit code $LASTEXITCODE)." }
     }
 
     Write-Log "Building season calculations..."
-    & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $Type
+    Invoke-Py scripts/calculate/build_season.py --season $Season --season-type $Type
     if ($LASTEXITCODE -ne 0) { throw "build_season failed (exit code $LASTEXITCODE)." }
 
     # The regular season against the title baseline, with the Ceiling factor (assets/data/season-title)
     if ($Type -eq "Regular Season") {
       Write-Log "Building season calculations (title baseline)..."
-      & $VenvPython scripts/calculate/build_season.py --season $Season --season-type $Type --baseline title
+      Invoke-Py scripts/calculate/build_season.py --season $Season --season-type $Type --baseline title
       if ($LASTEXITCODE -ne 0) { throw "build_season (title baseline) failed (exit code $LASTEXITCODE)." }
     }
   }
@@ -288,25 +323,25 @@ try {
   # Master is built BEFORE the test gate so the suite validates the master that will be committed
   # (otherwise the first run after adding a season fails 6b/6c against yesterday's master).
   Write-Log "Building master combined CSV..."
-  & $VenvPython scripts/build_master.py
+  Invoke-Py scripts/build_master.py
   if ($LASTEXITCODE -ne 0) { throw "build_master failed (exit code $LASTEXITCODE)." }
-  & $VenvPython scripts/build_master.py --season-dir assets/data/shot-chart --output assets/data/shot-chart-combined.csv --no-name-report
+  Invoke-Py scripts/build_master.py --season-dir assets/data/shot-chart --output assets/data/shot-chart-combined.csv --no-name-report
   if ($LASTEXITCODE -ne 0) { throw "build_master (shot chart) failed (exit code $LASTEXITCODE)." }
-  & $VenvPython scripts/build_master.py --season-dir assets/data/season-title --output assets/data/league-table-combined-title.csv --no-name-report
+  Invoke-Py scripts/build_master.py --season-dir assets/data/season-title --output assets/data/league-table-combined-title.csv --no-name-report
   if ($LASTEXITCODE -ne 0) { throw "build_master (title baseline) failed (exit code $LASTEXITCODE)." }
   # Files the website loads: rounded copies, split by season, the index and colour scales (the
   # full-precision files stay for tests and analysis)
-  & $VenvPython scripts/site/build_site_data.py
+  Invoke-Py scripts/site/build_site_data.py
   if ($LASTEXITCODE -ne 0) { throw "build_site_data failed (exit code $LASTEXITCODE)." }
-  & $VenvPython scripts/site/build_peaks.py
+  Invoke-Py scripts/site/build_peaks.py
   if ($LASTEXITCODE -ne 0) { throw "build_peaks failed (exit code $LASTEXITCODE)." }
-  & $VenvPython scripts/site/build_peaks.py --input assets/data/league-table-combined-title.csv --output assets/data/all-time-peaks-title.csv
+  Invoke-Py scripts/site/build_peaks.py --input assets/data/league-table-combined-title.csv --output assets/data/all-time-peaks-title.csv
   if ($LASTEXITCODE -ne 0) { throw "build_peaks (title baseline) failed (exit code $LASTEXITCODE)." }
 
   # The suite writes logs\test_report.txt (every check) and logs\test_failures.txt (failures only, ASCII).
   # On failure, copy the failures into this log; the first line names the first failing check.
   Write-Log "Running end-to-end test suite..."
-  & $VenvPython tests/test_end_to_end.py
+  Invoke-Py tests/test_end_to_end.py
   if ($LASTEXITCODE -ne 0) {
     $code = $LASTEXITCODE
     $FailFile = Join-Path $LogDir "test_failures.txt"

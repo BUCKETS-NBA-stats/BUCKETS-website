@@ -19,6 +19,11 @@ is still empty EMPTY_FINAL_DAYS after it was played is cached as empty and not r
 A game played less than EMPTY_FINAL_DAYS ago whose shot log is empty or answers with a server
 error (5xx) isn't posted yet: it is skipped and requested again on the next run.
 
+Now and then a shot-log request hangs while the ones around it answer in about a second. Each
+request waits at most SHOT_LOG_TIMEOUT seconds; a game that doesn't answer goes to the back of the
+queue, and we go round the queue until every game is in. If no game answers for STALL_LIMIT seconds
+the run fails as before (a round of several games with no answer waits RETRY_WAITS before the next).
+
 Output:
     assets/data/raw/{season}/{season_type_slug}/nba_shot_quality.parquet
         One row per shot. Columns: game_id, game_date, event_num, shooter_id, team_id, xfg, made,
@@ -59,6 +64,8 @@ SHOT_LOG_URL = "https://stats.nba.com/stats/shotqualityshotlog?LeagueID=00&GameI
 PBP_URL = "https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_{game_id}.json"
 CDN_HEADERS = {**{k: v for k, v in STATS_HEADERS.items() if k != "Host"}, "Origin": "https://www.nba.com"}
 SLEEP = 0.7                 # seconds between stats.nba.com requests
+SHOT_LOG_TIMEOUT = 10       # seconds; a shot log that answers takes 0.5-2
+STALL_LIMIT = 600           # seconds with no shot log answering before the run fails
 EMPTY_FINAL_DAYS = 3        # after this many days an empty shot log is cached as empty
 MIN_GAME_COVERAGE = 0.85    # share of played games (older than EMPTY_FINAL_DAYS) that must have xFG
 MIN_SHOOTER_MATCH = 0.95    # share of shots whose play-by-play row names the same shooter
@@ -81,6 +88,11 @@ def ensure_dir(path: str) -> None:
     os.makedirs(path, exist_ok=True)
 
 
+# Seconds between tries (and between rounds of the shot-log queue in which nothing answered), in case
+# stats.nba.com stops answering for a few minutes
+RETRY_WAITS = (60, 120, 180)
+
+
 def with_retries(fn: Callable[[], T], label: str, attempts: int = 4) -> T:
     last_err: Exception | None = None
     for i in range(1, attempts + 1):
@@ -90,7 +102,7 @@ def with_retries(fn: Callable[[], T], label: str, attempts: int = 4) -> T:
             last_err = e
             if i == attempts:
                 break
-            wait = 10 * i
+            wait = RETRY_WAITS[min(i, len(RETRY_WAITS)) - 1]
             print(f"[WARN] {label} failed (attempt {i}/{attempts}): {e}")
             print(f"[WARN] Waiting {wait}s then retrying...")
             time.sleep(wait)
@@ -120,10 +132,15 @@ def fetch_game_list(season: str, season_type: str) -> pd.DataFrame:
     return games.rename(columns={"GAME_ID": "game_id", "GAME_DATE": "game_date"}).reset_index(drop=True)
 
 
-def fetch_game(game_id: str, attempts: int = 4) -> pd.DataFrame:
+def fetch_shot_log(game_id: str) -> dict:
+    """One try at a game's shot log (the caller retries)."""
+    r = requests.get(SHOT_LOG_URL.format(game_id=game_id), headers=STATS_HEADERS, timeout=SHOT_LOG_TIMEOUT)
+    r.raise_for_status()
+    return r.json()
+
+
+def join_game(game_id: str, sl: dict) -> pd.DataFrame:
     """Shot log joined to live play-by-play. Empty frame if NBA.com has no xFG for the game (yet)."""
-    sl = get_json(SHOT_LOG_URL.format(game_id=game_id), STATS_HEADERS, f"shot log {game_id}", attempts)
-    time.sleep(SLEEP)
     shots = sl.get("shots") or []
     if not shots:
         return pd.DataFrame(columns=COLUMNS)
@@ -189,29 +206,61 @@ def main() -> int:
     write_data_through(games, season, season_type)
     today = date.today()
     fetched = pending = 0
-    for g in games.itertuples():
-        path = os.path.join(game_dir, f"{g.game_id}.csv")
-        if os.path.exists(path):
-            continue
-        age = (today - date.fromisoformat(str(g.game_date)[:10])).days
-        recent = age < EMPTY_FINAL_DAYS
-        try:
-            df = fetch_game(g.game_id, attempts=2 if recent else 4)
-        except requests.HTTPError as e:
-            if not (recent and is_server_error(e)):
-                raise
-            pending += 1   # NBA.com answers with a server error until it posts a new game's xFG
-            print(f"[INFO] shot log {g.game_id} ({str(g.game_date)[:10]}) not posted yet; trying again on the next run")
-            continue
-        if df.empty and recent:
-            pending += 1   # xFG may not be posted yet; try again on the next run
-            continue
-        tmp = path + ".tmp"
-        df.to_csv(tmp, index=False)
-        os.replace(tmp, path)
-        fetched += 1
-        if fetched % 25 == 0:
-            print(f"[INFO] {fetched} new games fetched...", flush=True)
+    # Games to fetch, round after round: a game that doesn't answer goes to the back
+    queue = [g for g in games.itertuples() if not os.path.exists(os.path.join(game_dir, f"{g.game_id}.csv"))]
+    last_answer = time.monotonic()
+    quiet_rounds = 0
+    while queue:
+        again = []
+        answered = 0
+        for g in queue:
+            if time.monotonic() - last_answer > STALL_LIMIT:
+                ids = ", ".join(x.game_id for x in (again + queue[queue.index(g):]))
+                raise RuntimeError(f"No shot log answered for {STALL_LIMIT // 60} minutes; still to fetch: {ids}")
+            day = str(g.game_date)[:10]
+            recent = (today - date.fromisoformat(day)).days < EMPTY_FINAL_DAYS
+            try:
+                sl = fetch_shot_log(g.game_id)
+            except requests.HTTPError as e:
+                if not is_server_error(e):
+                    raise
+                time.sleep(SLEEP)
+                if recent:
+                    last_answer = time.monotonic()
+                    answered += 1
+                    pending += 1   # NBA.com answers with a server error until it posts a new game's xFG
+                    print(f"[INFO] shot log {g.game_id} ({day}) not posted yet; trying again on the next run")
+                else:
+                    again.append(g)   # an older game: a passing fault, like a request that hangs
+                    print(f"[WARN] shot log {g.game_id}: server error; trying it again later", flush=True)
+                continue
+            except requests.RequestException as e:
+                again.append(g)
+                print(f"[WARN] shot log {g.game_id} didn't answer ({type(e).__name__}); trying it again later", flush=True)
+                continue
+            last_answer = time.monotonic()
+            answered += 1
+            time.sleep(SLEEP)
+            df = join_game(g.game_id, sl)
+            if df.empty and recent:
+                pending += 1   # xFG may not be posted yet; try again on the next run
+                continue
+            path = os.path.join(game_dir, f"{g.game_id}.csv")
+            tmp = path + ".tmp"
+            df.to_csv(tmp, index=False)
+            os.replace(tmp, path)
+            fetched += 1
+            if fetched % 25 == 0:
+                print(f"[INFO] {fetched} new games fetched...", flush=True)
+        # A round of several games with no answer looks like NBA.com gone quiet: wait longer. One or
+        # two stuck games just go round again
+        silent = not answered and len(queue) >= 3
+        queue = again
+        if queue:
+            quiet_rounds = quiet_rounds + 1 if silent else 0
+            wait = RETRY_WAITS[min(quiet_rounds, len(RETRY_WAITS)) - 1] if quiet_rounds else 5
+            print(f"[INFO] {len(queue)} shot logs to try again; waiting {wait}s", flush=True)
+            time.sleep(wait)
 
     frames = [pd.read_csv(os.path.join(game_dir, f"{gid}.csv"))
               for gid in games["game_id"] if os.path.exists(os.path.join(game_dir, f"{gid}.csv"))]
