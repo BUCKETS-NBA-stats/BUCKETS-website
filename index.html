@@ -8,52 +8,59 @@
 		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
 		<link rel="stylesheet" href="assets/css/stat-tables.css?v=2f36f60c" />
 		<style>
-			/* Homepage: the leaders table, rows on one line */
+			/* Homepage: three parts, each about one phone screen: why these stats (with this season's leaders),
+			   what they measure (with a few players' cards), and the featured articles */
 			.home-leaders #playerTable { table-layout: auto; width: 100% !important; margin-left: 0 !important; }
 			.home-leaders #playerTable td, .home-leaders #playerTable th { white-space: nowrap; }
 			.home-leaders #playerTable th.num, .home-leaders #playerTable td.num { text-align: right; }
 			.home-leaders #playerTable th.bold-name { text-align: left; }
 			.home-leaders #playerTable thead th { white-space: normal; vertical-align: bottom; }
-			.home-note { font-size: 0.9em; margin: 0.75em 0 0; }
 
-			/* One centred column on a 12-column grid. Wide screens: what the site measures and the featured
-			   article on the left (5 columns), this season's leaders on the right (7), all on the first screen.
-			   Narrower: one column, in the order intro, leaders, article. */
 			#main > .inner { max-width: 110em; margin: 0 auto; }
-			.home-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2.5em; padding-top: 1em; }
-			.home-intro h1 { font-size: 2.75em; line-height: 1.15; margin: 0 0 0.4em; }
-			@media (max-width: 736px) { .home-intro h1 { font-size: 1.8em; } .home-grid h2 { font-size: 1.2em; } }
-			.home-intro p { font-size: 1.1em; margin-bottom: 1.25em; }
-			.home-intro .actions, .home-feature .actions { margin: 0 0 0 -1em; }
-			.home-grid h2 { font-size: 1.35em; margin: 0; }
-			/* Section headings link to the full page: the League summary, Insights */
-			.home-grid h2 a { border-bottom: 0; color: inherit; }
-			.home-grid h2 a::after { color: #e5484d; content: "\00a0\203A"; }
-			.home-grid h2 a:hover { color: #e5484d !important; }
-			.home-head { align-items: center; border-bottom: 2px solid #e5484d; display: flex; gap: 1em;
-				justify-content: space-between; margin-bottom: 1em; padding-bottom: 0.5em; }
-			.home-head select { width: auto; height: 2.25em; }
-			.home-feature h3 { margin: 0 0 0.1em; }
-			.home-feature h3 a { color: var(--link); }
-			.home-feature h3 a:hover { text-decoration: underline; }
-			.home-feature .article-date { color: #4a5560; font-size: 0.85em; margin: 0 0 0.5em; }
-			@media (min-width: 1000px) {
-				.home-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas:
-					"intro intro intro intro intro . main main main main main main"
-					"feature feature feature feature feature . main main main main main main";
-					column-gap: 2em; row-gap: 3em; align-items: start; padding-top: 2em; }
-				.home-intro { grid-area: intro; }
-				.home-main { grid-area: main; }
-				.home-feature { grid-area: feature; border-top: 1px solid rgba(210, 215, 217, 0.75); padding-top: 2em; }
+			#main > .inner > .home-part { border-top: 0; padding: 1em 0 2.25em; }
+			#main > .inner > .home-part + .home-part { border-top: 1px solid var(--line); padding-top: 2.25em; }
+			.home-part h1 { font-size: 2.75em; line-height: 1.15; margin: 0 0 0.4em; }
+			.home-part h2 { font-size: 1.9em; margin: 0 0 0.5em; }
+			.home-part h3 { font-size: 1.2em; margin: 0; }
+			.home-for p:not(.data-through) { font-size: 1.1em; }
+			.home-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2em; }
+			/* The cards of a few great seasons, one at a time: arrows, a dot for each, or a swipe */
+			.home-cards { max-width: 400px; overflow-x: clip; }
+			.card-nav { align-items: center; display: flex; gap: 0.5em; justify-content: center; margin-top: 0.5em; }
+			.card-nav[hidden] { display: none; }
+			.card-nav button { box-shadow: none; }
+			.card-nav > button { font-size: 1.7em; height: 1.5em; line-height: 1.3em; padding: 0; width: 1.6em; }
+			.card-dots { display: flex; }
+			.card-dots button { height: 2em; padding: 0; position: relative; width: 1.6em; }
+			.card-dots button::after { background: #c8ccce; border-radius: 50%; content: ""; height: 0.55em; left: 50%;
+				position: absolute; top: 50%; transform: translate(-50%, -50%); width: 0.55em; }
+			.card-dots button[aria-current]::after { background: var(--accent); }
+			.home-head { border-bottom: 2px solid #e5484d; margin-bottom: 0.5em; padding-bottom: 0.5em; }
+			.home-head a { color: inherit; }
+			.home-head a::after { color: #e5484d; content: "\00a0\203A"; }
+			.home-head a:hover { color: #e5484d !important; }
+			.home-what ul { margin: 0 0 1.25em; padding-left: 1.2em; }
+			.home-what li { padding: 0.15em 0 0.15em 0.2em; }
+			.home-what .button { margin-top: 0.25em; }
+			.home-insights h2 a { color: var(--link); text-decoration: underline; text-decoration-thickness: 2px; }
+			.home-articles { display: grid; gap: 1.5em; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+			.home-articles li { padding: 0; }
+			.home-articles h3 a { color: var(--link); }
+			.home-articles h3 a:hover { text-decoration: underline; }
+			.home-articles p { margin: 0.35em 0 0; }
+			.home-articles .article-date { color: #4a5560; font-size: 0.85em; margin: 0.1em 0 0; }
+			@media (max-width: 736px) {
+				.home-cards .ov-title { display: none; }   /* so long names stay on one line */
+				.home-cols { gap: 1.5em; }
+				#main > .inner > .home-part { padding: 0.75em 0 1.5em; }
+				#main > .inner > .home-part + .home-part { padding-top: 1.5em; }
+				.home-part h1 { font-size: 1.8em; }
+				.home-part h2 { font-size: 1.5em; }
 			}
-			/* Wide enough for three: what we measure (4 columns), this season's leaders (5), the featured
-			   article (3), side by side */
-			@media (min-width: 1280px) {
-				.home-grid { grid-template-areas: "intro intro intro intro main main main main main feature feature feature";
-					column-gap: 3em; }
-				.home-feature { border-top: 0; padding-top: 0; }
-				.home-feature h2 { border-bottom: 2px solid #e5484d; margin-bottom: 0.9em; padding-bottom: 0.5em; }
-				.home-intro h1 { font-size: 2.5em; }
+			@media (min-width: 1000px) {
+				.home-cols { column-gap: 4em; }
+				.home-cols.two { align-items: start; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+				.home-articles { column-gap: 3em; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 			}
 		</style>
 		<!-- site-head -->
@@ -120,40 +127,70 @@
 					<div id="main">
 						<div class="inner">
 
-							<div class="home-grid">
-								<!-- What the site measures -->
-								<div class="home-intro">
-									<h1>Measuring creation in the NBA</h1>
-									<p>Valuing a player's scoring and playmaking, accounting for their context and role.</p>
-									<ul class="actions">
-										<li><a href="methodology.html" class="button">How our stats work</a></li>
-									</ul>
+							<!-- 1. Why these stats, and this season's leaders -->
+							<section class="home-part home-for">
+								<div class="home-cols two">
+									<div>
+										<h1>A new way to measure who creates offense in the NBA</h1>
+										<p>The best offensive players blend scoring and passing. Our stats measure those things together, on the same scale.</p>
+										<p>It's easier to put up good numbers in some contexts than others. Our stats credit players for creating offense better than another player in their place would have.</p>
+									</div>
+									<div>
+										<h3 class="home-head"><a href="league.html">This season's leaders</a></h3>
+										<div class="home-leaders">
+											<table id="playerTable" class="display compact"></table>
+										</div>
+										<p class="data-through" style="display:none"></p>
+									</div>
 								</div>
+							</section>
 
-								<!-- This season's leaders -->
-								<section class="home-main">
-									<div class="home-head">
-										<h2><a href="league.html">This season's leaders</a></h2>
-										<select id="homeContext" aria-label="Data"></select>
+							<!-- 2. What they measure, and a few great seasons' cards -->
+							<section class="home-part home-what">
+								<div class="home-cols two">
+									<div>
+										<h2>Our stats measure&hellip;</h2>
+										<ul>
+											<li>How much value a player adds as an offensive creator</li>
+											<li>His volume and efficiency</li>
+											<li>How that splits into on-ball and off-ball contexts</li>
+											<li>The shooting, passing, and turnovers behind it</li>
+										</ul>
+										<p>For <a href="player.html">players</a>, <a href="team.html">teams</a>, and the <a href="league.html">league</a>, <a href="leaders.html">back to <span style="white-space: nowrap">2005-06</span></a>.</p>
+										<p><a href="methodology.html" class="button">How our stats work</a></p>
 									</div>
-									<div class="home-leaders">
-										<table id="playerTable" class="display compact"></table>
+									<div class="home-cards" role="group" aria-label="Great seasons">
+										<div id="homeCard" class="overview-card"></div>
+										<div class="card-nav" hidden>
+											<button type="button" data-step="-1" aria-label="Previous player">&lsaquo;</button>
+											<div class="card-dots"></div>
+											<button type="button" data-step="1" aria-label="Next player">&rsaquo;</button>
+										</div>
 									</div>
-									<p class="home-note" id="homeNote"></p>
-									<p class="data-through" style="display:none"></p>
-								</section>
+								</div>
+							</section>
 
-								<!-- Featured article -->
-								<section class="home-feature">
-									<h2>Featured article</h2>
-									<h3><a href="raising%20the%20ceiling.html">Raising the Ceiling</a></h3>
-									<p class="article-date">By <span class="article-author">Andreas Shepard</span> &middot; <time datetime="2026-12-31">December 31, 2026</time></p>
-									<p>Measuring how much a player&rsquo;s value holds up with better teammates.</p>
-									<ul class="actions">
-										<li><a href="insights.html" class="button">All articles</a></li>
-									</ul>
-								</section>
-							</div>
+							<!-- 3. The featured articles, newest first -->
+							<section class="home-part home-insights">
+								<h2>Get <a href="insights.html">insights</a> into the game</h2>
+								<ul class="home-articles">
+									<li>
+										<h3><a href="raising%20the%20ceiling.html">Raising the Ceiling</a></h3>
+										<p class="article-date">By <span class="article-author">Andreas Shepard</span> &middot; <time datetime="2026-12-31">December 31, 2026</time></p>
+										<p>Measuring how much a player&rsquo;s value holds up with better teammates.</p>
+									</li>
+									<li>
+										<h3><a href="2027%20all%20star%20consideration.html">For your 2027 All-Star consideration</a></h3>
+										<p class="article-date">By <span class="article-author">Andreas Shepard</span> &middot; <time datetime="2026-12-27">December 27, 2026</time></p>
+										<p>10 players whose offensive creation merits particular note, from breakout seasons to surprising slumps.</p>
+									</li>
+									<li>
+										<h3><a href="wemby%20off%20ball.html">The Off-ball GOAT?</a></h3>
+										<p class="article-date">By <span class="article-author">Andreas Shepard</span> &middot; <time datetime="2026-12-26">December 26, 2026</time></p>
+										<p>What makes Victor Wembanyama so valuable on offense despite an unusually low on-ball role.</p>
+									</li>
+								</ul>
+							</section>
 
 						</div>
 					</div>
@@ -183,52 +220,75 @@
 			<script src="assets/js/stat-tables.js?v=0b289040"></script>
 
 			<script>
-				// This season's top 10 by relative points created per game (regular season, same minimum
-				// as the League summary), overall or in one context. The note under the table defines
-				// the context shown.
+				// This season's top 5 by relative points created per game (regular season, same minimum as the
+				// League summary), and the cards of a few great seasons
 				$(function () {
 					var T = BucketsTables, type = 'regular', minPoss = T.types[type].minPoss;
-					var CONTEXTS = [
-						{ label: 'Overall', key: 'Total rPC/g',
-						  note: 'All of a player\'s scoring and playmaking.' },
-						{ label: 'On-ball', key: 'On-ball rPC/g',
-						  note: 'Scoring and playmaking from isolation, pick-and-roll ball handler and post-up plays.' },
-						{ label: 'Space', key: 'Off-ball: Space rPC/g',
-						  note: 'Scoring from half-court actions that attack the perimeter: spot-ups, off-screen plays, handoffs, and pops.' },
-						{ label: 'Crash', key: 'Off-ball: Crash rPC/g',
-						  note: 'Scoring from half-court actions that attack the basket: cuts, putbacks, and rolls.' },
-						{ label: 'Connect', key: 'Off-ball: Connect rPC/g',
-						  note: 'Half-court playmaking outside of on-ball plays, such as entering the ball into the post, facilitating from the elbow, or swinging the ball around the perimeter.' },
-						{ label: 'Transition', key: 'Transition rPC/g',
-						  note: 'Scoring and playmaking in transition.' },
-						{ label: 'Scoring', key: 'Scoring rPC/g',
-						  note: 'All plays resulting in the player\'s shot attempts, free throws, or scoring turnovers.' },
-						{ label: 'Playmaking', key: 'Playmaking rPC/g',
-						  note: 'Passes leading to a shot or free throws within one dribble, or passing turnovers.' }
-					];
-					var rows = [], table = null;
+					// The second part's cards, in order
+					var CARDS = [['LeBron James', '2012-13'], ['Stephen Curry', '2015-16'], ['Kobe Bryant', '2005-06'],
+					             ['Nikola Jokic', '2025-26'], ['Giannis Antetokounmpo', '2024-25']];
+					var cards = [], at = 0;                                          // each card's row, once loaded
+					var box = document.querySelector('.home-cards'), card = document.getElementById('homeCard');
+					var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-					function show(i) {
-						var c = CONTEXTS[i];
-						$('#homeNote').text(c.note);
-						var top = rows.filter(function (r) { return r[c.key] !== '' && r[c.key] != null; })
-							.sort(function (a, b) { return parseFloat(b[c.key]) - parseFloat(a[c.key]); })
-							.slice(0, 10)
-							.map(function (r, n) { return [n + 1, T.playerLink(r.Player, r.Year, type), parseFloat(r[c.key]).toFixed(2)]; });
-						table.clear().rows.add(top).draw();
+					function showCard(i) {
+						var from = i < at ? -1 : 1;                                  // the side the card slides in from
+						if (i !== at && !still) {
+							card.animate([{ opacity: 0, transform: 'translateX(' + from * 40 + 'px)' }, { opacity: 1, transform: 'none' }],
+							             { duration: 350, easing: 'ease-out' });
+						}
+						at = (i + CARDS.length) % CARDS.length;
+						$('.card-dots button').each(function (j) { $(this).attr('aria-current', j === at ? 'true' : null); });
+						if (cards[at]) T.overview('#homeCard', cards[at], 'per game', type);
 					}
+					CARDS.forEach(function (c, i) {
+						$('<button type="button">').attr('aria-label', c[0] + ' ' + c[1]).appendTo('.card-dots')
+							.on('click', function () { showCard(i); });
+						T.loadPlayer(c[0], function (rows) {
+							cards[i] = rows.find(function (r) { return r.Year.trim() === c[1]; });
+							if (i === at) showCard(at);
+						}, type);
+					});
+					showCard(0);
+					$('.card-nav').prop('hidden', false).children('button').on('click', function () {
+						showCard(at + Number($(this).data('step')));
+					});
+					// While the card is in view it moves on by itself every 6 seconds, until the visitor uses it.
+					// It waits while the mouse is over it, and never starts for visitors who ask for less motion.
+					var timer = null, used = still;
+					function stopCards() { used = true; clearInterval(timer); }
+					box.addEventListener('click', stopCards);
+					box.addEventListener('focusin', stopCards);
+					new IntersectionObserver(function (seen) {
+						clearInterval(timer);
+						if (used || !seen[seen.length - 1].isIntersecting) return;
+						timer = setInterval(function () {
+							if (!box.matches(':hover') && !document.hidden && cards[(at + 1) % CARDS.length]) showCard(at + 1);
+						}, 6000);
+					}, { threshold: 0.6 }).observe(card);
 
-					$('#homeContext').html(CONTEXTS.map(function (c, i) {
-						return '<option value="' + i + '">' + c.label + '</option>';
-					}).join('')).on('change', function () { show(+this.value); });
+					// A sideways swipe moves a card too
+					var x0 = 0, y0 = 0;
+					box.addEventListener('touchstart', function (e) {
+						x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+					}, { passive: true });
+					box.addEventListener('touchend', function (e) {
+						var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+						if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { stopCards(); showCard(at + (dx < 0 ? 1 : -1)); }
+					}, { passive: true });
 
 					T.loadIndex(function (index) {
 						var season = index.seasons[index.seasons.length - 1];
 						T.loadSeason(season, function (all) {
-							rows = all.filter(function (r) {
+							var top = all.filter(function (r) {
 								return parseFloat(r.Possessions) >= minPoss && r.Year.trim() === season;
-							});
-							table = $('#playerTable').DataTable({
+							}).sort(function (a, b) { return parseFloat(b['Total rPC/g']) - parseFloat(a['Total rPC/g']); })
+								.slice(0, 5)
+								.map(function (r, n) {
+									return [n + 1, T.playerLink(r.Player, r.Year, type), parseFloat(r['Total rPC/g']).toFixed(2)];
+								});
+							$('#playerTable').DataTable({
+								data: top,
 								columns: [
 									{ title: 'Rk', className: 'num' },
 									{ title: 'Player', className: 'bold-name' },
@@ -236,7 +296,6 @@
 								],
 								paging: false, searching: false, info: false, ordering: false, autoWidth: false
 							});
-							show(0);
 						}, { type: type });
 					}, type);
 				});
