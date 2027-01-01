@@ -167,7 +167,7 @@
 <header class="main"><h1>Our new stats explained</h1></header>
 <p>We have developed a proprietary set of stats to measure offensive creation. For an overview of what they are and how to use them, <a href="our-stats.html">see here</a>. For a more detailed explanation of the methodology, see below.</p>
 <p>Numbers are from 2025-26 unless noted.</p>
-<h2 id="overview">Overview</h2>
+<h2 id="philosophy">Philosophy</h2>
 <p>Our goal is to measure how well NBA players create offensive advantages and help their teams cash them in.</p>
 <p>We built these stats based on two key principles that we didn't see reflected in any other public stats:</p>
 <ul><li>
@@ -227,7 +227,8 @@ This level of padding is reasonably predictive, but imperfect. If we had access 
 <p>We don't pad scoring: a scorer's makes and misses are his own.</p>
 <p><b>Splitting shot quality between passer and shooter (starting in 2025-26).</b> We fit a model that assesses how much the shooter vs the passer drives the quality of the shot, and distribute the credit accordingly. (Generally it's 90% the shooter, 10% the passer).</p>
 <h3 id="counterfactual-baseline">Counterfactual baseline</h3>
-<p>For each player, we start the baseline at how many points per play (scoring and playmaking) a random player generates in this context. In the playoffs, this accounts for the opposing defense and the playoff offensive environment.</p>
+<p>For each player, we start the baseline at how many points per play (scoring and playmaking) a random player would generate in this context. By default we consider the whole league when drawing random players, but we can also look only at players on title-caliber teams. This is discussed further below.</p>
+<p>In the playoffs, we also account for the opposing defense and the playoff offensive environment.</p>
 <p>Then we adjust that baseline based on the player's volume. The key question is what kind of possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:</p>
 <ul><li>
 <b>On ball:</b> creating against a set defense is hard, but someone has to do it. A player who has more of these plays takes that burden off of his less able teammates. A player who takes fewer leaves his teammates to absorb more of those difficult plays. We explain why in <a href="floor%20raising.html">The Westbrook Theorem</a>.
@@ -304,6 +305,9 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <p><b>Rolls and pops.</b> Synergy tracks rolls and pops together. The screener in these plays chooses whether to roll or pop to attack the defense, so we judge them against a shared baseline. We then split rolls into Crash and pops into Space based on the shot type and distance.</p>
 <h4 id="turnovers-in-the-baseline">Turnovers in the baseline</h4>
 <p>A random player commits turnovers too, so every baseline includes the turnover charge at the league rate for that kind of play: for example, 3.4% on spot-ups, 10% in transition, 13% on Connect passes, and 14% on ball.</p>
+<h4 id="title-caliber-baseline">Title-caliber baseline</h4>
+<p>Our default baseline is drawn from players across the whole league. To evaluate how a player would perform with the best teammates, we can instead construct a baseline of players drawn from title-caliber teams. For details on how we construct that baseline, see <a href="raising%20the%20ceiling.html">Raising the Ceiling</a>.</p>
+<p>This baseline is higher, so results in lower rPC across the board. However, some players retain more value than others. We use "ceiling factor" to measure this. A player who loses the expected amount of value has a score of 100. A player with a score of 110 retains one standard deviation more value than expected. A player with a score of 90 loses one standard deviation more value than expected.</p>
 <h4 id="playoffs">Playoffs</h4>
 <p>In the playoffs, we make a couple of adjustments to the approach, to account for the smaller sample size and different environment.</p>
 <ul><li>
@@ -335,6 +339,8 @@ Finally, we value those plays. For each extra play above expectations, we use th
 <b>Play-by-play:</b> where each shot was taken, how it was described ("tip layup", "running dunk"), who assisted on it, which turnovers were bad passes, and who was on the floor for each possession.
 </li><li>
 <b>Shot quality data:</b> the expected FG% on each shot (from 2025-26).
+</li><li>
+<b>Team net ratings:</b> each team's regular season points scored minus points allowed per 100 possessions, used for the title-caliber baseline.
 </li></ul>
 <p>There are two challenges we have to deal with:</p>
 <ul><li>
@@ -380,8 +386,8 @@ Finally, we value those plays. For each extra play above expectations, we use th
 
 		<!-- Scripts -->
 			<script>
-				// Contents list built from the h2 headings, and a link back to it next to every heading
-				// (except the subheads under "What these stats are useful for"). On a wide screen the list
+				// Contents list built from the h2 headings, each with its h3 headings under it, and a link back
+				// to it next to every heading. On a wide screen the list
 				// sits in a column to the left of the text and stays in view; on a narrower one it sits
 				// under the title, closed until tapped.
 				// Lives outside the BEGIN/END markers so scripts/site/build_methodology.py doesn't overwrite it.
@@ -395,18 +401,21 @@ Finally, we value those plays. For each extra play above expectations, we use th
 					nav.className = "toc";
 					nav.id = "contents";
 					nav.innerHTML = '<details' + (wide.matches ? ' open' : '') + '><summary>Contents</summary></details>';
-					var top = document.createElement("ul"), part = null;
+					var top = document.createElement("ul"), sub = null;
 					nav.firstChild.appendChild(top);
 					heads.forEach(function (h) {
-						if (h.tagName === "H2") {
-							part = h.id;
+						if (h.tagName !== "H4") {
 							var li = document.createElement("li"), a = document.createElement("a");
 							a.href = "#" + h.id;
 							a.textContent = h.textContent;
 							li.appendChild(a);
-							top.appendChild(li);
-						} else if (part === "what-these-stats-are-useful-for") {
-							return;
+							if (h.tagName === "H2") {
+								top.appendChild(li);
+								sub = null;
+							} else {
+								if (!sub) sub = top.lastChild.appendChild(document.createElement("ul"));
+								sub.appendChild(li);
+							}
 						}
 						var back = document.createElement("a");
 						back.href = "#contents";

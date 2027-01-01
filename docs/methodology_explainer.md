@@ -6,7 +6,7 @@ Numbers are from 2025-26 unless noted.
 
 ---
 
-## Overview
+## Philosophy
 
 Our goal is to measure how well NBA players create offensive advantages and help their teams cash them in.
 
@@ -58,7 +58,9 @@ We don't pad scoring: a scorer's makes and misses are his own.
 
 ### Counterfactual baseline
 
-For each player, we start the baseline at how many points per play (scoring and playmaking) a random player generates in this context. In the playoffs, this accounts for the opposing defense and the playoff offensive environment.
+For each player, we start the baseline at how many points per play (scoring and playmaking) a random player would generate in this context. By default we consider the whole league when drawing random players, but we can also look only at players on title-caliber teams. This is discussed further below.
+
+In the playoffs, we also account for the opposing defense and the playoff offensive environment.
 
 Then we adjust that baseline based on the player's volume. The key question is what kind of possessions he displaced by taking on more or less volume than a random player would have. That differs between two kinds of plays:
 
@@ -136,6 +138,12 @@ Play-type averages are net points per play, after the turnover charge. The on-ba
 
 A random player commits turnovers too, so every baseline includes the turnover charge at the league rate for that kind of play: for example, 3.4% on spot-ups, 10% in transition, 13% on Connect passes, and 14% on ball.
 
+#### Title-caliber baseline
+
+Our default baseline is drawn from players across the whole league. To evaluate how a player would perform with the best teammates, we can instead construct a baseline of players drawn from title-caliber teams. For details on how we construct that baseline, see [Raising the Ceiling](raising%20the%20ceiling.html).
+
+This baseline is higher, so results in lower rPC across the board. However, some players retain more value than others. We use "ceiling factor" to measure this. A player who loses the expected amount of value has a score of 100. A player with a score of 110 retains one standard deviation more value than expected. A player with a score of 90 loses one standard deviation more value than expected.
+
 #### Playoffs
 
 In the playoffs, we make a couple of adjustments to the approach, to account for the smaller sample size and different environment.
@@ -173,6 +181,7 @@ We draw on several public sources that all quantify some aspect of a player's cr
 - **Tracking data:** passing, and each player's jumpers split into catch-and-shoot and pull-up (from 2013-14).
 - **Play-by-play:** where each shot was taken, how it was described ("tip layup", "running dunk"), who assisted on it, which turnovers were bad passes, and who was on the floor for each possession.
 - **Shot quality data:** the expected FG% on each shot (from 2025-26).
+- **Team net ratings:** each team's regular season points scored minus points allowed per 100 possessions, used for the title-caliber baseline.
 
 There are two challenges we have to deal with:
 
