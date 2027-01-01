@@ -1039,7 +1039,7 @@
 		{ label: 'Connect', key: 'Off-ball: Connect rPC' },
 		{ label: 'Transition', key: 'Transition rPC' },
 		{ label: 'Scoring', key: 'Scoring rPC', gap: true },
-		{ label: 'Playmaking', key: 'Playmaking rPC' }
+		{ label: 'Passing', key: 'Playmaking rPC' }       // the short word: 'Playmaking' runs into the bar on a phone
 	];
 	var MID = [176, 181, 185];                       // bar colour at the line
 	var ZERO = 1 / 3;                                // where the line sits along the bar

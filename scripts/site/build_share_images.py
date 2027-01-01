@@ -36,7 +36,7 @@ BROWSERS = [
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
 ]
 
-SITE_TITLE = "Measuring creation in the NBA"
+SITE_TITLE = "A new way to measure who creates offense in the NBA"
 
 TEMPLATE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8" />
