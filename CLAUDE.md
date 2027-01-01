@@ -75,7 +75,7 @@ Staging parquet: 350 columns covering all raw source data.
 
 ### Phase 4 — Website improvements ✅ COMPLETE
 - Sortable/filterable stats tables with colour scales: League summary, Team overview, Player Career, Player Snapshot, All seasons (leaders.html), Peaks (all time peaks.html)
-- Methodology page (methodology.html, built from docs/methodology_explainer.md by scripts/site/build_methodology.py)
+- Our stats page (our-stats.html): what the stats are and how to read the charts. The Guide menu and a link on every stats page and article go to it. Methodology page (methodology.html, built from docs/methodology_explainer.md by scripts/site/build_methodology.py): how the stats are calculated
 
 ### Phase 5 — Playoffs ✅ COMPLETE
 - Full method for every playoffs from 2013-14, with a Season type menu on each stats page

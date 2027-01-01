@@ -1,13 +1,14 @@
 // The bar at the top of every page (partials/header.html, copied into each page by
-// scripts/site/build_nav.py): marks the page's section and stats page, opens the list of stats
-// pages under Stats, and finds a player or team by name. window.BucketsTeams has each team's name.
+// scripts/site/build_nav.py): marks the page's section and page, opens the lists of pages under Stats
+// and Guide, and finds a player or team by name. window.BucketsTeams has each team's name.
 //
 // Each page says which section of the main menu it belongs to with <body data-section="...">:
-// stats, insights, methodology or about (the homepage has none).
+// stats, insights, guide or about (the homepage has none).
 (function () {
 	'use strict';
 
-	var PAGE = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
+	// The page's file name; the published site's addresses leave out .html
+	var PAGE = decodeURIComponent(location.pathname.split('/').pop() || 'index.html').replace(/(\.html)?$/, '.html');
 	var INDEX = 'assets/data/site/index.json';
 	var MAX = 8;
 
@@ -59,17 +60,22 @@
 		});
 	}
 
-	// Stats opens the list of stats pages; a click anywhere else or Escape closes it
-	function menu() {
-		var btn = document.querySelector('.bar-drop-btn'), list = document.getElementById('statsMenu');
-		if (!btn || !list) return;
-		function set(open) {
-			btn.setAttribute('aria-expanded', open);
-			list.classList.toggle('is-open', open);
+	// Stats and Guide each open a list of pages, one at a time; a click anywhere else or Escape closes it
+	function menus() {
+		var drops = Array.from(document.querySelectorAll('.bar-drop'));
+		function set(drop, open) {
+			drop.querySelector('.bar-drop-btn').setAttribute('aria-expanded', open);
+			drop.querySelector('.bar-sub').classList.toggle('is-open', open);
 		}
-		btn.addEventListener('click', function () { set(btn.getAttribute('aria-expanded') !== 'true'); });
-		document.addEventListener('click', function (e) { if (!e.target.closest('.bar-drop')) set(false); });
-		document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+		function closeBut(keep) {
+			drops.forEach(function (d) { if (d !== keep) set(d, false); });
+		}
+		drops.forEach(function (d) {
+			var btn = d.querySelector('.bar-drop-btn');
+			btn.addEventListener('click', function () { set(d, btn.getAttribute('aria-expanded') !== 'true'); });
+		});
+		document.addEventListener('click', function (e) { closeBut(e.target.closest('.bar-drop')); });
+		document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBut(null); });
 	}
 
 	// The bar's height, for what sits just under it (table headings, links to a place on a page)
@@ -307,7 +313,7 @@
 		barHeight();
 		window.addEventListener('resize', barHeight);
 		markCurrent();
-		menu();
+		menus();
 		search();
 		charts();
 		footnotes();

@@ -6,7 +6,7 @@
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
 		<link rel="stylesheet" href="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.css">
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=2f36f60c" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=53e211fd" />
 		<style>
 			/* Homepage: three parts, each about one phone screen: why these stats (with this season's leaders),
 			   what they measure (with a few players' cards), and the featured articles */
@@ -87,7 +87,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
-		<link rel="stylesheet" href="assets/css/site.css?v=7f2c73b8" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload">
@@ -113,7 +113,13 @@
 						</div>
 					</div>
 					<a href="insights.html" data-section="insights">Insights</a>
-					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
 					<a href="about.html" data-section="about">About</a>
 				</nav>
 			</div>
@@ -157,7 +163,7 @@
 											<li>The shooting, passing, and turnovers behind it</li>
 										</ul>
 										<p>For <a href="player.html">players</a>, <a href="team.html">teams</a>, and the <a href="league.html">league</a>, <a href="leaders.html">back to <span style="white-space: nowrap">2005-06</span></a>.</p>
-										<p><a href="methodology.html" class="button">How our stats work</a></p>
+										<p><a href="our-stats.html" class="button">How our stats work</a></p>
 									</div>
 									<div class="home-cards" role="group" aria-label="Great seasons">
 										<div id="homeCard" class="overview-card"></div>
@@ -210,7 +216,7 @@
 				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=2877a650"></script>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
 
 		<!-- Scripts -->
@@ -218,7 +224,7 @@
 			<script src="https://cdn.datatables.net/v/dt/dt-2.1.8/date-1.5.4/fh-4.0.1/sb-1.8.1/datatables.min.js"></script>
 			<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=10c25e37"></script>
+			<script src="assets/js/stat-tables.js?v=af70b751"></script>
 
 			<script>
 				// This season's top 5 by relative points created per game (regular season, same minimum as the

@@ -30,13 +30,13 @@ Writes, for each season type (SEASON_TYPES; the playoffs' files end in "-playoff
                                           minimum of possessions across all seasons, from its TRIM to its
                                           1 - TRIM percentile (rounded values, as the page shows them).
                                           Columns where lo == hi have none. Also each FGA and FTA column per game,
-                                          36 minutes and 75 possessions (fga_rates), and each FGA and FG%
-                                          column's gap from average ("{column} vs expected", "{column} vs
+                                          36 minutes and 75 possessions (fga_rates), and each shooting and
+                                          playmaking % column's gap from average ("{column} vs expected", "{column} vs
                                           league": league_shooting.gaps, from the averages below), which
                                           aren't in the CSVs
-    assets/data/site/league-shooting.json  {"seasons": {season: {column: average}}}: for each FGA column the
-                                          league's attempts per play in its context, for each FG% column the
-                                          league's percentage, that season (league_shooting.averages, over
+    assets/data/site/league-shooting.json  {"seasons": {season: {column: average}}}: for each FGA and FTA
+                                          column the league's attempts per play in its context, for each
+                                          percentage (FG%, TS%, FT%, catch-and-shoot, playmaking) the league's, that season (league_shooting.averages, over
                                           every player, at full precision): the shooting columns are coloured
                                           by the gap from them
     assets/data/site/overview-scale.json  {"min_poss": .., "ranges": {column: [lo, hi, centre]}}: the

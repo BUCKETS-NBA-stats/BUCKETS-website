@@ -22,7 +22,7 @@ To change the menu (for example, to add a stats page), edit the partial and reru
     python scripts/site/build_nav.py
 
 A new page: copy the three marker pairs from any page (empty is fine), set <body data-section="..."> to
-stats, insights, methodology or about, and run this script. A new article needs no menu change: add it
+stats, insights, guide or about, and run this script. A new article needs no menu change: add it
 to insights.html (and to the featured article on index.html if it's the newest), run
 build_share_images.py for its preview picture, then run this script. Give the article and its cards a
 byline the way the current ones have it, so the author shows on the page, on the cards and in the head:

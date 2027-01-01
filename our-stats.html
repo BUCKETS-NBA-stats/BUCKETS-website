@@ -1,0 +1,152 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Our stats and how to use them | BUCKETS</title>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
+		<style>
+			#main > .inner { margin: 0 auto; max-width: 62em; }
+			#main > .inner > .guide { padding: 1em 0 1.5em; }
+			.guide h1 { margin: 0 0 0.4em; }
+			.guide h2 { border-top: 1px solid var(--line); margin: 1.75em 0 0.75em; padding-top: 1.25em; }
+			.guide > p, .guide dl { max-width: 42em; }
+			.guide dt { color: var(--ink); font-weight: 700; }
+			.guide > p strong { color: var(--ink); }
+			.guide dd { margin: 0 0 0.9em; }
+		</style>
+		<!-- site-head -->
+		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content="NBA stats on offensive creation: the points each player creates by scoring and playmaking, valued against what a typical player would have done in the same context and role. Every season since 2005-06, regular season and playoffs." />
+		<meta property="og:site_name" content="BUCKETS NBA Stats" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Our stats and how to use them" />
+		<meta property="og:description" content="A new way to measure who creates offense in the NBA" />
+		<meta property="og:image" content="https://creatingbuckets.com/images/share/site.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Our stats and how to use them" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#16191d" />
+		<link rel="icon" href="images/favicon.svg" type="image/svg+xml" />
+		<link rel="manifest" href="site.webmanifest" />
+		<link rel="apple-touch-icon" href="images/app-icon-180.png" />
+		<meta name="apple-mobile-web-app-title" content="BUCKETS" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
+		<!-- /site-head -->
+	</head>
+	<body class="is-preload" data-section="guide">
+
+		<!-- site-header -->
+		<header class="site-bar">
+			<div class="bar-inner">
+				<a class="bar-brand" href="index.html"><strong>BUCKETS</strong><span> NBA Stats</span></a>
+				<div class="bar-search">
+					<input type="search" id="siteSearch" placeholder="Find a player or team" autocomplete="off" spellcheck="false"
+					       aria-label="Find a player or team" aria-controls="siteSearchResults" aria-expanded="false" />
+					<ul class="bar-results" id="siteSearchResults" role="listbox" hidden></ul>
+				</div>
+				<nav class="bar-main" aria-label="Main">
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="stats" aria-expanded="false" aria-controls="statsMenu">Stats</button>
+						<div class="bar-sub" id="statsMenu">
+							<a href="player.html">Players</a>
+							<a href="team.html">Teams</a>
+							<a href="league.html">League</a>
+							<a href="all%20time%20peaks.html">Peaks</a>
+							<a href="leaders.html">All seasons</a>
+						</div>
+					</div>
+					<a href="insights.html" data-section="insights">Insights</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
+					<a href="about.html" data-section="about">About</a>
+				</nav>
+			</div>
+		</header>
+		<!-- /site-header -->
+
+		<div id="wrapper">
+			<div id="main">
+				<div class="inner">
+					<section class="guide">
+						<h1>Our stats and how to use them</h1>
+						<p>We have developed a set of proprietary stats to measure offensive creation. This page explains what they are and how to use them. For more details on how they are calculated, see our <a href="methodology.html">detailed methodology</a>.</p>
+
+						<h2 id="stats">Overall value</h2>
+						<p>Our primary stat is <strong>Relative Points Created (rPC)</strong>. This measures the total points a player created for his team through scoring and playmaking, compared to what a typical player would have done in the same <strong>context</strong> and role.</p>
+						<p><strong>Creation Usage (cUSG%)</strong> is our measure of volume. It's a player's scoring and playmaking plays (including turnovers) per 100 possessions.</p>
+						<p><strong>Context-relative Offensive Rating (cORTG)</strong> is our measure of efficiency. It's a player's relative points created per 100 plays.</p>
+
+						<h2 id="contexts">Context</h2>
+						<p>When we say "context" we mean the type of play that the scoring or playmaking attempt comes on. The contexts we look at are:</p>
+						<dl>
+							<dt>On ball</dt>
+							<dd>Scoring and passing with the ball in hand, including on isolations, pick-and-rolls, and post-ups</dd>
+							<dt>Space</dt>
+							<dd>Attacking the perimeter off-ball, including on spot-ups, off-screens, handoffs, and pops</dd>
+							<dt>Crash</dt>
+							<dd>Attacking the basket off-ball, including cuts, putbacks, and rolls</dd>
+							<dt>Connect</dt>
+							<dd>Half-court playmaking that's not from an on-ball attack, such as facilitating from the elbows, swinging the ball around the perimeter, or making an extra pass</dd>
+							<dt>Transition</dt>
+							<dd>Scoring and passing before the defense is set</dd>
+						</dl>
+
+						<h2 id="drivers">Drivers</h2>
+						<p>rPC, cUSG%, and cORTG measure the outcomes the player achieved. We also have stats that measure the <strong>drivers</strong> of those outcomes:</p>
+						<dl>
+							<dt>Context-relative True Shooting (cTS)</dt>
+							<dd>Measures scoring efficiency. It's a player's true shooting relative to what we would expect another player to have with the same volume and context.</dd>
+							<dt>Context-relative Pass Efficiency (cPassEff)</dt>
+							<dd>Measures passing efficiency. It's the expected true shooting of teammates off a player's passes, compared with the chances another player in the same context would have created.</dd>
+							<dt>Context-relative Turnover Rate (cTOV%)</dt>
+							<dd>Measures ball security. It's the percentage of scoring and playmaking plays where the player turns it over, relative to what would be expected from another player in that context. Lower numbers (fewer turnovers) are better.</dd>
+							<dt>Context-relative Plays (cPlays)</dt>
+							<dd>Measures volume. It's the number of plays a player has, relative to what would be expected from another player in the same role.</dd>
+						</dl>
+
+						<h2 id="scoring-playmaking">Scoring and playmaking</h2>
+						<p>We measure scoring and playmaking together, but we can also split those back out. When we do, <strong>Scoring</strong> includes all plays where the player has a field goal attempt or free throw attempt, or turns it over while attempting to score. <strong>Playmaking</strong> includes all plays where the player passes to a teammate who immediately shoots, gets free throws, or turns it over (or where the pass was turned over).</p>
+
+						<h2 id="ceiling">Ceiling factor</h2>
+						<p>This number measures how much a player retains his value with better teammates. 100 is average. Above 100 means the player retains more value than expected with better teammates. Below 100 means they lose more value than expected.</p>
+
+						<h2 id="filters">Filtering the charts</h2>
+						<p>All charts can be toggled between per game (the default), per 36 minutes, or per 75 possessions. The latter are useful for finding players thriving in smaller roles.</p>
+						<p>All charts can also be toggled between whether the baseline for comparison is an average team (the default) or a title-caliber team. The latter is useful for identifying players who will add the most value on the best teams.</p>
+
+						<h2 id="tables">Reading the charts</h2>
+						<p>All numbers are color coded from green (best) to orange (worst), relative to the league. If there's no "better" (e.g. with usage), higher is green and lower is orange.</p>
+					</section>
+				</div>
+			</div>
+		</div>
+
+		<!-- site-footer -->
+		<footer class="site-foot">
+			<div class="bar-inner">
+				<nav class="foot-links" aria-label="More">
+					<a href="about.html">About</a>
+					<a href="methodology.html">Methodology</a>
+					<a href="insights.html">Insights</a>
+					<a href="mailto:contact@creatingbuckets.com">contact@creatingbuckets.com</a>
+				</nav>
+				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
+			</div>
+		</footer>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
+		<!-- /site-footer -->
+	</body>
+</html>

@@ -117,7 +117,7 @@
 	color: #fff !important;
 }
 
-/* The stats pages, under Stats */
+/* The pages under Stats, and under Guide */
 .bar-drop {
 	position: relative;
 }
@@ -509,6 +509,11 @@ sup a[href^="#footnote-"] {
 	.text-page .article-list p {
 		margin-top: 0.75em;
 	}
+}
+
+/* The link to the "Our stats" page under an article's byline */
+.guide-note {
+	font-size: 0.95em;
 }
 
 /* Article tables: on a phone each row stays on one line and the table scrolls sideways, with the

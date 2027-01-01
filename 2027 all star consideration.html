@@ -29,7 +29,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
-		<link rel="stylesheet" href="assets/css/site.css?v=7f2c73b8" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload" data-section="insights">
@@ -55,7 +55,13 @@
 						</div>
 					</div>
 					<a href="insights.html" data-section="insights">Insights</a>
-					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
 					<a href="about.html" data-section="about">About</a>
 				</nav>
 			</div>
@@ -74,6 +80,7 @@
 										<h1>For your 2027 All-Star consideration</h1>
 									</header>
 									<p><i>By <span class="article-author">Andreas Shepard</span> &middot; December 27, 2026</i></p>
+									<p class="guide-note"><a href="our-stats.html">New to our stats? Start here</a></p>
 
 									<p>All-Star voting is open, which means it&rsquo;s the season for basketball analysts to write up their All-Star ballots. There will be plenty of excellent content created on who should be an All-Star, so we won&rsquo;t be doing that here.</p>
 									<p>However, most All-Stars get most of their value on offense, and the most important offensive skill is creation. And we think that <a href="methodology.html">our proprietary stats</a> give some useful insights into that.</p>
@@ -153,7 +160,7 @@
 				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=2877a650"></script>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
 		<!-- Scripts -->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>

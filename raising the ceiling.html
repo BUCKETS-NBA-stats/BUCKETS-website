@@ -29,7 +29,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
-		<link rel="stylesheet" href="assets/css/site.css?v=7f2c73b8" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload" data-section="insights">
@@ -55,7 +55,13 @@
 						</div>
 					</div>
 					<a href="insights.html" data-section="insights">Insights</a>
-					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
 					<a href="about.html" data-section="about">About</a>
 				</nav>
 			</div>
@@ -74,6 +80,7 @@
 										<h1>Raising the Ceiling</h1>
 									</header>
 									<p><i>By <span class="article-author">Andreas Shepard</span> &middot; December 31, 2026</i></p>
+									<p class="guide-note"><a href="our-stats.html">New to our stats? Start here</a></p>
 									<p>In 2018-19, <a href="player.html?player=Kawhi+Leonard">Kawhi Leonard</a> joined a Raptors team that had gone 59-23 the year before. He was great on offense, as measured by <a href="methodology.html">our proprietary stats</a>, finishing with +4.6 relative points created (rPC) per game<sup><a href="#footnote-1">1</a></sup> off of a +14.8 context-relative offensive rating (cORTG)<sup><a href="#footnote-2">2</a></sup> on 44.0% creation usage (cUSG)<sup><a href="#footnote-3">3</a></sup>.</p>
 									<p>The following year, <a href="player.html?player=Trae+Young">Trae Young</a> entered his second season on a Hawks team that had just finished 29-53. He had a breakout year on offense, finishing with +4.6 rPC/g off a +9.6 cORTG on 62.7% cUSG.</p>
 									<p>Kawhi and Trae ended up with similar value by rPC, but they got there in very different ways in very different circumstances. Kawhi had higher efficiency on lower volume on an excellent team, while Trae had lower efficiency but higher volume on a bad team.</p>
@@ -327,7 +334,7 @@
 				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=2877a650"></script>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
 		<!-- Scripts -->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>

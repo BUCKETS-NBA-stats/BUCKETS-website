@@ -158,6 +158,15 @@
 .filter-row {
 	display: contents;
 }
+@media (min-width: 768px) {          /* menus keep their full names: a second line if they need it */
+	.filters {
+		flex-wrap: wrap;
+	}
+	.filters select,
+	.more-options {
+		flex: none;
+	}
+}
 .filters select,
 .filters input[type="search"] {
 	width: auto;
@@ -195,18 +204,49 @@ option.baseline-about {             /* the same link as the Baseline menu's last
 	a.baseline-help {
 		display: none;
 	}
-	.filter-row #baselineSelect,     /* as wide as "Title team", not as the longer last choice */
-	.filter-row #careerBaselineSelect {
-		flex-basis: 6.3em;
-	}
 }
-.snapshot-row .m-baseline {         /* the Season tab: the "?" inside the Baseline menu's share of the row */
+/* More options (stat-tables.js, moreOptions): a button the size of the menus, and the menus it opens: after
+   it on the same line, or on a line of their own on a phone */
+.filters .more-btn,
+.snapshot-row .more-btn {
+	box-shadow: none;
+	color: var(--muted, #6b7680) !important;
+	flex: none;
+	font-weight: 400;
+	margin: 0;
+	order: 0;
+	padding: 0 0.5em;
+	text-decoration: underline;
+	text-decoration-color: rgba(107, 118, 128, 0.45);
+	text-underline-offset: 0.2em;
+}
+.filters .more-btn:hover,
+.snapshot-row .more-btn:hover {
+	background: none;
+	color: var(--ink, #16191d) !important;
+}
+.more-options,
+.more-option {
+	align-items: center;
 	display: flex;
-	gap: 6px;
-}
-.snapshot-row .m-baseline select {
-	flex: 1 1 0;
+	gap: 8px;
 	min-width: 0;
+}
+.more-options[hidden],
+.more-option[hidden] {
+	display: none;
+}
+@media (max-width: 767px) {
+	.more-options {
+		flex: 1 1 100%;
+	}
+	.more-option {
+		flex: 1 1 auto;
+	}
+	.more-option select {
+		flex: 1 1 auto;
+		width: 100%;
+	}
 }
 .filters select:disabled,
 .snapshot-menus select:disabled {    /* the Baseline menu in the playoffs */
@@ -230,6 +270,7 @@ option.baseline-about {             /* the same link as the Baseline menu's last
 	}
 	.filter-row {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 8px;
 	}
 	.filter-row select,
@@ -240,13 +281,9 @@ option.baseline-about {             /* the same link as the Baseline menu's last
 	.filter-row #dataSelect {          /* room for "Playmaking" */
 		flex-grow: 1.1;
 	}
-	.filter-row #spanSelect,           /* Span, Season type, Baseline and Units: each as wide as its choices */
+	.filter-row #spanSelect,           /* Span and Season type: each as wide as its choices */
 	.filter-row #typeSelect,
-	.filter-row #baselineSelect,
-	.filter-row #careerBaselineSelect,
-	.filter-row #careerTypeSelect,
-	.filter-row #statUnitSelect,
-	.filter-row #careerUnitSelect {
+	.filter-row #careerTypeSelect {
 		flex-basis: auto;
 	}
 	.filters button {
@@ -604,19 +641,16 @@ table.similar-table tr.sim-more a {
 	flex: 0 1 500px;
 	min-width: 0;
 }
-/* Season, season type, baseline and units side by side, on a phone too: a narrower arrow and padding so
+/* Season, season type and More options side by side, on a phone too: a narrower arrow and padding so
    the choices fit */
 .snapshot-row {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
 }
 .snapshot-row > div {
 	min-width: 0;
 }
-.snapshot-row .m-season   { flex: 1 1 0; }
-.snapshot-row .m-type     { flex: 1 1 0; }
-.snapshot-row .m-baseline { flex: 1.15 1 0; }
-.snapshot-row .m-unit     { flex: 1.1 1 0; }
 .snapshot-row select,
 .filters select {
 	padding-left: 0.7em;
@@ -624,9 +658,11 @@ table.similar-table tr.sim-more a {
 	background-size: 0.9em;
 	background-position: calc(100% - 0.6em) center;
 }
-@media (max-width: 480px) {      /* on a phone: two rows of two menus */
-	.snapshot-row { flex-wrap: wrap; }
-	.snapshot-row .m-season, .snapshot-row .m-type, .snapshot-row .m-baseline, .snapshot-row .m-unit { flex: 1 1 calc(50% - 4px); }
+@media (max-width: 767px) {
+	.snapshot-row .m-season, .snapshot-row .m-type { flex: 1 1 0; }
+	.snapshot-row .m-season select, .snapshot-row .m-type select { width: 100%; }
+}
+@media (max-width: 480px) {
 	.snapshot-row select,
 	.filters select {
 		padding-left: 0.5em;
@@ -635,7 +671,8 @@ table.similar-table tr.sim-more a {
 	}
 }
 .snapshot-menus select {
-	width: 100%;
+	min-width: 0;
+	width: auto;
 }
 .snapshot-graphic {
 	flex: 0 1 400px;
@@ -894,9 +931,26 @@ select.head-select.head-season {
 	color: #6b7680;
 	font-weight: 400;
 }
-.team-heading,
-.league-heading {
-	margin-bottom: 0.75em;
+/* A page's heading, and the link to the "Our stats" page at its right */
+.page-head {
+	align-items: baseline;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 0.5em;
+	justify-content: space-between;
+	margin-bottom: 1.1em;
+}
+.page-head h2 {
+	margin: 0;
+}
+.guide-link {
+	font-size: 0.9em;
+	white-space: nowrap;
+}
+.player-tabs .guide-link {
+	align-self: center;
+	margin-left: auto;
+	text-decoration: underline;
 }
 .team-heading select.head-select + select.head-select {
 	margin-left: 0.35em;
@@ -995,7 +1049,6 @@ table.snapshot-table thead th {
 	}
 	.snapshot-menus {
 		flex: none;
-		max-width: 500px;
 		order: -1;
 		width: 100%;
 	}
@@ -1026,7 +1079,6 @@ table.snapshot-table thead th {
 		grid-column: 1 / -1;
 		grid-row: 1;
 		margin-bottom: 1.75em;
-		max-width: 500px;
 	}
 	#paneSeason .snapshot-graphic {
 		grid-column: 1 / span 5;

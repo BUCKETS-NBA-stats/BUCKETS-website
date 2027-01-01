@@ -29,7 +29,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
-		<link rel="stylesheet" href="assets/css/site.css?v=7f2c73b8" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload" data-section="insights">
@@ -55,7 +55,13 @@
 						</div>
 					</div>
 					<a href="insights.html" data-section="insights">Insights</a>
-					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
 					<a href="about.html" data-section="about">About</a>
 				</nav>
 			</div>
@@ -75,6 +81,7 @@
 										<h2>Quantifying the value of floor raising</h2>
 									</header>
 									<p><i>By <span class="article-author">Andreas Shepard</span></i></p>
+									<p class="guide-note"><a href="our-stats.html">New to our stats? Start here</a></p>
 
 									<p>In his 2018-19 season, Russell Westbrook was 2nd in the league with 25.7 on-ball plays per game. He averaged 0.89 net points per play<sup><a href="#footnote-1">1</a></sup> on those. In the same year, Reggie Bullock averaged 2.1 on-ball plays per game at the same 0.89 net PPP. Both were below the league average of 0.90. Who was the more effective on-ball player?</p>
 									<p>If we simply look at efficiency vs. league average, we might conclude that Bullock was more valuable. We might even conclude that Westbrook's big volume at below average efficiency made him a damaging on-ball player. But that feels wrong. Shouldn't Westbrook's ability to absorb more than 12 times as much volume while still achieving an efficiency close to league average have some value?</p>
@@ -156,7 +163,7 @@
 				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=2877a650"></script>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
 		<!-- Scripts -->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>

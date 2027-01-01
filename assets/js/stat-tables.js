@@ -51,7 +51,7 @@
 	var BASELINE_ARTICLE = 'raising%20the%20ceiling.html';
 	var RANGES = null;
 	// The league's shooting averages each season (site/league-shooting.json, scripts/site/league_shooting.py):
-	// {season: {FGA column: attempts per play in its context, FG% column: the league's percentage}}
+	// {season: {FGA or FTA column: attempts per play in its context, percentage column: the league's}}
 	var LEAGUE = null;
 
 	// Season types. The playoffs' files end in "-playoffs". minPoss: the colour scales' minimum, which
@@ -143,14 +143,14 @@
 			return col('rpc', label || per('rPC'), title == null ? TIP.rpc : title, per(ctx + ' rPC'));
 		},
 		cusg: function (ctx, extra) {
-			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', extra);
+			return col('pct', 'cUSG%', TIP.cusg, ctx + ' creation usage', $.extend({ expect: ctx }, extra));
 		},
 		rortg: function (ctx) {
 			return col('rortg', 'cORTG', TIP.rortg, ctx + ' rORTG');
 		},
 		score: function (part) { return col('rpc', per('Score rPC'), TIP.score, per(part + ' rPC')); },
 		pass:  function (part) { return col('rpc', per('Pass rPC'), TIP.pass, per(part + ' rPC')); },
-		playmakingPct: function (title, key) { return col('pct', 'Play&shy;making %', title, key); }
+		playmakingPct: function (title, key) { return col('pct', 'Play&shy;making %', title, key, { vs: 'pct' }); }
 	};
 
 	var DRIVER = {
@@ -162,7 +162,7 @@
 
 	// The groups of a view: its value (rPC, cUSG%, cORTG); its drivers (ts / pass: the context whose cTS /
 	// cPassEff it shows, or none where the context has no shots or no passes); for On-ball and Transition,
-	// rPC by component; and for Overall, Scoring and Playmaking, rPC by context
+	// rPC from scoring and from playmaking; and for Overall, Scoring and Playmaking, rPC by context
 	// button: a shorter name for the group's button on a phone (groupSwitch), so a view's buttons fit the screen
 	// more: columns after cORTG (Overall: the Ceiling factor)
 	function valueGroup(label, ctx, title, button, more) {
@@ -173,8 +173,8 @@
 			DRIVER.rplays(ctx), ts && DRIVER.rts(ts), pass && DRIVER.rpass(pass), DRIVER.rtov(ctx)
 		].filter(Boolean) };
 	}
-	function componentGroup(ctx, title, what, ratioKey) {
-		return { label: function (s) { return 'rPC' + s + ' by component'; }, button: 'Components', title: title, cols: [
+	function scorePassGroup(ctx, title, what, ratioKey) {
+		return { label: 'Scoring and playmaking', button: 'Score/Pass', title: title, cols: [
 			C.score(ctx + ' Scoring'),
 			C.pass(ctx + ' Playmaking'),
 			C.playmakingPct('% of ' + what + ' plays used for playmaking', ratioKey)
@@ -192,7 +192,7 @@
 				return C.cusg(c[0], { label: c[1], title: c[2] === null ? TIP.cusg : c[2] });
 			}) },
 			{ label: function (s) { return 'Plays' + s + ' by context'; }, title: TIP.plays, cols: CONTEXTS.map(function (c) {
-				return col('count', c[1], c[2] === null ? TIP.plays : c[2], per(c[0] + ' Plays'));
+				return col('count', c[1], c[2] === null ? TIP.plays : c[2], per(c[0] + ' Plays'), { expect: c[0] });
 			}) }
 		];
 	}
@@ -214,7 +214,7 @@
 		],
 		onball: [
 			valueGroup('On-ball overall', 'On-ball', TIP.onball, 'On-ball'),
-			componentGroup('On-ball', TIP.onball, 'on-ball', 'On-ball playmaking ratio'),
+			scorePassGroup('On-ball', TIP.onball, 'on-ball', 'On-ball playmaking ratio'),
 			driverGroup('On-ball', 'On-ball', 'On-ball')
 		],
 		space: [
@@ -231,7 +231,7 @@
 		],
 		transition: [
 			valueGroup('Transition overall', 'Transition', TIP.transition, 'Transition'),
-			componentGroup('Transition', TIP.transition, 'transition', 'Transition playmaking ratio'),
+			scorePassGroup('Transition', TIP.transition, 'transition', 'Transition playmaking ratio'),
 			driverGroup('Transition', 'Transition', 'Transition')
 		],
 		scoring: [
@@ -273,8 +273,8 @@
 			// Overall: TS% (the context's free throws over his FT%, as its FTA)
 			{ label: 'Field goals', cols: [fga(null, name + ' FGA'), col('pct', 'TS%', est, name + ' TS%', { vs: 'pct' })] },
 			{ label: 'Free throws', cols: [
-				col('fga', 'FTA', est, name + ' FTA', { total: true }),
-				col('pct', 'FT%', all ? null : 'Overall FT%', 'Total FT%')
+				col('fga', 'FTA', est, name + ' FTA', { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }),
+				col('pct', 'FT%', all ? null : 'Overall FT%', 'Total FT%', { vs: 'pct' })
 			] }
 		];
 		DISTANCES.forEach(function (d) {
@@ -284,8 +284,8 @@
 			] });
 		});
 		parts.push({ label: 'Catch & shoot %', title: 'Share of shots that were catch-and-shoot', cols: [
-			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %'),
-			col('pct', '3P', null, name + ' 3PT catch-and-shoot %')
+			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %', { vs: 'pct' }),
+			col('pct', '3P', null, name + ' 3PT catch-and-shoot %', { vs: 'pct' })
 		] });
 		return { label: 'Shooting', parts: parts, cols: [].concat.apply([], parts.map(function (p) { return p.cols; })) };
 	}
@@ -342,8 +342,9 @@
 		td.style.color = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.5 ? '#16191d' : '#ffffff';
 	}
 
-	// Shooting columns (c.vs) are coloured green above average and orange below (scripts/site/league_shooting.py):
-	// FG% by his FG% minus the league's in that column that season; FGA by his attempts per 75 possessions minus
+	// Shooting columns and playmaking % (c.vs) are coloured green above average and orange below (scripts/site/league_shooting.py):
+	// FG% (and every other percentage) by his minus the league's in that column that season; FGA and FTA by his
+	// attempts per 75 possessions minus
 	// the attempts we expect, his expected plays in the column's context (c.ctx: plays minus rPlays) x the
 	// league's attempts there per play. The same colour in every unit. All-time peaks' rows carry their gaps,
 	// worked out over the span ("{column} vs expected", "{column} vs league").
@@ -367,10 +368,24 @@
 		var poss = num(row, 'Possessions'), plays = num(row, c.ctx + ' Plays/75'), rp = num(row, c.ctx + ' rPlays/75');
 		return poss && plays !== null && rp !== null ? v / poss * 75 - (plays - rp) * a : null;
 	}
-	// Paint a cell: a shooting column by its gap from average, any other by its value. range: the column's
-	// colour scale if already looked up
+	// Creation usage and plays (c.expect: the context) are coloured against the volume we'd expect from a player
+	// in his role: white there, green above, orange below. So they use the gap itself, cPlays per 75
+	// possessions, on its own colour scale, in every unit. All-time peaks' rows carry cPlays per game only:
+	// their possessions a game come from all his plays and his creation usage.
+	function extraPlays(c, row) {
+		var v = num(row, c.expect + ' rPlays/75');
+		if (v !== null) return v;
+		var g = num(row, c.expect + ' rPlays/g'), plays = num(row, 'Total Plays/g'), usage = num(row, 'Total creation usage');
+		return g !== null && plays && usage ? g * 75 / (100 * plays / usage) : null;
+	}
+	// Paint a cell: a shooting column by its gap from average, usage and plays by their gap from the volume we
+	// expect, any other by its value. range: the column's colour scale if already looked up
 	function paintCell(td, v, c, s, row, range) {
 		if (v === null) return;
+		if (c.expect) {
+			var e = RANGES && RANGES[c.expect + ' rPlays/75'];
+			return paint(td, extraPlays(c, row), 'rplays', e ? { min: e[0], max: e[1] } : null);
+		}
 		if (!c.vs) return paint(td, v, c.kind, range !== undefined ? range : rangeFor(c, s));
 		var r = RANGES && RANGES[baseKey(c) + VS[c.vs]];
 		paint(td, gapOf(c, row), 'gap', r ? { min: r[0], max: r[1] } : null);
@@ -489,12 +504,11 @@
 	// Menu names. A choice with a closed name (data-closed) shows it while the menu is closed, on every
 	// screen, and its full name (its text) in the open list. On a phone, a choice with a short name
 	// (data-short) shows it while closed (and, without a closed name, in the list too), so the menus fit
-	// side by side; the Player page's four Season tab menus (.snapshot-row) always do, as they share the
-	// card's width
+	// side by side
 	function shortNames() {
 		var phone = window.matchMedia('(max-width: 480px)');
 		function closed(o) {
-			if (o.dataset.short && (phone.matches || o.closest('.snapshot-row'))) return o.dataset.short;
+			if (o.dataset.short && phone.matches) return o.dataset.short;
 			return o.dataset.closed || o.dataset.long;
 		}
 		function fill() {
@@ -734,14 +748,14 @@
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
 	function shotCells(name, catchShoot) {
 		// The column headers come from the Overall row, so have no hover text; an estimated cell's says so
-		// (cellTitle). FGA and FG% are coloured by their gap from average (vs, gapOf)
+		// (cellTitle). Every cell is coloured by its gap from average (vs, gapOf)
 		var est = name === 'Total' ? {} : { cellTitle: 'Estimated' };
 		var fga = { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }, fg = { vs: 'pct' };
 		var cells = [
 			col('fga', 'FGA', null, name + ' FGA', fga),
 			col('pct', 'FG%', null, name + ' FG%', fg),
-			col('fga', 'FTA', null, name + ' FTA', $.extend({ total: true }, est)),
-			name === 'Total' ? col('pct', 'FT%', null, 'Total FT%') : null
+			col('fga', 'FTA', null, name + ' FTA', $.extend({}, fga, est)),
+			name === 'Total' ? col('pct', 'FT%', null, 'Total FT%', fg) : null
 		];
 		DISTANCES.forEach(function (d) {
 			cells.push(col('fga', 'FGA', null, name + ' ' + d[0] + ' FGA', $.extend({}, fga, est)));
@@ -749,8 +763,8 @@
 		});
 		if (!catchShoot) return cells.concat([null, null]);
 		return cells.concat([
-			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %'),
-			col('pct', '3P', null, name + ' 3PT catch-and-shoot %')
+			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %', fg),
+			col('pct', '3P', null, name + ' 3PT catch-and-shoot %', fg)
 		]);
 	}
 	function shotGroup(label, ctx, title, playTypes) {
@@ -1220,7 +1234,7 @@
 		return params;
 	}
 
-	// The Season type and Baseline menus (sel.type, sel.baseline: their selectors, default #typeSelect and
+	// The Season type and Baseline menus, and the More options button (sel.type, sel.baseline: their selectors, default #typeSelect and
 	// #baselineSelect): set to type, and change(new type) when either changes. The title baseline is for the
 	// regular season only: the Baseline menu is off in the playoffs.
 	function typeMenus(type, change, sel) {
@@ -1259,6 +1273,35 @@
 			set(next);
 			fitHeads();
 			change(next);
+		});
+		moreOptions();
+	}
+
+	// The menus most visitors can leave alone (Baseline and Units) sit behind each page's More options button
+	// (.more-btn, .more-options). Closed, a menu that isn't at its first choice stays on screen, so the
+	// numbers never depend on a choice out of sight. Whether they're open carries over to the other stats
+	// pages and the next visit.
+	function moreOptions() {
+		var KEY = 'bucketsMoreOptions', $btn = $('.more-btn'), $box = $('.more-options');
+		var open = false;
+		try { open = localStorage.getItem(KEY) === 'open'; } catch (e) { /* no storage: closed */ }
+		function draw() {
+			$btn.attr('aria-expanded', open).text(open ? 'Fewer options' : 'More options');
+			$box.each(function () {
+				var shown = 0;
+				$(this).children('.more-option').each(function () {
+					var show = open || $(this).find('select')[0].selectedIndex > 0;
+					$(this).prop('hidden', !show);
+					shown += show;
+				});
+				$(this).prop('hidden', !shown);
+			});
+		}
+		draw();
+		$btn.on('click', function () {
+			open = !open;
+			try { localStorage.setItem(KEY, open ? 'open' : 'closed'); } catch (e) { /* this page only */ }
+			draw();
 		});
 	}
 

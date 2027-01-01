@@ -1,5 +1,7 @@
 # Our new stats explained
 
+We have developed a proprietary set of stats to measure offensive creation. For an overview of what they are and how to use them, [see here](our-stats.html). For a more detailed explanation of the methodology, see below.
+
 Numbers are from 2025-26 unless noted.
 
 ---
@@ -12,58 +14,6 @@ We built these stats based on two key principles that we didn't see reflected in
 
 - **Measure scoring and passing together.** Once a player has created an advantage, the best way to cash it in may be to shoot or to pass, depending on how the defense reacts. The best offensive players blend both. To account for this, we must measure scoring and passing in the same units, against the same baselines, and add them together.
 - **Measure every advantage against what would have happened otherwise.** To measure the advantage a player created on a given play, we have to estimate what would have happened instead with a random player in their place. It's a lot easier for a player to be efficient on open shots his teammates and system created for him than it is to reach the same efficiency when creating in the half court against a set defense. The latter is much more valuable.
-
-**How the numbers are built.** For every play a player finishes or sets up, we build a baseline: our best estimate of how efficiently the team would have used that possession otherwise, given the type of play and the player's role.
-
-**Relative points created (rPC)** is the total value a player adds against this baseline. It credits the player for all the points he scores or that his teammates score right after his passes, accounting for free throws, turnovers, and teammate shooting luck. In a typical season, the top 2-3 players are above +6 rPC per game, about 10 are above +4, and about 25 are above +2.5.
-
-Two more stats show how he got there:
-
-- **Creation usage (cUSG%)** measures volume. It's his scoring and playmaking plays (including turnovers) per 100 possessions.
-- **Context-relative offensive rating (cORTG)** measures efficiency. It's his rPC per 100 plays.
-
-Overall, these stats reward players who **score efficiently** themselves, **make plays** for their teammates, **avoid turnovers**, and **minimize tough shots** for the rest of the team. We have stats to measure each of those drivers. Each compares him with what we'd expect from a random player with his volume, on the same kinds of plays:
-
-- **Context-relative true shooting (cTS):** how much more efficiently he scored than the league on the same kinds of plays. +5.0% cTS means he averaged 5 percentage points better true shooting than a random player with his volume on the same kinds of plays would have.
-- **Context-relative pass efficiency (cPassEff):** the true shooting on the chances he sets up for teammates (adjusted for shooting luck), compared with the chances a random passer with his volume would have created.
-- **Context-relative turnovers (cTOV%):** his combined turnover rate on scoring and playmaking, against the rate we'd expect from a random player on the same kinds of plays. Lower is better.
-- **Context-relative plays (cPlays):** how many plays he used minus the plays we'd expect from a player in his role. The more he used, the more he is minimizing tough shots for his teammates.
-
-We can break these stats down in different ways:
-
-- **by game**, per minute (usually per 36), or per possession (usually per 75)
-- **by context**: **On ball** (his isolations, pick-and-rolls, and post-ups, and his passes out of them), **Space** (spot-ups, off-screens, handoffs, and pops), **Crash** (cuts, putbacks, and rolls), **Connect** (his other half-court passes, such as swinging the ball or kicking out after a catch), and **Transition**.
-- **by component**: scoring vs playmaking.
-
----
-
-## What these stats are useful for
-
-Stats like points, assists, true shooting, and usage are valuable, but they can make very different players look alike. Take these three seasons from three very different players:
-
-| Per game | Isaiah Thomas, 2016‑17 | Stephen Curry, 2018‑19 | Giannis, 2020‑21 |
-|---|---|---|---|
-| PTS | 28.9 | 27.3 | 28.1 |
-| AST | 5.9 | 5.2 | 5.9 |
-| TS% | 62.5% | 64.1% | 63.3% |
-| USG% | 34.0% | 30.4% | 32.5% |
-| 2P | 5.8/10.9 | 4.0/7.7 | 9.2/14.4 |
-| 3P | 3.2/8.5 | 5.1/11.7 | 1.1/3.6 |
-| FT | 7.8/8.5 | 3.8/4.2 | 6.5/9.5 |
-
-These stats can tell us these seasons were very good (all of them made All-NBA teams). But beyond the hint from the shooting splits, we can't distinguish very well what they actually did on the court to get there.
-
-Our stats show the very different jobs these players did:
-
-![Isaiah Thomas, 2016-17](images/methodology/isaiah-thomas-2016-17.png) ![Stephen Curry, 2018-19](images/methodology/stephen-curry-2018-19.png) ![Giannis Antetokounmpo, 2020-21](images/methodology/giannis-antetokounmpo-2020-21.png)
-
-- [Thomas](player.html?player=Isaiah%20Thomas&season=2016-17) was an on-ball engine, adding a lot of value there on huge volume. When he didn't have the ball, he was also one of the most valuable spacers in the league, and he added some value in transition.
-- [Curry](player.html?player=Stephen%20Curry&season=2018-19) was the inverse. He was the most valuable spacer in the league, and complemented it with a smaller but efficient on-ball role. He also played a lot in transition and added some value there.
-- [Giannis](player.html?player=Giannis%20Antetokounmpo&season=2020-21)'s volume was skewed more to transition and attacking the rim off ball. He also had a sizable on-ball role and added good value there, but not to the elite heights that Thomas reached. And he was a negative as a spacer.
-
-If you watched those players in those years, you'll hopefully see that the stats are painting a picture that matches what you saw on the court.
-
-You can see any player's season or career on his [Player page](player.html), see how a team's players fit together on [Team overview](team.html), or compare to the league that year on [League summary](league.html). To put a player in broader context, every season since 2005-06 is in the [All seasons](leaders.html) and [Peaks](all%20time%20peaks.html) pages.
 
 ---
 

@@ -19,7 +19,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=2f36f60c" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=53e211fd" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,7 +44,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" />
-		<link rel="stylesheet" href="assets/css/site.css?v=7f2c73b8" />
+		<link rel="stylesheet" href="assets/css/site.css?v=36af4e73" />
 		<!-- /site-head -->
 	</head>
 	<body class="is-preload" data-section="stats">
@@ -70,7 +70,13 @@
 						</div>
 					</div>
 					<a href="insights.html" data-section="insights">Insights</a>
-					<a href="methodology.html" data-section="methodology">Methodology</a>
+					<div class="bar-drop">
+						<button type="button" class="bar-drop-btn" data-section="guide" aria-expanded="false" aria-controls="guideMenu">Guide</button>
+						<div class="bar-sub" id="guideMenu">
+							<a href="our-stats.html">Our stats</a>
+							<a href="methodology.html">Detailed methodology</a>
+						</div>
+					</div>
 					<a href="about.html" data-section="about">About</a>
 				</nav>
 			</div>
@@ -90,6 +96,7 @@
 								<div class="player-tabs" role="tablist" aria-label="Player pages">
 									<button type="button" role="tab" id="tabSeason" aria-controls="paneSeason" data-view="season">Season</button>
 									<button type="button" role="tab" id="tabCareer" aria-controls="paneCareer" data-view="career">Career</button>
+									<a class="guide-link" href="our-stats.html">New here?</a>
 								</div>
 							</header>
 							<div id="estNote"></div>
@@ -115,18 +122,21 @@
 													<option value="playoffs">Playoffs</option>
 												</select>
 											</div>
-											<div class="m-baseline">
-												<select id="baselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
-													<option value="league" data-closed="Any team" selected>Value on any team</option>
-													<option value="title" data-closed="Title-caliber team" data-short="Title-caliber">Value on a title-caliber team</option>
-												</select>
-											</div>
-											<div class="m-unit">
-												<select id="statUnitSelect" class="unit-select" aria-label="Units">
-													<option value="per game" data-short="Per game" selected>per game</option>
-													<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
-													<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
-												</select>
+											<button type="button" class="more-btn" aria-expanded="false">More options</button>
+											<div class="more-options">
+												<div class="more-option">
+													<select id="baselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
+														<option value="league" selected>On an average team</option>
+														<option value="title">On a title-caliber team</option>
+													</select>
+												</div>
+												<div class="more-option">
+													<select id="statUnitSelect" class="unit-select" aria-label="Units">
+														<option value="per game" data-short="Per game" selected>per game</option>
+														<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+														<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+													</select>
+												</div>
 											</div>
 										</div>
 										<p class="snapshot-facts" id="seasonLine"></p>
@@ -171,15 +181,22 @@
 											<option value="regular" data-closed="Regular" selected>Regular season</option>
 											<option value="playoffs">Playoffs</option>
 										</select>
-										<select id="careerBaselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
-											<option value="league" data-closed="Any team" selected>Value on any team</option>
-											<option value="title" data-closed="Title-caliber team" data-short="Title-caliber">Value on a title-caliber team</option>
-										</select>
-										<select id="careerUnitSelect" class="unit-select" aria-label="Units">
-											<option value="per game" data-short="Per game" selected>per game</option>
-											<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
-											<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
-										</select>
+										<button type="button" class="more-btn" aria-expanded="false">More options</button>
+										<div class="more-options">
+											<div class="more-option">
+												<select id="careerBaselineSelect" class="baseline-select" aria-label="Baseline" title="Baseline: the universe of players we benchmark each player's value against">
+													<option value="league" selected>On an average team</option>
+													<option value="title">On a title-caliber team</option>
+												</select>
+											</div>
+											<div class="more-option">
+												<select id="careerUnitSelect" class="unit-select" aria-label="Units">
+													<option value="per game" data-short="Per game" selected>per game</option>
+													<option value="per 36 minutes" data-short="Per 36">per 36 minutes</option>
+													<option value="per 75 possessions" data-short="Per 75">per 75 possessions</option>
+												</select>
+											</div>
+										</div>
 									</div>
 								</div>
 								<p class="snapshot-facts" id="careerLine"></p>
@@ -206,13 +223,13 @@
 				<p class="foot-copy">&copy; 2024&ndash;2026 BUCKETS NBA Stats. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=2877a650"></script>
+		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
 
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=10c25e37"></script>
+			<script src="assets/js/stat-tables.js?v=af70b751"></script>
 
 			<script>
 				// One page per player, with two tabs:

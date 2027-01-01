@@ -58,11 +58,12 @@ SHOOT_PCTS; the page shows FGA and FTA per game from the span's Games):
                                seasons from 2013-14 on (blank if none). Their FGA is his FGA per game over
                                those seasons times the span's games, so the page's per game is his rate in
                                those seasons
-    gaps from average          for the colours (league_shooting.py), over the same seasons: each FGA column's
+    gaps from average          for the colours (league_shooting.py), over the same seasons: each FGA and FTA column's
                                "{column} vs expected" = (his attempts - the attempts we expect) per 75 of his
                                possessions, each season's expected attempts his expected plays (plays - rPlays)
                                x that season's league attempts per play; each FG% column's "{column} vs league" =
-                               his percentage minus the league's (TS% overall, FG% from each distance), each
+                               his percentage minus the league's (TS% overall, FG% from each distance, FT%,
+                               catch-and-shoot %, and On-ball and Transition playmaking %), each
                                season's gap weighted by the attempts it's out of
 
 Columns (one row per season type, span and player):
@@ -168,10 +169,12 @@ TRACKED = {k for k in [*SHOOT_SUMS, *SHOOT_PCTS] if "catch-and-shoot" in k or (
 IN_MASTER = (" eFG%", " TS%")           # the combined CSV's columns; the rest are the shot chart's
 SHOOT_CHART = [c for c in dict.fromkeys([*SHOOT_SUMS, *SHOOT_PCTS]) if c != "Games" and not c.endswith(IN_MASTER)]
 # Gaps from average for the colours, for the contexts above: each FGA column's (name, FGA column), and each
-# percentage's (percentage, the attempts it's weighted by): FG% from each distance, and TS% overall
-GAP_FGA = [(n, fga) for n, fga, _ in ls.PAIRS if n in SHOOT_CONTEXTS]
+# percentage's (percentage, what it's weighted by): FG% from each distance, TS% overall, FT%, catch-and-shoot %
+# and playmaking % (by the context's plays, add_weights). FTA with FGA
+GAP_FGA = [(n, fga) for n, fga in [(n, a) for n, a, _ in ls.PAIRS] + ls.FTA if n in SHOOT_CONTEXTS]
 GAP_PCTS = [(pct, fga) for n, fga, pct in ls.PAIRS if n in SHOOT_CONTEXTS and pct != f"{n} FG%"] + [
-    (ts, f"{n} TSA") for n, ts, _, _ in ls.TS]
+    (ts, f"{n} TSA") for n, ts, _, _ in ls.TS] + [
+    (pct, by.replace(" Plays/g", " plays")) for pct, by in ls.OTHER_PCTS]
 GAPS = [fga + ls.VS_FGA for _, fga in GAP_FGA] + [pct + ls.VS_PCT for pct, _ in GAP_PCTS]
 GAP_DIGITS = 2
 
