@@ -16,8 +16,9 @@ What goes in:
   - the data the pages load: assets/data/site/, league-table-site*.csv, all-time-peaks.csv,
     reports/data_through.json
   - site.webmanifest (the name, icon and full-screen setting for a phone's home screen)
+  - _redirects (Cloudflare's: short addresses like /p/jalen-brunson/2025-26 show p.html)
   - robots.txt, and sitemap.xml, which it writes: the address of every page except 404.html (the page
-    Cloudflare shows for an address that doesn't exist), as Cloudflare serves them (no .html)
+    Cloudflare shows for an address that doesn't exist) and p.html, as Cloudflare serves them (no .html)
 
 Then it checks that every local file a page links to (src= and href=) is in the folder, that no file is
 over Cloudflare's 25 MiB limit, and that there are fewer than 20,000 files. Exits 1 if any check fails, so
@@ -69,6 +70,7 @@ THEME_FILES = {
 }
 FILES = [
     "robots.txt",
+    "_redirects",
     "site.webmanifest",
     "assets/data/league-table-site.csv",
     "assets/data/league-table-site-playoffs.csv",
@@ -80,6 +82,7 @@ FILES = [
 
 SITE_URL = "https://creatingbuckets.com/"
 NOT_FOUND = "404.html"
+SHORT_LINKS = "p.html"                  # sends short addresses (/p/jalen-brunson/2025-26) on to the player's page
 
 MAX_FILE_BYTES = 25 * 1024 * 1024      # Cloudflare Pages: 25 MiB per file
 MAX_FILES = 20000                      # Cloudflare Pages free plan: 20,000 files
@@ -131,7 +134,7 @@ def sitemap(pages: list[str]) -> str:
     """sitemap.xml listing each page at the address Cloudflare serves it from."""
     urls = []
     for p in sorted(pages):
-        if p == NOT_FOUND:
+        if p in (NOT_FOUND, SHORT_LINKS):
             continue
         name = "" if p == "index.html" else quote(p[:-len(".html")])
         urls.append(f"  <url><loc>{SITE_URL}{name}</loc></url>")

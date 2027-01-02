@@ -1,6 +1,6 @@
 {
-	"name": "BUCKETS NBA Stats",
-	"short_name": "BUCKETS",
+	"name": "Creating Buckets",
+	"short_name": "Buckets",
 	"description": "Measuring creation in the NBA",
 	"start_url": "/",
 	"scope": "/",

@@ -665,18 +665,39 @@ table.similar-table tr.sim-more a {
 .ov-saved .ov-site {
 	display: none;
 }
-.ov-link {                     /* the page's full address, in the saved picture only, in place of the site's */
-	margin-top: 4px;
+.ov-link {                     /* the page's short address, in the saved picture only, in place of the site's */
 	color: #6b7680;
-	word-break: break-all;
 	line-height: 1.3;
 }
+.ov-link span {
+	display: inline-block;
+	white-space: nowrap;
+}
+.ov-saved .ov-foot {
+	flex-wrap: wrap;
+	row-gap: 2px;
+}
+.ov-saved .ov-foot > .ov-link { /* a line of its own */
+	flex: 1 0 100%;
+}
+.ov-saved .ov-dated {
+	flex-basis: 0;
+}
 .ov-brand {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	font-family: "Source Sans 3", sans-serif;
 	font-weight: 700;
-	color: #e5484d;
+	color: #16191d;
 	font-size: 1.15em;
-	letter-spacing: 0.04em;
+	line-height: 1.05;
+}
+.ov-brand span {                /* the name on two lines */
+	width: min-content;
+}
+.ov-logo {
+	flex: none;
 }
 .overview-buttons {
 	display: flex;

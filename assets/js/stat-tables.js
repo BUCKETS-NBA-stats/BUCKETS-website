@@ -32,7 +32,9 @@
 //   BucketsTables.snapshot(el, row, unit)         the Player Snapshot's table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
-//   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
+//   BucketsTables.savePicture(el, name, link)     save element el as a PNG (html2canvas)
+//   BucketsTables.shortURL(name, season, type)    a player-season's short address (p.html)
+//   BucketsTables.findPlayer(name, players)       the index's spelling of a player's name or short name
 (function ($) {
 	'use strict';
 
@@ -1064,6 +1066,12 @@
 			'<div class="ov-value">' + format(v, 'cf') + '<span class="ov-stat"></span></div></div>';
 	}
 
+	// The hoop from the site's top bar (partials/header.html), dark where that one is white
+	var LOGO = '<svg class="ov-logo" viewBox="7 8 50 50" width="30" height="30" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+		'<path stroke="#e5484d" stroke-width="2.9" d="M32 11.5A22 6.5 0 0 1 32 24.5M32 24L39.5 39.5L42 55M52 24L39.5 39.5L32 55M52 24L42 55"/>' +
+		'<path stroke="#16191d" stroke-width="4.1" d="M12 24L22 55M12 24L24.5 39.5L32 55M32 24L24.5 39.5L22 55"/>' +
+		'<path stroke="#16191d" stroke-width="5.4" d="M32 11.5A22 6.5 0 0 0 32 24.5"/></svg>';
+
 	// note: text (or a promise of it) for the card's footer, e.g. the date the data runs to; none if empty
 	var overviewDrawn = 0;
 	function overview(el, row, unit, type, note) {
@@ -1097,7 +1105,7 @@
 			});
 			h += ceilingRow(row);
 			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div><div class="ov-site">creatingbuckets.com</div></div>' +
-				'<div class="ov-brand">BUCKETS</div></div>';
+				'<div class="ov-brand">' + LOGO + '<span>Creating Buckets</span></div></div>';
 			$(el).html(h);
 			Promise.resolve(note).then(function (text) {
 				if (draw === overviewDrawn && text) $(el).find('.ov-note').text(text);
@@ -1158,15 +1166,17 @@
 		}, function () {});                                  // no file: no list
 	}
 
-	// Save the overview card el as a PNG named name.png, with link (the page's address) written in its footer
+	// Save the overview card el as a PNG named name.png, with link (the page's short address) in its footer
 	function savePicture(el, name, link) {
 		html2canvas(el, { scale: 3, backgroundColor: '#ffffff', onclone: function (doc) {
 			var card = doc.getElementById(el.id), foot = card.querySelector('.ov-foot-text');
 			$(card).addClass('ov-saved');
-			// Easy to read and type: no https://, + for spaces, the address and the player-season on two lines
-			var at = link ? link.replace(/^https?:\/\//, '').replace(/%20/g, '+').split('?') : [];
-			if (foot && at.length) $(foot).append($('<div class="ov-link">').append(
-				$('<div>').text(at[0]), at[1] ? $('<div>').text('?' + at[1]) : null));
+			if (!foot || !link) return;
+			// One too long for its line goes on to a second after the name
+			var $link = $('<div class="ov-link">').append(
+				link.match(/^[^\/]+\/p\/[^\/]+\/|.+/g).map(function (part) { return $('<span>').text(part); }));
+			// With a data date, the address has the line above it; without, it is beside the logo if it fits
+			if ($(foot).find('.ov-note').text()) $(foot).addClass('ov-dated').before($link); else $(foot).append($link);
 		} }).then(function (canvas) {
 			var a = document.createElement('a');
 			a.download = name.replace(/[^\w-]+/g, '-') + '.png';
@@ -1274,6 +1284,20 @@
 	// A player's page: with a season, its Season tab; without, its Career tab
 	function snapshotURL(name, season, type) {
 		return 'player.html?' + $.param(withType({ player: name, season: season }, type));
+	}
+
+	// The same page's address in short, for the saved picture: creatingbuckets.com/p/jalen-brunson/2025-26, then
+	// /playoffs or /title. p.html sends it on to the player's page
+	function shortURL(name, season, type) {
+		type = typeOf(type);
+		return 'creatingbuckets.com/p/' + playerFile(name) + '/' + season + (type === 'regular' ? '' : '/' + type);
+	}
+
+	// A player's name as the index has it, from the name or its short form (jalen-brunson); '' if neither is there
+	function findPlayer(name, players) {
+		if (players[name]) return name;
+		var file = playerFile(name);
+		return Object.keys(players).find(function (n) { return playerFile(n) === file; }) || '';
 	}
 
 	// A player's name, linked to that player-season's snapshot
@@ -1513,6 +1537,8 @@
 		copyLink: copyLink,
 		playerLink: playerLink,
 		snapshotURL: snapshotURL,
+		shortURL: shortURL,
+		findPlayer: findPlayer,
 		careerURL: careerURL,
 		teamLink: teamLink,
 		teamsOf: teamsOf,

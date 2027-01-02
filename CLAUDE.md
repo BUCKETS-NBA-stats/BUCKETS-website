@@ -128,6 +128,9 @@ Staging parquet: 350 columns covering all raw source data.
 | scripts/local/create_scheduled_task.ps1 | One-time Task Scheduler setup |
 | tests/test_end_to_end.py | Test suite: nightly gate (default) or `--method` before a calculation change; writes logs/test_report.txt and logs/test_failures.txt |
 
+## Short addresses
+- creatingbuckets.com/p/jalen-brunson/2025-26 (then /playoffs or /title) opens that player-season; the saved player card shows it. `_redirects` has Cloudflare show p.html for every /p/ address, and p.html sends the visitor on to player.html, which accepts the short name. Cloudflare doesn't fill in a name inside a `?player=` address in `_redirects`, so p.html does it
+
 ## Name Resolution
 - Every source joins on NBA.com's PLAYER_ID (numeric); Basketball-Reference positions and the Synergy archive match names to it through player_aliases.csv
 - To fix: update Name Fixer CSV in mappings/name_fixer_inputs/, run build_player_aliases.py

@@ -11,7 +11,7 @@ a build step:
     <!-- site-header -->   ... <!-- /site-header -->     first thing in <body>
     <!-- site-footer -->   ... <!-- /site-footer -->     after the page's content, before its scripts
 
-In the head, {{page_title}} becomes the page's own <title> without " | BUCKETS", and {{share_image}} the
+In the head, {{page_title}} becomes the page's own <title> without " | Creating Buckets", and {{share_image}} the
 page's link preview picture: images/share/<page>.png (its file name, spaces as hyphens) if there is one,
 else images/share/site.png. scripts/site/build_share_images.py makes those pictures. An article with a
 byline (<span class="article-author">Name</span>, outside the cards' <p class="article-date">) also gets
@@ -67,8 +67,9 @@ def share_image(name: str) -> str:
 def page_title(page: str) -> str:
     """The page's <title> without the site name after it, for its link preview."""
     m = re.search(r"<title>(.*?)</title>", page, re.S)
-    title = m.group(1).strip() if m else "BUCKETS NBA Stats"
-    title = re.sub(r"\s*\|\s*BUCKETS$", "", title)
+    title = m.group(1).strip() if m else "Creating Buckets"
+    title = re.sub(r"\s*\|\s*Creating Buckets$", "", title)
+    title = re.sub(r"^Creating Buckets\s*\|.*$", "Creating Buckets", title)   # the home page: the name alone
     return html.escape(html.unescape(title), quote=True)
 
 

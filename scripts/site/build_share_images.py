@@ -48,14 +48,14 @@ TEMPLATE = """<!DOCTYPE html>
 	        font-family: "Source Sans 3", sans-serif; }}
 	.bar {{ align-items: center; background: #16191d; display: flex; font-size: 40px; height: 108px;
 	        padding: 0 72px; }}
+	.bar svg {{ flex: none; height: 68px; margin-right: 20px; width: 68px; }}
 	.bar strong {{ color: #fff; font-weight: 700; }}
-	.bar span {{ color: rgba(255, 255, 255, 0.65); margin-left: 0.3em; }}
 	.main {{ display: flex; flex: 1; flex-direction: column; justify-content: center; padding: 0 72px; }}
 	h1 {{ font-size: {size}px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.08; text-wrap: balance; }}
 	.rule {{ background: #e5484d; height: 10px; margin-top: 40px; width: 140px; }}
 </style></head>
 <body>
-	<div class="bar"><strong>BUCKETS</strong><span>NBA Stats</span></div>
+	<div class="bar">{logo}<strong>Creating Buckets</strong></div>
 	<div class="main">
 		<h1>{title}</h1>
 		<div class="rule"></div>
@@ -79,6 +79,12 @@ def articles() -> list[tuple[str, str]]:
     return found
 
 
+def logo() -> str:
+    """The hoop in the site's top bar (partials/header.html)."""
+    with open(os.path.join(REPO_ROOT, "partials", "header.html"), encoding="utf-8") as f:
+        return re.search(r"<svg class=\"bar-logo\".*?</svg>", f.read(), re.S).group(0)
+
+
 def browser() -> str:
     for path in BROWSERS:
         if os.path.exists(path):
@@ -89,7 +95,7 @@ def browser() -> str:
 
 def draw(exe: str, out_path: str, title: str, size: int) -> None:
     title = re.sub(r"(\S+-\S+)", r'<span style="white-space: nowrap">\1</span>', title)  # no break at a hyphen
-    page = TEMPLATE.format(w=WIDTH, h=HEIGHT, title=title, size=size)
+    page = TEMPLATE.format(w=WIDTH, h=HEIGHT, title=title, size=size, logo=logo())
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "card.html")
         with open(src, "w", encoding="utf-8") as f:

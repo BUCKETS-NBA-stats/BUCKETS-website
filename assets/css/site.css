@@ -62,17 +62,23 @@
 	height: 3.5rem;
 }
 .bar-brand {
+	align-items: center;
 	border-bottom: 0;
 	color: #fff !important;
+	display: flex;
 	font-family: "Source Sans 3", sans-serif;
 	font-size: 1.2em;
+	gap: 0.5em;
 	white-space: nowrap;
+}
+.bar-logo {                     /* the half-drawn hoop */
+	flex: none;
+	height: 34px;
+	width: 34px;
 }
 .bar-brand strong {
 	color: #fff;
-}
-.bar-brand span {
-	color: rgba(255, 255, 255, 0.65);
+	font-weight: 700;
 }
 .bar-main {
 	align-items: center;
@@ -232,10 +238,14 @@
 		row-gap: 0;
 	}
 	.bar-brand {
-		font-size: 1.05em;
-		line-height: 2.75rem;
+		font-size: 1em;
+		gap: 0.4em;
+		min-height: 2.75rem;
 	}
-	.bar-brand span { display: none; }
+	.bar-logo {
+		height: 30px;
+		width: 30px;
+	}
 	.bar-main { gap: 0.75em; }
 	.bar-main > a,
 	.bar-drop-btn { font-size: 0.88em; letter-spacing: 0; }
@@ -256,8 +266,20 @@
 		padding: 0.75em 1em;
 	}
 }
+@media screen and (max-width: 480px) {          /* the name on two lines, so the sections fit beside it */
+	.bar-brand {
+		font-size: 0.95em;
+		white-space: normal;
+	}
+	.bar-brand strong {
+		line-height: 1.04;
+		width: min-content;
+	}
+}
+@media screen and (max-width: 345px) {
+	.bar-logo { display: none; }
+}
 @media screen and (max-width: 360px) {
-	.bar-main { gap: 0.6em; }
 	.bar-main > a,
 	.bar-drop-btn { letter-spacing: 0; }
 	.bar-drop-btn::after { margin-left: 0.3em; }
