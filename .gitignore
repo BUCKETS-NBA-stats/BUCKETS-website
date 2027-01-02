@@ -22,3 +22,6 @@ scripts/analysis/credit_curve_cache/*
 # Cloudflare Pages publish folder (scripts/site/build_publish.py)
 _site/
 _site.tmp/
+
+# Scratch files and folders from working sessions
+.tmp_*
