@@ -29,8 +29,7 @@
 //   BucketsTables.shortNames()                    on a phone, short names for menu choices that have one (data-short)
 //   BucketsTables.fitHeads()                      size the menus in a page heading (select.head-select) to their choice
 //   BucketsTables.headPicker(input, names, pick)  a page heading you can type a name into (player page)
-//   BucketsTables.snapshot(el, key, row, unit, opts)  one Player Snapshot table (see SNAPSHOT); opts.rates:
-//                                                 its FGA and FTA per unit instead of season totals
+//   BucketsTables.snapshot(el, row, unit)         the Player Snapshot's table (see SNAPSHOT)
 //   BucketsTables.overview(el, row, unit, type)   the Player Snapshot's overview card (see OVERVIEW)
 //   BucketsTables.similar(el, row, type)          the Player Snapshot's most similar seasons
 //   BucketsTables.savePicture(el, name)           save element el as a PNG (html2canvas)
@@ -257,8 +256,7 @@
 	};
 
 	// Shooting columns at the end of a view, on the pages that ask for them (create with shooting: true): the
-	// context's shots, as the Player Snapshot's shot chart shows them (shotCells), with FGA and FTA in the
-	// page's unit, and TS% overall where the shot chart shows FG%. Scoring shows all his shots. FT% is always
+	// context's shots, as the Player Snapshot shows them (shotCells), with FGA and FTA in the page's unit. Scoring shows all his shots. FT% is always
 	// his box score FT%, over all his free throws.
 	// Distances and catch-and-shoot % by context start in 2013-14 (camera tracking); catch-and-shoot % for
 	// all shots too. The block is one group on a phone (one button), its parts' headers shown there too.
@@ -351,10 +349,7 @@
 	// The context whose plays a column's attempts are measured against (Total: all his shots, so Scoring)
 	var PLAYS_CONTEXT = {
 		'Total': 'Scoring', 'On-ball': 'On-ball', 'Off-ball: Space': 'Off-ball: Space',
-		'Off-ball: Crash': 'Off-ball: Crash', 'Transition': 'Transition',
-		'ISO': 'On-ball', 'PnR ball handler': 'On-ball', 'Post-up': 'On-ball', 'Misc': 'On-ball',
-		'Spot-up': 'Off-ball: Space', 'Off-screen': 'Off-ball: Space', 'Handoff': 'Off-ball: Space',
-		'Pop': 'Off-ball: Space', 'Cut': 'Off-ball: Crash', 'Putbacks': 'Off-ball: Crash', 'Roll': 'Off-ball: Crash'
+		'Off-ball: Crash': 'Off-ball: Crash', 'Transition': 'Transition'
 	};
 	var VS = { fga: ' vs expected', pct: ' vs league' };
 	function baseKey(c) { return c.total ? c.key.replace(/\/(g|36|75)$/, '') : c.key; }
@@ -727,33 +722,35 @@
 	 * ------------------------------------------------------------------ */
 
 	// The drivers of rPC (docs/calculation_spec.md, "What drives rPC")
-	// One row of the snapshot's main table: value (rPC, cUSG%, cORTG), then the drivers. ts / pass: the
+	// One row of the snapshot's table: value (rPC, cUSG%, cORTG), the drivers, then shooting. ts / pass: the
 	// context whose cTS / cPassEff the row shows, or null for none (Space and Crash have no passing).
-	// row: 'lead' (bold) or 'gap' (a gap above it)
-	function contextRow(label, ctx, title, ts, pass, row) {
+	// shots: the context whose shots it shows, or null for none (Connect and Playmaking are all passing;
+	// Scoring's are the Overall row's). row: 'lead' (bold) or 'gap' (a gap above it)
+	function contextRow(label, ctx, title, ts, pass, shots, row) {
 		return { label: label, title: title, lead: row === 'lead', gap: row === 'gap', cells: [
 			C.rpc(ctx), C.cusg(ctx), C.rortg(ctx),
 			DRIVER.rplays(ctx), ts ? DRIVER.rts(ts) : null, pass ? DRIVER.rpass(pass) : null, DRIVER.rtov(ctx)
-		] };
+		].concat(shotCells(shots)) };
 	}
 
-	// Shot chart: field goal attempts (season total) and FG% over all shots, free throws, then FGA and FG%
-	// from each distance, then the share of shots that were catch-and-shoot. FG% from a two-point distance
-	// is its eFG% (the same number for twos). Free-throw attempts for contexts and play types are
+	// Shooting: field goal attempts and TS% over all shots, free throws, then FGA and FG%
+	// from each distance. FG% from a two-point distance
+	// is its eFG% (the same number for twos). Free-throw attempts for contexts (so TS% too) are
 	// estimates (their free throws made over his season FT%); FT% is his box score, on the Overall row
 	// only. These come from the shot chart file (BucketsTables.loadSeason with shotChart), the contexts'
-	// distance columns from the season file. Distances for contexts and play types are estimates.
-	// Catch-and-shoot % is by context only, so play-type rows leave it blank.
+	// distance columns from the season file. Distances for contexts are estimates. FGA and FTA are in the
+	// page's unit (rateCell). name: null for a row with no shots.
 	var DISTANCES = [['0-3 ft', '0-3 ft'], ['3-10 ft', '3-10 ft'], ['10-16 ft', '10-16 ft'],
 	                 ['16 ft-3PT', '16 ft-3P'], ['3PT', '3P']];
-	function shotCells(name, catchShoot) {
+	function shotCells(name) {
+		if (!name) return new Array(4 + 2 * DISTANCES.length).fill(null);
 		// The column headers come from the Overall row, so have no hover text; an estimated cell's says so
 		// (cellTitle). Every cell is coloured by its gap from average (vs, gapOf)
 		var est = name === 'Total' ? {} : { cellTitle: 'Estimated' };
 		var fga = { total: true, vs: 'fga', ctx: PLAYS_CONTEXT[name] }, fg = { vs: 'pct' };
 		var cells = [
 			col('fga', 'FGA', null, name + ' FGA', fga),
-			col('pct', 'FG%', null, name + ' FG%', fg),
+			col('pct', 'TS%', null, name + ' TS%', $.extend({}, fg, est)),
 			col('fga', 'FTA', null, name + ' FTA', $.extend({}, fga, est)),
 			name === 'Total' ? col('pct', 'FT%', null, 'Total FT%', fg) : null
 		];
@@ -761,51 +758,24 @@
 			cells.push(col('fga', 'FGA', null, name + ' ' + d[0] + ' FGA', $.extend({}, fga, est)));
 			cells.push(col('pct', 'FG%', null, name + ' ' + d[0] + (d[0] === '3PT' ? ' FG%' : ' eFG%'), $.extend({}, fg, est)));
 		});
-		if (!catchShoot) return cells.concat([null, null]);
-		return cells.concat([
-			col('pct', '16 ft-3P', null, name + ' 16 ft-3PT catch-and-shoot %', fg),
-			col('pct', '3P', null, name + ' 3PT catch-and-shoot %', fg)
-		]);
+		return cells;
 	}
-	function shotGroup(label, ctx, title, playTypes) {
-		return { label: label, title: title, cells: shotCells(ctx, true), children: playTypes.map(function (p) {
-			return { label: p, cells: shotCells(p, false) };
-		}) };
-	}
-
-	// groups: header over each run of columns; the column headers come from the first row's cells.
-	// noGroupRow: leave out the row of group headers (the groups still get their dividing lines).
+	// groups: header over each run of columns; the column headers come from the first row's cells. part: which
+	// of the switch's parts (snapshotSwitch) has the group: 0 value, 1 drivers, 2 shot distribution
 	var SNAPSHOT = {
-		contexts: {
-			groups: [{ label: '', size: 3 }, { label: 'Drivers', title: TIP.drivers, size: 4 }],
-			// On a phone, one of these at a time (each lists the groups above it shows)
-			phone: [{ label: function (s) { return 'rPC' + s + ', cUSG%, cORTG'; }, groups: [0] },
-			        { label: 'Drivers', groups: [1] }],
-			rows: [
-				contextRow('Overall', 'Total', null, 'Total', 'Total', 'lead'),
-				contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball', 'gap'),
-				contextRow('Space', 'Off-ball: Space', TIP.space, 'Off-ball: Space', null),
-				contextRow('Crash', 'Off-ball: Crash', TIP.crash, 'Off-ball: Crash', null),
-				contextRow('Connect', 'Off-ball: Connect', TIP.connect, null, 'Off-ball: Connect'),
-				contextRow('Transition', 'Transition', TIP.transition, 'Transition', 'Transition'),
-				contextRow('Scoring', 'Scoring', TIP.scoring, 'Total', null, 'gap'),
-				contextRow('Playmaking', 'Playmaking', TIP.playmaking, null, 'Total')
-			]
-		},
-		shots: {
-			groups: [{ label: 'Total', size: 2 }, { label: 'Free throws', size: 2 }]
-				.concat(DISTANCES.map(function (d) { return { label: d[1], size: 2 }; }))
-				.concat({ label: 'Catch & shoot %', title: 'Share of shots that were catch-and-shoot', size: 2 }),
-			phone: [{ label: 'Total, free throws', groups: [0, 1] }, { label: '0-3 ft, 3-10 ft', groups: [2, 3] },
-			        { label: '10-16 ft, 16 ft-3P', groups: [4, 5] }, { label: '3P, catch & shoot', groups: [6, 7] }],
-			rows: [
-				{ label: 'Overall', cells: shotCells('Total', true) },
-				shotGroup('On-ball', 'On-ball', TIP.onball, ['ISO', 'PnR ball handler', 'Post-up', 'Misc']),
-				shotGroup('Space', 'Off-ball: Space', TIP.space, ['Spot-up', 'Off-screen', 'Handoff', 'Pop']),
-				shotGroup('Crash', 'Off-ball: Crash', TIP.crash, ['Cut', 'Putbacks', 'Roll']),
-				{ label: 'Transition', title: TIP.transition, cells: shotCells('Transition', true) }
-			]
-		}
+		groups: [{ label: 'Value', size: 3, part: 0 }, { label: 'Drivers', title: TIP.drivers, size: 4, part: 1 },
+		         { label: 'Field goals', size: 2, part: 2 }, { label: 'Free throws', size: 2, part: 2 }]
+			.concat(DISTANCES.map(function (d) { return { label: d[1], size: 2, part: 2 }; })),
+		rows: [
+			contextRow('Overall', 'Total', null, 'Total', 'Total', 'Total', 'lead'),
+			contextRow('On-ball', 'On-ball', TIP.onball, 'On-ball', 'On-ball', 'On-ball', 'gap'),
+			contextRow('Space', 'Off-ball: Space', TIP.space, 'Off-ball: Space', null, 'Off-ball: Space'),
+			contextRow('Crash', 'Off-ball: Crash', TIP.crash, 'Off-ball: Crash', null, 'Off-ball: Crash'),
+			contextRow('Connect', 'Off-ball: Connect', TIP.connect, null, 'Off-ball: Connect', null),
+			contextRow('Transition', 'Transition', TIP.transition, 'Transition', 'Transition', 'Transition'),
+			contextRow('Scoring', 'Scoring', TIP.scoring, 'Total', null, null, 'gap'),
+			contextRow('Playmaking', 'Playmaking', TIP.playmaking, null, 'Total', null)
+		]
 	};
 
 	// A season total (a cell with total: true) per game, per 36 minutes or per 75 possessions, worked out
@@ -823,26 +793,16 @@
 			value: function (r) { return perUnit(r, c.value(r, s), s); } });
 	}
 
-	// Fill table el with snapshot table `key` for one CSV row. opts.rates: show the season totals among
-	// its cells (FGA and FTA) in the page's unit
-	function snapshot(el, key, row, unit, opts) {
-		var spec = SNAPSHOT[key], s = SUFFIX[unit];
-		var cellsOf = function (rd) {
-			return opts && opts.rates ? rd.cells.map(function (c) { return rateCell(c, s); }) : rd.cells;
-		};
+	// Fill table el with the snapshot's table for one CSV row
+	function snapshot(el, row, unit) {
+		var spec = SNAPSHOT, s = SUFFIX[unit];
+		var cellsOf = function (rd) { return rd.cells.map(function (c) { return rateCell(c, s); }); };
 		var heads = cellsOf(spec.rows[0]);
-		var two = !spec.noGroupRow ? 2 : 1;
-		var top = [th('', null, two, 1, 'row-label group-separator')], bottom = [], groupEnd = {}, i = 0;
-		var phone = spec.phone || [], colGroup = {};
-		function phoneGroup(gi) {
-			for (var k = 0; k < phone.length; k++) if (phone[k].groups.indexOf(gi) >= 0) return k;
-			return -1;
-		}
-		spec.groups.forEach(function (g, gi) {
-			var k = phoneGroup(gi), grp = k >= 0 ? 'grp-' + k : null;
-			// A group shown on its own on a phone loses its header there: its button names it
-			var alone = k >= 0 && phone[k].groups.length === 1 && 'grp-head';
-			if (two === 2) top.push(th(g.label, g.title, 1, g.size, classes('group-separator', alone, grp)));
+		var top = [th('', null, 2, 1, 'row-label group-separator')], bottom = [], groupEnd = {}, i = 0, colGroup = {};
+		spec.groups.forEach(function (g) {
+			// On a phone value and drivers show on their own, without their header: the button names them
+			var grp = 'grp-' + g.part;
+			top.push(th(g.label, g.title, 1, g.size, classes('group-separator', g.part < 2 && 'grp-head', grp)));
 			for (var j = 0; j < g.size; j++, i++) {
 				var c = heads[i];
 				colGroup[i] = grp;
@@ -851,26 +811,17 @@
 			}
 			groupEnd[i - 1] = true;
 		});
-		var head = two === 2 ? '<tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr>'
-		                     : '<tr>' + top.concat(bottom).join('') + '</tr>';
+		var head = '<tr>' + top.join('') + '</tr><tr>' + bottom.join('') + '</tr>';
 
 		var table = $(el).html('<thead>' + head + '</thead>')[0];
 		var body = table.createTBody();
 
-		// Returns { tr, kids } so a row that opens can show its children and close all below it
-		function addRow(rd, depth) {
-			var tr = body.insertRow(), name = tr.insertCell(), node = { tr: tr, kids: [] };
+		spec.rows.forEach(function (rd) {
+			var tr = body.insertRow(), name = tr.insertCell();
 			name.className = 'row-label group-separator';
-			if (depth) {
-				tr.className = 'child-row';
-				tr.hidden = true;
-				name.style.paddingLeft = (6 + depth * 16) + 'px';
-			}
-			tr.className = classes(tr.className, rd.gap && 'row-gap', rd.lead && 'row-lead');
+			tr.className = classes(rd.gap && 'row-gap', rd.lead && 'row-lead');
 			if (rd.title) name.title = rd.title;
-			name.innerHTML = rd.children
-				? '<a href="#" class="expander" aria-expanded="false">' + rd.label + '</a>'
-				: rd.label;
+			name.innerHTML = rd.label;
 			cellsOf(rd).forEach(function (c, j) {
 				var td = tr.insertCell();
 				td.className = classes(groupEnd[j] && 'group-separator', c && c.placeholder && 'placeholder-stat', colGroup[j]);
@@ -881,50 +832,42 @@
 				if (c.cellTitle) td.title = c.cellTitle;
 				paintCell(td, v, c, s, row);
 			});
-			if (rd.children) {
-				node.link = name.querySelector('.expander');
-				node.kids = rd.children.map(function (ch) { return addRow(ch, depth + 1); });
-				$(node.link).on('click', function (e) {
-					e.preventDefault();
-					setOpen(node, node.link.getAttribute('aria-expanded') !== 'true');
-				});
-			}
-			return node;
-		}
-		function setOpen(node, open) {
-			node.link.setAttribute('aria-expanded', open);
-			node.kids.forEach(function (k) {
-				k.tr.hidden = !open;
-				if (!open && k.link) setOpen(k, false);
-			});
-		}
-		spec.rows.forEach(function (rd) { addRow(rd, 0); });
-		if (phone.length) snapshotSwitch(table, phone, s);
+		});
 		stickHead(table);
 		edges($(table).closest('.table-container'));
+		snapshotSwitch(table);
 	}
 
-	// On a phone, one group of a Player page table's columns at a time, picked with a row of buttons
-	// above it (as on the other tables)
-	function snapshotSwitch(table, phone, s) {
-		var $tb = $(table), shown = Math.min($tb.data('shown') || 0, phone.length - 1);
-		var bar = $tb.prev('.group-switch');
-		if (!bar.length) bar = $('<div class="group-switch" role="group" aria-label="Columns">').insertBefore($tb);
+	// Where the snapshot's table is too wide for the screen, one part of its columns at a time, picked with
+	// buttons above it: value, drivers or shot distribution on a phone; value and drivers together, or shot
+	// distribution, on a screen in between (stat-tables.css). A wide screen shows them all, and no buttons.
+	// The note under the table is about the shots, so it shows with them (shots-shown).
+	var PARTS = [['Value', 0, 'on-phone'], ['Drivers', 1, 'on-phone'], ['Value and drivers', 0, 'on-mid'],
+	             ['Shot distribution', 2, '']];
+	function snapshotSwitch(table) {
+		var $tb = $(table), box = $tb.closest('.table-container'), bar = $tb.data('switch');
+		if (!bar) {
+			bar = $('<div class="group-switch" role="group" aria-label="Columns">').insertBefore(box.parent());
+			$tb.data('switch', bar);
+		}
 		bar.empty();
 		function set(k) {
-			shown = k;
 			$tb.data('shown', k);
-			for (var i = 0; i < 4; i++) $tb.toggleClass('show-' + i, i === k);
-			bar.children().each(function (i) { $(this).attr('aria-pressed', i === k); });
-			$tb.closest('.table-container').scrollLeft(0);
+			for (var i = 0; i < 3; i++) $tb.toggleClass('show-' + i, i === k);
+			$tb.closest('.snapshot-summary').toggleClass('shots-shown', k === 2);
+			bar.children().each(function (i) {
+				var p = PARTS[i];
+				$(this).attr('aria-pressed', p[1] === k || (p[2] === 'on-mid' && k === 1));
+			});
+			box.scrollLeft(0);
 			moveHeads();
-			edge($tb.closest('.table-container'));
+			edge(box);
 		}
-		phone.forEach(function (p, k) {
-			$('<button type="button">').text(text(p.label, s)).on('click', function () { set(k); }).appendTo(bar);
+		PARTS.forEach(function (p) {
+			$('<button type="button">').text(p[0]).addClass(p[2]).on('click', function () { set(p[1]); }).appendTo(bar);
 		});
 		$tb.addClass('group-view');
-		set(shown);
+		set($tb.data('shown') || 0);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -1034,7 +977,7 @@
 	 *  Player Snapshot overview                                           *
 	 * ------------------------------------------------------------------ */
 
-	// One row per stat. Each row has two bars: volume (his creation usage in that row, grey, from 0) and
+	// One row per stat. Each row has two bars: volume (his creation usage in that row, from 0) and
 	// value (rPC in the page's unit). Overall's volume bar runs up to the highest Total creation usage;
 	// the other rows share one scale, up to the highest creation usage among them (volume_top); both over
 	// regular seasons with 1,000+ possessions. A season past the end fills the bar.
@@ -1044,7 +987,8 @@
 	// (overview-scale.json, from scripts/site/build_site_data.py). A season with fewer possessions, or a
 	// playoff run, can go past an end: its bar stops there. The colour follows the bar's length: grey at the
 	// line, full green at the right end, full orange at the left, mixed so the eye reads halfway as halfway
-	// (OKLab). gap: a line above the row.
+	// (OKLab). The volume bar's colour is the tables' for usage (extraPlays): grey at the volume we'd expect
+	// from a player in his role, toward green above it and orange below. gap: a line above the row.
 	var OVERVIEW = [
 		{ label: 'Overall', key: 'Total rPC', lead: true },
 		{ label: 'On ball', key: 'On-ball rPC', gap: true },
@@ -1057,6 +1001,7 @@
 	];
 	var MID = [176, 181, 185];                       // bar colour at the line
 	var ZERO = 1 / 3;                                // where the line sits along the bar
+	var ZERO_LINE = '<div class="ov-zero" style="left:' + (100 * ZERO).toFixed(2) + '%"></div>';
 
 	// Mix colours a and b (RGB 0-255), t of the way from a to b, in OKLab: steps that look even to the eye
 	function toLinear(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
@@ -1087,11 +1032,36 @@
 		return fromLab([0, 1, 2].map(function (i) { return x[i] + t * (y[i] - x[i]); }));
 	}
 
+	// The volume bar's colour for context ctx; the style sheet's grey if the row has no expected volume
+	function volumeColour(ctx, row) {
+		var e = RANGES && RANGES[ctx + ' rPlays/75'], x = extraPlays({ expect: ctx }, row);
+		if (!e || x === null) return '';
+		return ';background:rgb(' + (x >= 0 ? mixEven(MID, GREEN, x / e[1]) : mixEven(MID, ORANGE, x / e[0])).join(',') + ')';
+	}
+
 	// Where v falls along the bar, 0-1, on a column's scale [lowest, highest, centre]
 	function along(v, sc) {
 		var t = v >= sc[2] ? ZERO + (1 - ZERO) * (v - sc[2]) / (sc[1] - sc[2])
 		                   : ZERO - ZERO * (sc[2] - v) / (sc[2] - sc[0]);
 		return Math.max(0, Math.min(1, t));
+	}
+
+	// A value bar from the line: at is where its end falls along the bar, 0-1. Its colour goes by its length
+	function valueBar(at) {
+		var a = Math.min(at, ZERO), b = Math.max(at, ZERO);
+		var c = at >= ZERO ? mixEven(MID, GREEN, (at - ZERO) / (1 - ZERO)) : mixEven(MID, ORANGE, (ZERO - at) / ZERO);
+		return '<div class="ov-track"><div class="ov-fill" style="left:' + (100 * a).toFixed(1) + '%;width:' +
+			(100 * (b - a)).toFixed(1) + '%;background:rgb(' + c.join(',') + ')"></div>' + ZERO_LINE + '</div>';
+	}
+
+	// The card's last row, the Ceiling factor: its bar starts at 100 and its ends are the tables' colour scale's
+	// (colour-ranges.json). No row where the season has none (the playoffs, or under 250 possessions)
+	function ceilingRow(row) {
+		var v = num(row, 'Ceiling factor'), e = RANGES && RANGES['Ceiling factor'];
+		if (v === null || !e) return '';
+		return '<div class="ov-row ov-gap ov-ceiling"><div class="ov-label" title="' + TIP.cf + '">Ceiling factor</div>' +
+			valueBar(along(v, [e[0], e[1], KINDS.cf.centre])) +
+			'<div class="ov-value">' + format(v, 'cf') + '<span class="ov-stat"></span></div></div>';
 	}
 
 	// note: text (or a promise of it) for the card's footer, e.g. the date the data runs to; none if empty
@@ -1100,7 +1070,6 @@
 		var draw = ++overviewDrawn, s = SUFFIX[unit];
 		fetchJSON('site/overview-scale.json').then(function (scale) {
 			if (draw !== overviewDrawn) return;          // a later choice has overtaken this one
-			var zeroLine = '<div class="ov-zero" style="left:' + (100 * ZERO).toFixed(2) + '%"></div>';
 			var games = parseInt(row.Games, 10);
 			// The season links to the League page, the team to the Team page
 			var h = '<div class="ov-head"><div><div class="ov-name">' + row.Player + '</div><div class="ov-sub">' +
@@ -1113,25 +1082,21 @@
 				var key = r.key + s, v = num(row, key);
 				var ends = scale.ranges[key];
 				var stat = 'rPC' + s;
-				var u = num(row, r.key.replace(/ rPC$/, ' creation usage'));
+				var ctx = r.key.replace(/ rPC$/, ''), u = num(row, ctx + ' creation usage');
 				var top = r.lead ? scale.ranges['Total creation usage'][1] : scale.volume_top;
 				h += '<div class="ov-row' + (r.lead ? ' ov-lead' : '') + (r.gap ? ' ov-gap' : '') + '">' +
 					'<div class="ov-label">' + r.label + '</div><div class="ov-vtrack">' + (u === null ? '' :
-					'<div class="ov-vfill" style="width:' + Math.min(100, 100 * u / top).toFixed(1) + '%"></div>') + '</div>';
+					'<div class="ov-vfill" style="width:' + Math.min(100, 100 * u / top).toFixed(1) + '%' + volumeColour(ctx, row) + '"></div>') + '</div>';
 				if (v === null || !ends) {
-					h += '<div class="ov-track">' + zeroLine + '</div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
+					h += '<div class="ov-track">' + ZERO_LINE + '</div><div class="ov-value ov-blank">&ndash;<span class="ov-stat">' +
 						stat + '</span></div></div>';
 					return;
 				}
-				// Colour by length: how far along its side of the line the bar reaches
-				var at = along(v, ends), a = Math.min(at, ZERO), b = Math.max(at, ZERO);
-				var c = at >= ZERO ? mixEven(MID, GREEN, (at - ZERO) / (1 - ZERO)) : mixEven(MID, ORANGE, (ZERO - at) / ZERO);
-				h += '<div class="ov-track"><div class="ov-fill" style="left:' + (100 * a).toFixed(1) + '%;width:' +
-					(100 * (b - a)).toFixed(1) + '%;background:rgb(' + c.join(',') + ')"></div>' + zeroLine +
-					'</div><div class="ov-value">' + (v > 0 ? '+' : '') + v.toFixed(2) +
+				h += valueBar(along(v, ends)) + '<div class="ov-value">' + (v > 0 ? '+' : '') + v.toFixed(2) +
 					'<span class="ov-stat">' + stat + '</span></div></div>';
 			});
-			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div></div>' +
+			h += ceilingRow(row);
+			h += '<div class="ov-foot"><div class="ov-foot-text"><div class="ov-note"></div><div class="ov-site">creatingbuckets.com</div></div>' +
 				'<div class="ov-brand">BUCKETS</div></div>';
 			$(el).html(h);
 			Promise.resolve(note).then(function (text) {

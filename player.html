@@ -19,7 +19,7 @@
 		<!-- Save picture -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=53e211fd" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f3f608c2" />
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -143,18 +143,12 @@
 										<span id="estMark"></span>
 									</div>
 								</div>
-								<div class="table-container" style="overflow-x: auto;">
+								<div class="snapshot-summary">
 									<h3>Summary</h3>
-									<table id="contextsTable" class="snapshot-table"></table>
-									<div class="table-head">
-										<h3>Shot Chart (<a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>)</h3>
-										<div class="fga-switch" role="group" aria-label="FGA and FTA">
-											<span>FGA &amp; FTA</span>
-											<button type="button" data-fga="total" aria-pressed="true">Totals</button>
-											<button type="button" data-fga="rate" aria-pressed="false"></button>
-										</div>
+									<div class="table-container" style="overflow-x: auto;">
+										<table id="contextsTable" class="snapshot-table"></table>
 									</div>
-									<table id="shotsTable" class="snapshot-table"></table>
+									<p class="shooting-note">Shot distribution by context is <a href="methodology.html#appendix-how-we-handle-gaps-in-data-sources">estimated</a>.</p>
 								</div>
 								<div id="similar"></div>
 							</section>
@@ -229,7 +223,7 @@
 			<!-- Scripts -->
 			<script src="assets/js/estimated.js?v=c17f0e01"></script>
 			<script src="assets/js/data-through.js?v=98ba1bd3"></script>
-			<script src="assets/js/stat-tables.js?v=af70b751"></script>
+			<script src="assets/js/stat-tables.js?v=c9ed63c8"></script>
 
 			<script>
 				// One page per player, with two tabs:
@@ -242,7 +236,6 @@
 				$(function () {
 					var T = BucketsTables;
 					var DEFAULT_PLAYER = 'LeBron James';
-					var TABLES = { contexts: '#contextsTable', shots: '#shotsTable' };
 					// site/index.json: each player's seasons with the type's minimum of possessions
 					var index = { seasons: [], players: {} };
 					var row = null;                              // the player-season shown on the Season tab
@@ -253,7 +246,6 @@
 					         : season ? 'season' : 'career';
 					var type = T.pageType();
 					var started = false;                         // the index has loaded once
-					var fgaRates = false;                        // the shot chart's FGA and FTA per unit (the units menu), not season totals
 
 					function minPoss() { return T.types[type].snapshotPoss; }
 					function unit() { return $('#statUnitSelect').val(); }
@@ -322,7 +314,8 @@
 						if (!row) {
 							$('#seasonLine').text('No ' + (playoffs() ? 'playoff runs' : 'seasons') + ' with ' + minPoss() +
 								'+ possessions');
-							$.each(TABLES, function (key, el) { $(el).empty(); });
+							$('#contextsTable').empty();
+							$('.snapshot-summary .group-switch').empty();
 							$('#estNote').empty();
 							$('#overview').empty();
 							T.similar('#similar', null, type);
@@ -337,15 +330,7 @@
 						var latest = season === index.seasons[index.seasons.length - 1];
 						T.overview('#overview', row, unit(), type, latest ? window.BucketsDataThrough : null);
 						$('#savePicture').show();
-						$.each(TABLES, function (key, el) { T.snapshot(el, key, row, unit(), { rates: key === 'shots' && fgaRates }); });
-					}
-
-					// The shot chart's FGA and FTA switch: season totals, or the units chosen in the menu above
-					function fgaSwitch() {
-						$('.fga-switch button').each(function () {
-							$(this).attr('aria-pressed', ($(this).data('fga') === 'rate') === fgaRates);
-						});
-						$('.fga-switch [data-fga="rate"]').text($('#statUnitSelect option:selected').data('short'));
+						T.snapshot('#contextsTable', row, unit());
 					}
 
 					/* ---------------- Career tab ---------------- */
@@ -423,12 +408,10 @@
 					}
 					function setUnit(v) {
 						$('.unit-select').val(v);
-						fgaSwitch();
 						if (view === 'season') drawSeason(); else drawCareer();
 					}
 
 					T.shortNames();
-					fgaSwitch();
 					load();
 
 					$('.player-tabs [role="tab"]').on('click', function () { showView($(this).data('view')); })
@@ -440,11 +423,6 @@
 					T.typeMenus(type, setType, { type: '.type-select', baseline: '.baseline-select' });
 					$('.unit-select').on('change', function () { setUnit($(this).val()); });
 					$('#dataSelect').on('change', drawCareer);
-					$('.fga-switch button').on('click', function () {
-						fgaRates = $(this).data('fga') === 'rate';
-						fgaSwitch();
-						drawSeason();
-					});
 					$('#yearSelect').on('change', function () { season = $(this).val(); header(); remember(); showSeason(); });
 					// The name in the heading: type to find another player with a season of this type
 					var picker = T.headPicker(document.getElementById('playerPick'), function () {

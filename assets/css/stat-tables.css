@@ -307,7 +307,7 @@ option.baseline-about {             /* the same link as the Baseline menu's last
 	overflow-x: auto;
 }
 
-/* Player Snapshot: small tables, one row per context */
+/* Player Snapshot: the table with one row per context, and the most similar seasons */
 table.snapshot-table {
 	width: 100%;
 	table-layout: fixed;
@@ -337,9 +337,6 @@ table.snapshot-table .row-label {
 	text-align: left;
 	font-weight: bold;
 }
-table.snapshot-table tr.child-row .row-label {
-	font-weight: normal;           /* indent set per level by stat-tables.js */
-}
 table.snapshot-table td.placeholder-stat {
 	color: #6b7680;
 	text-align: center;
@@ -357,6 +354,59 @@ table.snapshot-table tr.row-gap > td {      /* a gap between groups of rows, vis
 }
 table.snapshot-table tr.row-lead > td {     /* the Overall row */
 	font-weight: bold;
+}
+
+/* The Player Snapshot's table: each column as wide as its numbers need. On a screen too narrow for all of
+   them, buttons pick which to show (stat-tables.js, snapshotSwitch); where even those don't fit, they scroll
+   sideways with the row names in place */
+#contextsTable {
+	margin-bottom: 0;
+	table-layout: auto;
+}
+#contextsTable .row-label {
+	background-color: #fff;
+	left: 0;
+	position: sticky;
+	width: auto;
+	z-index: 1;
+}
+
+@media (min-width: 768px) {
+	#contextsTable {
+		font-size: 0.92em;
+	}
+	#contextsTable th,
+	#contextsTable td {
+		padding: 4px 3px;
+	}
+}
+@media (max-width: 980px) {                /* the most similar seasons come below it */
+	.snapshot-summary {
+		margin-bottom: 2.5em;
+	}
+}
+@media (min-width: 768px) and (max-width: 1279px) {     /* value and drivers, or shot distribution */
+	.snapshot-summary .group-switch {
+		display: flex;
+		gap: 6px;
+		margin: 0 0 12px;
+	}
+	.snapshot-summary .on-phone,
+	#contextsTable.show-2 .grp-0,
+	#contextsTable.show-2 .grp-1,
+	#contextsTable:not(.show-2) .grp-2 {
+		display: none;
+	}
+}
+@media (max-width: 767px) {
+	.snapshot-summary .on-mid {
+		display: none;
+	}
+}
+@media (max-width: 1279px) {
+	.snapshot-summary:not(.shots-shown) .shooting-note {
+		display: none;
+	}
 }
 
 /* Rows that open to show their parts */
@@ -522,7 +572,7 @@ table.similar-table tr.sim-more a {
 	height: 14px;
 	background: #f3f4f5;
 }
-.ov-vfill {                    /* volume: creation usage, grey, from 0 */
+.ov-vfill {                    /* volume: creation usage, from 0; stat-tables.js sets its colour */
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -539,6 +589,9 @@ table.similar-table tr.sim-more a {
 }
 .ov-row.ov-gap {
 	border-top: 1px solid #c9ced2;
+}
+.ov-ceiling .ov-label {        /* no volume bar: the name takes its room */
+	grid-column: 1 / span 2;
 }
 .ov-label {
 	font-size: 0.82em;
@@ -608,7 +661,11 @@ table.similar-table tr.sim-more a {
 .ov-saved .ov-sub a {
 	border-bottom: none;
 }
-.ov-link {                     /* the page's address, in the saved picture only */
+/* the site's address, at the bottom left */
+.ov-saved .ov-site {
+	display: none;
+}
+.ov-link {                     /* the page's full address, in the saved picture only, in place of the site's */
 	margin-top: 4px;
 	color: #6b7680;
 	word-break: break-all;
@@ -704,30 +761,11 @@ table.similar-table tr.sim-more a {
 	box-shadow: inset 0 -1px 0 #0000004D;
 }
 
-/* A table's heading with a switch beside it: the shot chart's FGA, season totals or the page's units
-   (player.html). The buttons look like the phone's column buttons below. */
-.table-head {
-	align-items: center;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 18px;
-	margin: 0 0 1em;
+/* On a phone, one group of columns at a time, picked with these buttons (stat-tables.js, groupSwitch) */
+.group-switch {
+	display: none;
 }
-.table-head h3 {
-	margin: 0;
-}
-.fga-switch {
-	align-items: center;
-	display: flex;
-	gap: 6px;
-}
-.fga-switch span {
-	color: var(--ink, #16191d);
-	font-size: 0.8em;
-	font-weight: 600;
-	margin-right: 2px;
-}
-.fga-switch button {
+.group-switch button {              /* a view's buttons fit a 360px-wide phone (stat-tables.js, button) */
 	background: transparent;
 	border-radius: 999px;
 	box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
@@ -738,18 +776,13 @@ table.similar-table tr.sim-more a {
 	height: 2.5em;
 	letter-spacing: 0.02em;
 	line-height: 2.5em;
-	padding: 0 1.1em;
+	padding: 0 0.85em;
 	text-transform: none;
 }
-.fga-switch button[aria-pressed="true"] {
+.group-switch button[aria-pressed="true"] {
 	background: #16191d;
 	box-shadow: none;
 	color: #fff !important;
-}
-
-/* On a phone, one group of columns at a time, picked with these buttons (stat-tables.js, groupSwitch) */
-.group-switch {
-	display: none;
 }
 @media (max-width: 767px) {
 	.group-switch {
@@ -757,25 +790,6 @@ table.similar-table tr.sim-more a {
 		gap: 6px;
 		margin: -8px 0 12px;
 		overflow-x: auto;
-	}
-	.group-switch button {          /* a view's buttons fit a 360px-wide phone (stat-tables.js, button) */
-		background: transparent;
-		border-radius: 999px;
-		box-shadow: inset 0 0 0 1px rgba(210, 215, 217, 0.95);
-		color: #16191d !important;
-		flex: none;
-		font-size: 0.75em;
-		font-weight: 600;
-		height: 2.5em;
-		letter-spacing: 0.02em;
-		line-height: 2.5em;
-		padding: 0 0.85em;
-		text-transform: none;
-	}
-	.group-switch button[aria-pressed="true"] {
-		background: #16191d;
-		box-shadow: none;
-		color: #fff !important;
 	}
 	.group-view:not(.show-0) .grp-0,
 	.group-view:not(.show-1) .grp-1,
@@ -1060,8 +1074,8 @@ table.snapshot-table thead th {
 }
 
 /* Player page, Season tab, on a wide screen: the menus in a row at the top (as on the Career tab), then
-   the overview card beside the most similar seasons, then Summary and Shot chart across the full
-   width, each under a rule. The same 12 columns as the homepage; a phone keeps one column. */
+   the overview card beside the most similar seasons, then Summary across the full
+   width, under a rule. The same 12 columns as the homepage; a phone keeps one column. */
 @media (min-width: 981px) {
 	#paneSeason {
 		column-gap: 2.5em;
@@ -1094,14 +1108,12 @@ table.snapshot-table thead th {
 		max-width: none;
 		width: 100%;
 	}
-	#paneSeason > .table-wrap,
-	#paneSeason > .table-container {
+	#paneSeason .snapshot-summary {
 		grid-column: 1 / -1;
 		grid-row: 3;
 		margin-top: 2.5em;
 	}
-	#paneSeason .table-container > h3,
-	#paneSeason .table-head {
+	#paneSeason .snapshot-summary > h3 {
 		border-top: 1px solid var(--line);
 		padding-top: 1.5em;
 	}
