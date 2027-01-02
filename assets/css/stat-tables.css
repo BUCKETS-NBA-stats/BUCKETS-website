@@ -590,6 +590,9 @@ table.similar-table tr.sim-more a {
 .ov-row.ov-gap {
 	border-top: 1px solid #c9ced2;
 }
+.ov-row.ov-ceiling {
+	border-top: 0;
+}
 .ov-ceiling .ov-label {        /* no volume bar: the name takes its room */
 	grid-column: 1 / span 2;
 }

@@ -4,25 +4,31 @@
 		<title>Our stats and how to use them | Creating Buckets</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
-		<link rel="stylesheet" href="assets/css/stat-tables.css?v=8dcf906c" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=bb74d726" />
 		<style>
 			#main > .inner { margin: 0 auto; max-width: 62em; }
 			#main > .inner > .guide { padding: 1em 0 1.5em; }
 			.guide h1 { margin: 0 0 0.4em; }
-			.guide h2 { border-top: 1px solid var(--line); margin: 1.75em 0 0.75em; padding-top: 1.25em; }
+			.guide h2 { border-top: 1px solid var(--line); font-size: 1.75em; margin: 1.5em 0 0.6em; padding-top: 1em; }
+			.guide > h3 { margin: 1.75em 0 0.6em; }
+			.guide > h2 + h3 { margin-top: 0; }
+			.guide-jumps { display: flex; flex-wrap: wrap; gap: 0.75em; margin: 0; }
 			.guide > p, .guide dl { max-width: 42em; }
 			.guide dt { color: var(--ink); font-weight: 700; }
 			.guide > p strong { color: var(--ink); }
 			.guide dd { margin: 0 0 0.9em; }
 
-			/* The slideshow (assets/js/walkthrough.js): the step's text, the part of the Player page it's about,
-			   then the buttons, which stay at the bottom of the screen while the slideshow is taller than it.
-			   The stage is as tall as the card on every step, so the buttons hardly move. */
+			/* The slideshow (assets/js/walkthrough.js), in a box: the step's text on grey, then the part of the
+			   Player page it's about. The buttons are at the top right; on a narrower screen they're under it
+			   all, and stay at the bottom of the screen while the slideshow is taller than it. */
 			#main { overflow-x: visible; }
+			.walk { --pad: 1.5em; background: #fff; border: 1px solid #c9ced2; border-radius: 8px; }
+			.walk-steps, .walk.is-ready .walk-steps { background: #f3f4f5; border-radius: 7px 7px 0 0; padding: 1.1em var(--pad) 0; }
+			.walk-stage { padding: 1.25em var(--pad); }
 			.walk:focus { outline: none; }
 			.walk:focus-visible { outline: 2px solid var(--accent); outline-offset: 0.5em; }
-			.walk.is-ready .walk-stage { min-height: 475px; }
-			.walk-steps { list-style: none; margin: 0; padding: 0; }
+			.walk.is-ready .walk-stage { box-sizing: border-box; min-height: 515px; }
+			.walk-steps { list-style: none; margin: 0; }
 			.walk-steps > li { max-width: 42em; padding: 0; }
 			.walk-steps h3 { margin: 0 0 0.3em; }
 			.walk-steps p { margin: 0 0 1.1em; }
@@ -35,39 +41,53 @@
 			.walk.is-ready .walk-steps > li { grid-area: 1 / 1; }
 			.walk.is-ready .walk-steps > li:not(.is-on) { visibility: hidden; }
 			.walk-pic.is-on { display: block; }
+			.walk-list { display: none; }
 			.walk-pic h3 { margin: 0 0 0.75em; }
 			.walk .snapshot-summary, .walk .snapshot-table { margin-bottom: 0; }
 			.walk .shooting-note { margin: 0.75em 0 0; }
-			.walk-nav { align-items: center; background: #fff; bottom: 0; display: flex; gap: 1.25em; margin-top: 1em; padding: 0.75em 0; position: sticky; z-index: 5; }
+			.walk-nav { align-items: center; background: #fff; border-radius: 0 0 7px 7px; bottom: 0; display: flex; gap: 1.25em; justify-content: space-between; padding: 0.75em var(--pad); position: sticky; z-index: 5; }
 			.walk-nav button { min-width: 6em; }
 			.walk-count { color: var(--muted); font-size: 0.9em; min-width: 4em; text-align: center; }
 			.walk-faded { opacity: 0.2; }
 			#contextsTable .row-label.walk-faded { color: #b4bbc0; opacity: 1; }
 			.walk .ov-row, .walk td { transition: opacity 0.25s ease-in-out; }
 			@media (max-width: 767px) {
-				.walk-nav { justify-content: space-between; margin-top: 0.5em; padding: 0.5em 0; }
+				.walk { --pad: 1em; scroll-margin-top: -1em; }
+				.walk-steps, .walk.is-ready .walk-steps { padding-top: 0.6em; }
+				.walk-stage { padding-bottom: 0.25em; padding-top: 0.75em; }
+				.walk-nav { padding-bottom: 0.5em; padding-top: 0.5em; }
 				.walk-steps li ul { margin-bottom: 0.75em; padding-left: 1em; }
 				.walk-steps li li { padding-left: 0; }
 				.walk-steps p, .walk-steps li li { font-size: 0.94em; line-height: 1.45; }
 				.walk .ov-row:not(.ov-colhead) { height: 27px; }   /* closer rows, so the card's last ones show above the buttons */
-				.walk.is-ready .walk-stage { min-height: 444px; }
+				.walk.is-ready .walk-stage { min-height: 460px; }
+			}
+			@media (max-width: 736px) {          /* a phone: to the screen's edges, so the card and table keep their width */
+				.walk { --pad: 14px; border-radius: 0; border-width: 1px 0; margin: 0 -14px; }
+				.walk-steps, .walk.is-ready .walk-steps { border-radius: 0; }
 			}
 			@media (max-width: 980px) { .walk.is-ready .walk-steps > li[data-show="similar"]:not(.is-on) { display: none; } }
-			@media (min-width: 981px) {          /* the longer list in two columns */
-				.walk-steps > li[data-show="similar"] { max-width: none; }
-				.walk-steps > li[data-show="similar"] ul { column-gap: 2.5em; columns: 2; }
+			@media (min-width: 981px) {          /* the buttons at the top right */
+				.walk.is-ready { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+				.walk.is-ready .walk-steps { border-top-right-radius: 0; }
+				.walk-stage { grid-column: 1 / -1; grid-row: 2; }
+				.walk-nav { align-items: flex-start; background: #f3f4f5; border-radius: 0 7px 0 0; gap: 0.75em; grid-column: 2; grid-row: 1; padding-top: 1.1em; position: static; }
+				.walk-count { line-height: 2.75em; }
 			}
 			@media (min-width: 981px) {          /* the card beside the most similar seasons, as on the Player page */
 				.walk-stage { column-gap: 2.5em; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 				.walk-pic.walk-card { grid-column: 1 / span 5; }
 				.walk-pic.walk-similar { grid-column: 7 / -1; }
 				.walk-pic.walk-table { grid-column: 1 / -1; }
-				.walk-stage:not(.on-table) .walk-card, .walk-stage:not(.on-table) .walk-similar { display: block; }
+				.walk-stage:not(.on-table):not(.on-similar) .walk-card, .walk-stage:not(.on-table) .walk-similar { display: block; }
 				.walk-similar table { max-width: none; width: 100%; }
+				/* The last step: its list takes the card's place */
+				.walk-steps > li[data-show="similar"] ul, .walk-stage.on-similar .walk-card { display: none; }
+				.walk-stage.on-similar .walk-list { display: block; grid-column: 1 / span 5; }
+				.walk-list li { margin-bottom: 0.6em; }
 			}
-			@media (min-width: 1280px) {         /* the whole Summary table, wider than the text above it */
-				.walk-pic.walk-table { --wide: min(100vw - 5em, 76em); margin-left: calc(50% - var(--wide) / 2); width: var(--wide); }
-				.walk-nav { box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax); }   /* white behind the buttons, as wide as the table */
+			@media (min-width: 1280px) {         /* room for the whole Summary table, wider than the text above it */
+				.walk { --wide: min(100vw - 4em, 79em); margin-left: calc(50% - var(--wide) / 2); width: var(--wide); }
 			}
 		</style>
 		<!-- site-head -->
@@ -147,12 +167,15 @@
 						<h1>Our stats and how to use them</h1>
 						<p>We have developed a set of proprietary stats to measure offensive creation. This page explains what they are and how to use them. For more details on how they are calculated, see our <a href="methodology.html">detailed methodology</a>.</p>
 
-						<h2 id="stats">Overall value</h2>
+						<p class="guide-jumps"><a href="#glossary" class="button">Glossary</a> <a href="#practice" class="button">Our stats in practice</a></p>
+
+						<h2 id="glossary">Glossary</h2>
+						<h3 id="stats">Overall value</h3>
 						<p>Our primary stat is <strong>Relative Points Created (rPC)</strong>. This measures the total points a player created for his team through scoring and playmaking, compared to what a typical player would have done in the same <strong>context</strong> (more on this below) and role.</p>
 						<p><strong>Creation Usage (cUSG%)</strong> is our measure of volume. It's a player's scoring and playmaking plays (including turnovers) per 100 possessions.</p>
 						<p><strong>Context-relative Offensive Rating (cORTG)</strong> is our measure of efficiency. It's a player's relative points created per 100 plays.</p>
 
-						<h2 id="contexts">Context</h2>
+						<h3 id="contexts">Context</h3>
 						<p>When we say "context" we mean the type of play that the scoring or playmaking attempt comes on. The contexts we look at are:</p>
 						<dl>
 							<dt>On ball</dt>
@@ -167,7 +190,7 @@
 							<dd>Scoring and passing before the defense is set</dd>
 						</dl>
 
-						<h2 id="drivers">Drivers</h2>
+						<h3 id="drivers">Drivers</h3>
 						<p>rPC, cUSG%, and cORTG measure the outcomes the player achieved. We also have stats that measure the <strong>drivers</strong> of those outcomes:</p>
 						<dl>
 							<dt>Context-relative True Shooting (cTS)</dt>
@@ -180,17 +203,17 @@
 							<dd>Measures volume. It's the number of plays a player has, relative to what would be expected from another player in the same role.</dd>
 						</dl>
 
-						<h2 id="scoring-playmaking">Scoring and playmaking</h2>
+						<h3 id="scoring-playmaking">Scoring and playmaking</h3>
 						<p>We measure scoring and playmaking together, but we can also split those back out. When we do, <strong>Scoring</strong> includes all plays where the player has a field goal attempt or free throw attempt, or turns it over while attempting to score. <strong>Playmaking</strong> includes all plays where the player passes to a teammate who immediately shoots, gets free throws, or turns it over - or where the pass was turned over.</p>
 
-						<h2 id="ceiling">Ceiling factor</h2>
+						<h3 id="ceiling">Ceiling factor</h3>
 						<p>This number measures how much a player skews towards ceiling raising or floor raising. 100 is average. Players above 100 are ceiling raisers: for how good they are, they retain more of their value next to great teammates but don't elevate bad teammates as much. Players below 100 are floor raisers: for how good they are, they don't retain as much value next to great teammates, but they elevate bad teammates more.</p>
 
-						<h2 id="filters">Filtering the charts</h2>
+						<h3 id="filters">Filtering the charts</h3>
 						<p>All charts can be toggled between per game (the default), per 36 minutes, or per 75 possessions. The latter are useful for finding players thriving in smaller roles.</p>
 						<p>All charts can also be toggled between whether the baseline for comparison is an average team (the default) or a title-caliber team. The latter is useful for identifying players who will add the most value on the best teams.</p>
 
-						<h2 id="tables">Reading the charts</h2>
+						<h3 id="tables">Reading the charts</h3>
 						<p>All numbers are color coded from green (best) to orange (worst), relative to the league. If there's no "better" (e.g. with usage), green is higher and orange is lower.</p>
 
 						<h2 id="practice">Our stats in practice</h2>
@@ -299,13 +322,13 @@
 				<p class="foot-copy">&copy; 2024&ndash;2027 Creating Buckets. All rights reserved.</p>
 			</div>
 		</footer>
-		<script src="assets/js/site.js?v=bb615ec3"></script>
+		<script src="assets/js/site.js?v=dd13d665"></script>
 		<!-- /site-footer -->
 
 		<!-- The slideshow -->
 		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
-		<script src="assets/js/stat-tables.js?v=c98a5f8b"></script>
-		<script src="assets/js/walkthrough.js?v=40db52a4"></script>
+		<script src="assets/js/stat-tables.js?v=55f6c01a"></script>
+		<script src="assets/js/walkthrough.js?v=08be45f5"></script>
 	</body>
 </html>

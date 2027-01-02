@@ -1061,7 +1061,7 @@
 	function ceilingRow(row) {
 		var v = num(row, 'Ceiling factor'), e = RANGES && RANGES['Ceiling factor'];
 		if (v === null || !e) return '';
-		return '<div class="ov-row ov-gap ov-ceiling"><div class="ov-label" title="' + TIP.cf + '">Ceiling factor</div>' +
+		return '<div class="ov-row ov-ceiling"><div class="ov-label" title="' + TIP.cf + '">Ceiling factor</div>' +
 			valueBar(along(v, [e[0], e[1], KINDS.cf.centre])) +
 			'<div class="ov-value">' + format(v, 'cf') + '<span class="ov-stat"></span></div></div>';
 	}

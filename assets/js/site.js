@@ -311,6 +311,7 @@
 
 	function start() {
 		barHeight();
+		if (document.fonts) document.fonts.ready.then(barHeight);   // the menu can wrap differently until the site's font loads
 		window.addEventListener('resize', barHeight);
 		markCurrent();
 		menus();

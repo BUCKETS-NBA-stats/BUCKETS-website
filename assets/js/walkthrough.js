@@ -12,7 +12,7 @@
 //
 // data-show   "card" (the player's card), "table" (the Summary table) or "similar" (the most similar seasons).
 //             On a wide screen the card and the similar seasons are side by side, as on the Player page, and
-//             the one the step isn't about is faded
+//             the similar seasons are faded until their step, where the step's list takes the card's place
 // data-part   the table's columns the step is about: 0 value, 1 drivers, 2 shot distribution. Where the screen
 //             is too narrow for them all, the table opens on that part (stat-tables.js, snapshotSwitch)
 // data-focus  the rows to point out, the rest faded: a name from ROWS, or none for all of them
@@ -42,7 +42,8 @@ $(function () {
 				'</div></div>'),
 			similar: $('<div class="walk-pic walk-similar"></div>')
 		};
-		$stage.append($pics.card, $pics.similar, $pics.table);
+		var $list = $('<div class="walk-list"></div>').append($steps.filter('[data-show="similar"]').find('ul').clone());
+		$stage.append($pics.card, $list, $pics.similar, $pics.table);
 
 		var $back = $('<button type="button">Back</button>'), $next = $('<button type="button" class="primary">Next</button>');
 		var $count = $('<span class="walk-count" aria-live="polite"></span>');
@@ -71,7 +72,7 @@ $(function () {
 			at = Math.max(0, Math.min(i, $steps.length - 1));
 			var $step = $steps.eq(at), pic = $step.data('show'), part = $step.data('part');
 			$steps.each(function (j) { $(this).toggleClass('is-on', j === at); });
-			$stage.toggleClass('on-table', pic === 'table');
+			$stage.toggleClass('on-table', pic === 'table').toggleClass('on-similar', pic === 'similar');
 			$.each($pics, function (name, $p) { $p.toggleClass('is-on', name === pic).toggleClass('walk-faded', name !== pic); });
 			if (part !== undefined) $pics.table.find('.group-switch button').eq(BUTTON[part]).trigger('click');
 			point($step);
