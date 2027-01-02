@@ -4,6 +4,7 @@
 		<title>Our stats and how to use them | BUCKETS</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" href="assets/css/base.css?v=873b16fc" />
+		<link rel="stylesheet" href="assets/css/stat-tables.css?v=f3f608c2" />
 		<style>
 			#main > .inner { margin: 0 auto; max-width: 62em; }
 			#main > .inner > .guide { padding: 1em 0 1.5em; }
@@ -13,6 +14,61 @@
 			.guide dt { color: var(--ink); font-weight: 700; }
 			.guide > p strong { color: var(--ink); }
 			.guide dd { margin: 0 0 0.9em; }
+
+			/* The slideshow (assets/js/walkthrough.js): the step's text, the part of the Player page it's about,
+			   then the buttons, which stay at the bottom of the screen while the slideshow is taller than it.
+			   The stage is as tall as the card on every step, so the buttons hardly move. */
+			#main { overflow-x: visible; }
+			.walk:focus { outline: none; }
+			.walk:focus-visible { outline: 2px solid var(--accent); outline-offset: 0.5em; }
+			.walk.is-ready .walk-stage { min-height: 475px; }
+			.walk-steps { list-style: none; margin: 0; padding: 0; }
+			.walk-steps > li { max-width: 42em; padding: 0; }
+			.walk-steps h3 { margin: 0 0 0.3em; }
+			.walk-steps p { margin: 0 0 1.1em; }
+			.walk-steps p:has(+ ul) { margin-bottom: 0.3em; }
+			.walk-steps li ul { margin: 0 0 1.25em; }
+			.walk-steps li li { padding-left: 0.25em; }
+			.walk-pic { display: none; }
+			/* The steps' texts share one place, as tall as the longest, so the picture under them stays put */
+			.walk.is-ready .walk-steps { display: grid; }
+			.walk.is-ready .walk-steps > li { grid-area: 1 / 1; }
+			.walk.is-ready .walk-steps > li:not(.is-on) { visibility: hidden; }
+			.walk-pic.is-on { display: block; }
+			.walk-pic h3 { margin: 0 0 0.75em; }
+			.walk .snapshot-summary, .walk .snapshot-table { margin-bottom: 0; }
+			.walk .shooting-note { margin: 0.75em 0 0; }
+			.walk-nav { align-items: center; background: #fff; bottom: 0; display: flex; gap: 1.25em; margin-top: 1em; padding: 0.75em 0; position: sticky; z-index: 5; }
+			.walk-nav button { min-width: 6em; }
+			.walk-count { color: var(--muted); font-size: 0.9em; min-width: 4em; text-align: center; }
+			.walk-faded { opacity: 0.2; }
+			#contextsTable .row-label.walk-faded { color: #b4bbc0; opacity: 1; }
+			.walk .ov-row, .walk td { transition: opacity 0.25s ease-in-out; }
+			@media (max-width: 767px) {
+				.walk-nav { justify-content: space-between; margin-top: 0.5em; padding: 0.5em 0; }
+				.walk-steps li ul { margin-bottom: 0.75em; padding-left: 1em; }
+				.walk-steps li li { padding-left: 0; }
+				.walk-steps p, .walk-steps li li { font-size: 0.94em; line-height: 1.45; }
+				.walk .ov-row:not(.ov-colhead) { height: 27px; }   /* closer rows, so the card's last ones show above the buttons */
+				.walk.is-ready .walk-stage { min-height: 444px; }
+			}
+			@media (max-width: 980px) { .walk.is-ready .walk-steps > li[data-show="similar"]:not(.is-on) { display: none; } }
+			@media (min-width: 981px) {          /* the longer list in two columns */
+				.walk-steps > li[data-show="similar"] { max-width: none; }
+				.walk-steps > li[data-show="similar"] ul { column-gap: 2.5em; columns: 2; }
+			}
+			@media (min-width: 981px) {          /* the card beside the most similar seasons, as on the Player page */
+				.walk-stage { column-gap: 2.5em; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+				.walk-pic.walk-card { grid-column: 1 / span 5; }
+				.walk-pic.walk-similar { grid-column: 7 / -1; }
+				.walk-pic.walk-table { grid-column: 1 / -1; }
+				.walk-stage:not(.on-table) .walk-card, .walk-stage:not(.on-table) .walk-similar { display: block; }
+				.walk-similar table { max-width: none; width: 100%; }
+			}
+			@media (min-width: 1280px) {         /* the whole Summary table, wider than the text above it */
+				.walk-pic.walk-table { --wide: min(100vw - 5em, 76em); margin-left: calc(50% - var(--wide) / 2); width: var(--wide); }
+				.walk-nav { box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax); }   /* white behind the buttons, as wide as the table */
+			}
 		</style>
 		<!-- site-head -->
 		<script>if (/\.github\.io$/.test(location.hostname)) location.replace('https://creatingbuckets.com' + location.pathname.replace(/^\/BUCKETS-website/, '') + location.search + location.hash);</script>
@@ -121,7 +177,7 @@
 						<p>We measure scoring and playmaking together, but we can also split those back out. When we do, <strong>Scoring</strong> includes all plays where the player has a field goal attempt or free throw attempt, or turns it over while attempting to score. <strong>Playmaking</strong> includes all plays where the player passes to a teammate who immediately shoots, gets free throws, or turns it over - or where the pass was turned over.</p>
 
 						<h2 id="ceiling">Ceiling factor</h2>
-						<p>This number measures how much a player retains his value with better teammates. 100 is average. Above 100 means the player retains more value than expected with better teammates. Below 100 means they lose more value than expected.</p>
+						<p>This number measures how much a player skews towards ceiling raising or floor raising. 100 is average. Players above 100 are ceiling raisers: for how good they are, they retain more of their value next to great teammates but don't elevate bad teammates as much. Players below 100 are floor raisers: for how good they are, they don't retain as much value next to great teammates, but they elevate bad teammates more.</p>
 
 						<h2 id="filters">Filtering the charts</h2>
 						<p>All charts can be toggled between per game (the default), per 36 minutes, or per 75 possessions. The latter are useful for finding players thriving in smaller roles.</p>
@@ -129,6 +185,96 @@
 
 						<h2 id="tables">Reading the charts</h2>
 						<p>All numbers are color coded from green (best) to orange (worst), relative to the league. If there's no "better" (e.g. with usage), green is higher and orange is lower.</p>
+
+						<h2 id="practice">Our stats in practice</h2>
+						<p>Let's look at <a href="player.html?player=Jalen%20Brunson&amp;season=2025-26&amp;view=season">Jalen Brunson's 2025-26 regular season</a> to see what these stats can tell us.</p>
+						<div class="walk" data-player="Jalen Brunson" data-season="2025-26">
+							<ol class="walk-steps">
+								<li data-show="card">
+									<h3>The player card</h3>
+									<p>The player card summarizes the key numbers. Green is better, orange is worse.</p>
+								</li>
+								<li data-show="card" data-focus="overall">
+									<h3>Overall</h3>
+									<p>He had very high volume and quite good value.</p>
+								</li>
+								<li data-show="card" data-focus="strengths">
+									<h3>Strengths</h3>
+									<ul>
+										<li>On-ball: carried a big on-ball role with good results</li>
+										<li>Space: added some off-ball value as a spacer</li>
+									</ul>
+								</li>
+								<li data-show="card" data-focus="weaknesses">
+									<h3>Weaknesses</h3>
+									<ul>
+										<li>Crash: almost never attacked the rim off ball</li>
+										<li>Connect: not much off-ball passing, with mediocre results</li>
+										<li>Transition: negative value despite decent volume</li>
+									</ul>
+								</li>
+								<li data-show="card" data-focus="components">
+									<h3>Playing style</h3>
+									<ul>
+										<li>Scored more than passed, but added value with both</li>
+										<li>More of a floor raiser than a ceiling raiser</li>
+									</ul>
+								</li>
+								<li data-show="table" data-part="1" data-whole>
+									<h3>Summary table</h3>
+									<p>Detailed numbers on what drove the results.</p>
+								</li>
+								<li data-show="table" data-part="1" data-focus="onball">
+									<h3>On-ball: what drove his value</h3>
+									<ul>
+										<li>Huge volume</li>
+										<li>Good true shooting for the context</li>
+										<li>Solid passing efficiency</li>
+										<li>Excellent turnover rate</li>
+									</ul>
+								</li>
+								<li data-show="table" data-part="1" data-focus="transition">
+									<h3>Transition: what hurt him</h3>
+									<ul>
+										<li>Poor true shooting for the context</li>
+										<li>Volume and passing efficiency were about average</li>
+										<li>Offset by a good turnover rate</li>
+									</ul>
+								</li>
+								<li data-show="table" data-part="2">
+									<h3>Shot distribution</h3>
+									<p>Estimated shooting by context and distance.</p>
+								</li>
+								<li data-show="table" data-part="2" data-focus="onball" data-also="FT%">
+									<h3>On-ball shooting: what helped him</h3>
+									<ul>
+										<li>Plenty of free throws, and he shot them well</li>
+										<li>Lots of shots from 3-16 feet, made at a good clip</li>
+										<li>Shot well on long 2s and 3s</li>
+									</ul>
+								</li>
+								<li data-show="table" data-part="2" data-focus="transition">
+									<h3>Transition shooting: what hurt him</h3>
+									<ul>
+										<li>Few free throws</li>
+										<li>Didn't get to the basket very effectively</li>
+										<li>Didn't shoot well from 3</li>
+									</ul>
+								</li>
+								<li data-show="similar">
+									<h3>Explore further</h3>
+									<ul>
+										<li>Similar seasons: other players with a similar mix of volume and value</li>
+										<li><a href="player.html?player=Jalen%20Brunson&amp;season=2025-26&amp;view=season&amp;type=playoffs">His playoffs</a>: how his performance changed</li>
+										<li><a href="player.html?player=Jalen%20Brunson&amp;view=career">His whole career</a>: how his game has shifted over time</li>
+										<li><a href="team.html?team=NYK&amp;season=2025-26">The Knicks that season</a>: how he fit in with his team</li>
+										<li><a href="league.html?season=2025-26">The whole league that season</a>: how he stacked up</li>
+									</ul>
+								</li>
+							</ol>
+							<div class="walk-stage"></div>
+							<div class="walk-nav"></div>
+						</div>
 					</section>
 				</div>
 			</div>
@@ -148,5 +294,11 @@
 		</footer>
 		<script src="assets/js/site.js?v=bb615ec3"></script>
 		<!-- /site-footer -->
+
+		<!-- The slideshow -->
+		<script src="assets/js/jquery.min.js?v=b82d238d"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+		<script src="assets/js/stat-tables.js?v=c9ed63c8"></script>
+		<script src="assets/js/walkthrough.js?v=40db52a4"></script>
 	</body>
 </html>
