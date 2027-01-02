@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2027-01-01T14:04:04.721543+00:00",
+  "generated_at_utc": "2027-01-02T14:04:10.907148+00:00",
   "season": "2026-27",
   "season_type": "Regular Season",
   "staging_path": "assets/data/staging/2026-27__regular.parquet",
@@ -41,9 +41,10 @@
         1631127,
         1641723,
         1641736,
+        1641844,
         1642873,
         1642911,
-        1643265,
+        1642935,
         1643576,
         1643640
       ],
@@ -55,14 +56,15 @@
         1631127,
         1641723,
         1641736,
+        1641844,
         1642873,
         1642911,
-        1643265,
+        1642935,
         1643576,
         1643640
       ],
       "carried_forward_count": 0,
-      "missing_count": 11
+      "missing_count": 12
     },
     {
       "source_prefix": "pbp__",
